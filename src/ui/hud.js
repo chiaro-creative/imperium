@@ -212,7 +212,7 @@ export function starteHud(uiEl) {
        (Das frühere Begrüßungsfenster gibt es noch: ?pruef&begruessung) */
     if (PRUEF && param.has('begruessung')) { setzeUi({ menue: 'begruessung', auswahl: null }); return; }
     if (PRUEF && !param.has('tutorial') && !param.has('intro')) return;
-    if (PRUEF && param.has('tutorial')) { beginneTutorial(Number(param.get('tutorial')) || 0); return; }
+    if (PRUEF && param.has('tutorial')) { beginneTutorial(['truppe', 'feldzug'].includes(param.get('tutorial')) ? param.get('tutorial') : Number(param.get('tutorial')) || 0); return; }
     if (st.begruesst && typeof st.tutorial !== 'number') return;
     if (ui.menue || ui.modus !== 'normal') return;
     beginneTutorial();

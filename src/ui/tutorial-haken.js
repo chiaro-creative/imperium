@@ -4,11 +4,13 @@
 
 export const tutorialHaken = {
   erlaubt: null,   // (aktion, wert) → false verbietet; alles andere erlaubt
-  melde: null      // (ereignis, daten) → das Tutorial erfährt von Handlungen der Bedienung
+  melde: null,     // (ereignis, daten) → das Tutorial erfährt von Handlungen der Bedienung
+  welt: null       // () → { offen, gewaehlt, modus, rechteck(id), zeige(id), schliesse() } – füllt die Weltkarte (weltschirm.js)
 };
 
 /** Darf der Spieler das gerade? aktion: 'bau-typ' (wert = Gebäudetyp), 'bau-ort' (wert = { typ, x, y }),
-    'menue' (wert = Name des Fensters), 'auswahl' (wert = Gebäude) */
+    'menue' (wert = Name des Fensters), 'auswahl' (wert = Gebäude), 'welt' (Weltkarte öffnen),
+    'welt-volk' (wert = Volk-ID oder null: auf der Karte antippen) */
 export function tutorialErlaubt(aktion, wert) {
   if (!tutorialHaken.erlaubt) return true;
   try { return tutorialHaken.erlaubt(aktion, wert) !== false; } catch (f) { console.error(f); return true; }

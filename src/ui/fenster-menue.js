@@ -180,6 +180,7 @@ function uebernimm(z) {
 /* ------------------------------------------------------------------ So geht es */
 
 const HILFE = [
+  ['ziel', 'weltkarte'], ['ketten', 'hammer'], ['muenzen', 'muenzen'], ['krieg', 'armee'],
   ['zeit', 'zeit'], ['schlafen', 'schlafen'], ['felder', 'saeen'], ['arbeit', 'hammer'],
   ['zufriedenheit', 'zufrieden'], ['forum', 'ausbau'], ['auftraege', 'auftraege'], ['kamera', 'versetzen']
 ];

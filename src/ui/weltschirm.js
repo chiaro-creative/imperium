@@ -30,6 +30,7 @@ import { melde } from './meldungen.js';
 import { weltHaken } from './leisten.js';
 import { aktionenHaken } from './aktionen.js';
 import { tutorialLaeuft } from './tutorial.js';
+import { tutorialHaken, tutorialErlaubt } from './tutorial-haken.js';
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -78,6 +79,8 @@ export function starteWeltschirm(uiEl) {
   addEventListener('resize', () => { if (offen) passeAn(); });
 
   weltHaken.oeffne = () => oeffne();
+  /* Für die Einführung: Zustand der Karte, Ort eines Volks auf dem Bildschirm, Karte dorthin schieben */
+  tutorialHaken.welt = () => ({ offen, gewaehlt, modus, rechteck, zeige: zeigeVolk, schliesse });
   weltHaken.hinweis = z => !!ueberfallInfo(z);
   aktionenHaken.push((z, g) => g.typ === 'kaserne' ? [{ symbol: 'weltkarte', text: 'Karte', tun: () => oeffne() }] : []);
 
@@ -94,8 +97,26 @@ export function starteWeltschirm(uiEl) {
   }, 300);
 }
 
+/* Wo ein Volk gerade auf dem Bildschirm steht (CSS-Pixel), als Rechteck um sein Zeichen. */
+function rechteck(id) {
+  const s = lage.siedlungen.find(x => x.id === id);
+  if (!s || !offen) return null;
+  const p = ortZuPixel(s.lon, s.lat), r = schirm.getBoundingClientRect();
+  const x = r.left + (p.x * zoom + ox) / dpr, y = r.top + (p.y * zoom + oy) / dpr, h = Math.max(22, 9 * zoom / dpr);
+  return { left: x - h, top: y - h, right: x + h, bottom: y + h, width: 2 * h, height: 2 * h };
+}
+
+function zeigeVolk(id) {
+  const v = VOELKER.find(x => x.id === id);
+  if (!v || !offen) return;
+  const p = ortZuPixel(anzeigeOrt(v).lon, anzeigeOrt(v).lat);
+  ox = Math.round(B * 0.36 - p.x * zoom); oy = Math.round(H * 0.62 - p.y * zoom);      // links unten: oben steht Decimus, rechts die Tafel
+  begrenze();
+  namenSig = '';
+}
+
 function oeffne(auswahl = null) {
-  if (!spiel.z || tutorialLaeuft()) return;
+  if (!spiel.z || !tutorialErlaubt('welt')) return;
   setzeUi({ menue: null, auswahl: null, info: false });
   offen = true;
   schirm.hidden = false;
@@ -199,6 +220,7 @@ function starteGesten() {
 function tippe(sx, sy) {
   const kx = (sx - ox) / zoom, ky = (sy - oy) / zoom;
   const id = siedlungBei(lage, kx, ky, 14);
+  if (!tutorialErlaubt('welt-volk', id)) return;
   gewaehlt = id;
   modus = 'volk';
   trupps = {}; formation = 'linie';

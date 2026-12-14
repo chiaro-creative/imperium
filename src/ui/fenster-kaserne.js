@@ -34,10 +34,13 @@ export const KASERNE_FENSTER = {
     /* Stärke der Armee: Angriff (alle Soldaten auf dem Feld) und Verteidigung des Dorfs */
     const staerke = el('div', 'welt-werte');
     const wertFeld = name => { const w = el('div', 'welt-wert'); const zahl = el('span', 'welt-wert-zahl', '0'); w.append(zahl, el('span', 'welt-wert-name', name)); staerke.appendChild(w); return zahl; };
-    const zAngriff = wertFeld('Angriff'), zVerteidigung = wertFeld('Verteidigung'), zSoldaten = wertFeld('Soldaten');
+    const zAngriff = wertFeld(text('fenster.kaserne-angriff')), zVerteidigung = wertFeld(text('fenster.kaserne-verteidigung')), zSoldaten = wertFeld(text('fenster.kaserne-zahl'));
     inhalt.appendChild(staerke);
+    /* Woraus sich die Zahlen ergeben (Fabrices Spieltest: „nicht verstanden, wie sich das zusammensetzt“) */
+    const erklVerteidigung = el('p', 'fenster-hinweis');
+    const erklRing = el('p', 'fenster-hinweis', text('fenster.kaserne-ring'));
     const grenze = el('p', 'fenster-hinweis');
-    inhalt.appendChild(grenze);
+    inhalt.append(erklVerteidigung, erklRing, grenze);
 
     /* Einheiten */
     const einheiten = EINHEITEN_IDS.map(id => {
@@ -46,7 +49,7 @@ export const KASERNE_FENSTER = {
       const kopf = el('div', 'einheit-kopf');
       const spalte = el('div', 'spalte');
       spalte.appendChild(el('span', 'einheit-name', def.name));
-      const info = el('span', 'zeile-klein', text('fenster.kaserne-dauer', { dauer: dauerText(def.ausbildung) }) + ' · ' + text('karte.sicherheit', { zahl: def.sicherheit }));
+      const info = el('span', 'zeile-klein', text('fenster.kaserne-werte', { angriff: def.angriff, verteidigung: def.verteidigung }) + ' · ' + text('fenster.kaserne-dauer', { dauer: dauerText(def.ausbildung) }) + ' · ' + text('karte.sicherheit', { zahl: def.sicherheit }));
       spalte.appendChild(info);
       const k = kostenZeile(def.kosten);
       const plus = el('span', 'kosten-teil');
@@ -85,6 +88,9 @@ export const KASERNE_FENSTER = {
       setzeText(zAngriff, String(Math.round(armeeStaerke(z, trupp))));
       setzeText(zVerteidigung, String(Math.round(vt.wert)));
       setzeText(zSoldaten, String(vt.soldaten));
+      const vs = Math.round(vt.soldatenWert), vb = Math.round(vt.bauten);
+      setzeText(erklVerteidigung, text('fenster.kaserne-verteidigung-erkl', { soldaten: vs, bauten: vb, miliz: Math.max(0, Math.round(vt.wert) - vs - vb) }));
+      setzeVerborgen(erklRing, vt.ringGeschlossen || vt.soldaten === 0);
 
       for (const e of einheiten) {
         const p = kannAusbilden(z, e.id);

@@ -46,6 +46,7 @@ export const LAGER_FENSTER = {
           zeile.append(symbolBild(ware, 32), el('span', 'lager-name', WAREN[ware]?.name || ware), n);
           if (bk) zeile.appendChild(bk.el); else zeile.appendChild(el('span', 'balken-platz'));
           liste.appendChild(zeile);
+          if (ware === 'muenzen') liste.appendChild(el('p', 'fenster-hinweis', text('fenster.lager-muenzen')));
           zeilen.push({ ware, zeile, n, bk });
         }
       }

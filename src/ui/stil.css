@@ -101,6 +101,9 @@
 /* Schließen ✕ */
 .hud .knopf-zu { background: transparent; border-color: transparent; box-shadow: none; padding: 0; margin-left: auto; }
 .hud .knopf-zu:active { transform: none; box-shadow: none; }
+/* Das Kreuz war schwer zu treffen (Fabrices Spieltest): größer, und die Tippfläche reicht unsichtbar über den Rand hinaus */
+.hud .knopf-zu { position: relative; min-width: 48px; min-height: 48px; }
+.hud .knopf-zu::after { content: ''; position: absolute; inset: -8px; }
 
 /* ------------------------------------------------------------------ Oben */
 
@@ -679,14 +682,18 @@
 .hud .fenster-laden .reiter-knopf.senat:not(.aktiv) { background: var(--gold); color: var(--text); }
 .hud .laden-werkzeug { flex: none; min-height: 36px; padding: 2px 10px 2px 6px; font-size: 14px; background: var(--stein-hell); }
 .hud .laden-werkzeug .sym { width: 16px; height: 16px; }
-.hud .fenster-laden .knopf-zu { margin-left: 0; }
+.hud .fenster-laden .knopf-zu { margin-left: 10px; }
 .hud .fenster-laden .fenster-inhalt {
   padding: 10px var(--voll-rechts) calc(var(--unten) + 12px) var(--voll-links);
   overflow-x: auto; overflow-y: hidden;
 }
 .hud .fenster-laden .bau-raster { display: flex; gap: 10px; grid-template-columns: none; }
-.hud .fenster-laden .bau-karte { flex: none; width: 132px; padding-bottom: 6px; }
-.hud .fenster-laden .bau-bild { height: 84px; }
+/* Flacher (der Laden deckte mehr als die halbe Höhe zu): kleineres Bild, die Bauzeit steht im Bild statt in einer eigenen Zeile */
+.hud .fenster-laden .bau-karte { flex: none; width: 124px; padding-bottom: 5px; gap: 2px; }
+.hud .fenster-laden .bau-bild { height: 62px; padding: 3px 4px; }
+.hud .fenster-laden .bau-bild .geb-bild { max-height: 56px; width: auto; }
+.hud .fenster-laden .bau-zeit { position: absolute; top: 3px; left: 3px; padding: 0 4px 0 2px; background: var(--perg-hell); border: 1px solid var(--perg-schatten); }
+.hud .fenster-laden .fenster-inhalt { padding-top: 6px; padding-bottom: calc(var(--unten) + 8px); }
 .hud .bau-zeit { display: flex; align-items: center; gap: 3px; padding: 0 8px; font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 .hud .bau-zeit .sym { width: 16px; height: 16px; }
 
@@ -713,6 +720,9 @@
 .hud .tut-zeichen { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .hud .tut-z { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .hud .tut-zeichenbild { width: 32px; height: 36px; image-rendering: pixelated; }
+@keyframes tut-wackel { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.hud .tut-dialog.wackel { animation: tut-wackel 220ms steps(4, jump-none) 1; border-color: var(--rot); }
+@media (prefers-reduced-motion: reduce) { .hud .tut-dialog.wackel { animation: none; } }
 .hud .tut-faenger { position: absolute; inset: 0; z-index: 55; pointer-events: auto; background: rgba(42, 26, 28, .28); }
 .hud .tut-dunkel { position: absolute; z-index: 55; pointer-events: auto; background: rgba(42, 26, 28, .45); }
 .hud .tut-rahmen {
@@ -793,7 +803,8 @@
 .hud .welt-form { min-height: 36px; padding: 0 8px; font-size: 13px; background: var(--stein-hell); }
 .hud .welt-form.aktiv { background: var(--tief); color: var(--perg-hell); }
 .hud .welt-form.aktiv .knopf-text { color: var(--perg-hell); }
-.hud .welt-knoepfe { display: flex; gap: 6px; }
+/* „Zurück“ und „Losmarschieren“ bleiben unten stehen, auch wenn die Tafel rollt (am Handy passt der Angriff nicht ganz hinein) */
+.hud .welt-knoepfe { display: flex; gap: 6px; position: sticky; bottom: 0; padding-top: 6px; background: var(--perg-hell); z-index: 1; }
 .hud .welt-knoepfe .knopf { flex: 1 1 0; min-height: 44px; }
 .hud .welt-bericht { width: 100%; min-height: 44px; justify-content: space-between; text-align: left; font-size: 14px; background: var(--perg); }
 .hud .welt-bericht.schlecht { border-left: 6px solid var(--rot); }

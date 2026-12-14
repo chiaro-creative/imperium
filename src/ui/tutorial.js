@@ -16,7 +16,18 @@
    Gesperrt wird an zwei Stellen: Tipper auf die Bedienung fängt ein Lauscher vor allen anderen ab (nur erlaubte
    Ziele kommen durch), Handlungen auf der Welt fragen tutorialErlaubt() (tutorial-haken.js).
    Stand: z.statistik.bedienung.tutorial = Nummer des Schritts oder 'fertig' (wird mit gespeichert).
-   Prüfen: ?pruef&tutorial (von vorn) oder &tutorial=3 (ab Schritt 3). */
+   Prüfen: ?pruef&tutorial (von vorn) oder &tutorial=3 (ab Schritt 3).
+
+   Nach Fabrices Spieltest (14.12.2026) gibt es drei Kapitel:
+     dorf      die Einführung oben; am Ende zeigt Decimus die Weltkarte und sagt, wofür das alles ist
+     truppe    kommt von selbst, sobald die ersten Soldaten stehen: was Angriff und Verteidigung bedeuten und
+               wie stark der schwächste Nachbar ist
+     feldzug   kommt von selbst, sobald die Truppe einen Nachbarn sicher schlagen kann: Decimus führt durch den
+               ersten Angriff (Karte öffnen, Volk antippen, Angreifen, Losmarschieren) und erklärt, was er bringt
+   Stand der neuen Kapitel: bedienung.truppe / bedienung.feldzug = 'fertig'. Prüfen: &tutorial=truppe | feldzug.
+   Die Weltkarte gibt ihren Zustand über tutorialHaken.welt (tutorial-haken.js). Neue Phasen:
+     volk      ein bestimmtes Volk auf der Karte antippen
+   Tippt man auf etwas Gesperrtes, wackelt der Dialog und es klingt dumpf – sonst wirkt der Knopf kaputt. */
 
 import { KACHEL } from '../kern/konstanten.js';
 import { spiel } from '../kern/aktuell.js';
@@ -35,6 +46,12 @@ import { tutorialHaken } from './tutorial-haken.js';
 import { bedienStand } from './fenster-menue.js';
 import { el, setzeText } from './dom.js';
 import { text } from '../texte.js';
+import { weltInfo, kannAngreifen, vorschauAngriff, feldzugInfo, ueberfallInfo, berichte, armeeStaerke, verteidigungInfo } from '../welt/welt.js';
+import { soldaten } from '../dorf/militaer.js';
+import { EINHEITEN_IDS } from '../daten/einheiten.js';
+import { volkDef } from '../daten/voelker.js';
+import { WELT } from '../daten/welt.js';
+import { spiele } from '../ton/ton.js';
 
 /* ------------------------------------------------------------------ Die Schritte */
 
@@ -45,8 +62,17 @@ const SCHRITTE = [
   { art: 'saeen', typ: 'weizenfeld' },
   { art: 'bauen', typ: 'muehle', lage: 'innen', vorher: ['tut.muehle-1', 'tut.muehle-2'], platz: 'tut.muehle-platz' },
   { art: 'lesen', zeilen: ['tut.zeichen-1', 'tut.zeichen-2', 'tut.zeichen-3'], zeichen: true },
-  { art: 'lesen', zeilen: ['tut.ziel-1', 'tut.ziel-2', 'tut.ziel-3'] }
+  { art: 'karte', vorher: ['tut.ziel-1'], zeilen: ['tut.karte-1', 'tut.karte-2', 'tut.karte-3', 'tut.karte-4'] },
+  { art: 'lesen', zeilen: ['tut.ziel-2', 'tut.ziel-3'] }
 ];
+
+const KAPITEL = {
+  dorf: SCHRITTE,
+  truppe: [{ art: 'lesen', zeilen: ['tut.truppe-1', 'tut.truppe-2', 'tut.truppe-3'], werte: z => truppenWerte(z) }],
+  feldzug: [{ art: 'feldzug' }]
+};
+const KARTEN_KNOPF = '.leiste-knopf[data-id="weltkarte"]';
+const ABBRUCH = { abbruch: true };
 
 /* ------------------------------------------------------------------ Zustand */
 
@@ -54,6 +80,9 @@ let uiEl = null, hud = null;
 let dialog = null, textEl = null, weiterEl = null, zeichenEl = null, faenger = null, rahmen = null, pfeil = null;
 const dunkel = [];
 let laeuft = false;
+let kapitel = 'dorf';
+let lese = {};          // gelesene Zeilen je Abschnitt in den Kapiteln mit Karte
+let fzZiel = null;      // Volk des ersten Feldzugs
 let nr = 0;             // Schritt
 let zeile = 0;          // gelesene Zeilen im Schritt (lesen und „vorher“)
 let phase = null;       // { art, … } – siehe oben
@@ -104,6 +133,7 @@ export function starteTutorial(uiElement) {
       if ((phase.durch || []).some(s => t.closest(s))) return;
       e.stopPropagation();
       e.preventDefault();
+      if (name === 'click') gesperrt();
     }, true);
   }
 
@@ -115,21 +145,134 @@ export function starteTutorial(uiElement) {
       if (!ok) { falsch = Date.now(); zeichne(); }
       return ok;
     }
-    if (aktion === 'auswahl') return (phase.art === 'antippen' || phase.art === 'aktion') && wert.id === phase.gebaeude;
+    if (aktion === 'auswahl') {
+      const ok = (phase.art === 'antippen' || phase.art === 'aktion') && wert.id === phase.gebaeude;
+      if (!ok && phase.art !== 'lesen') gesperrt();
+      return ok;
+    }
     if (aktion === 'versetzen') return false;
+    if (aktion === 'welt') return !!phase.welt;
+    if (aktion === 'welt-volk') { const ok = phase.art === 'volk' && wert === phase.volk; if (!ok && phase.art !== 'lesen') gesperrt(); return ok; }
     return true;
   };
 
   bus.an('ui-geaendert', pruefe);
   bus.an('spiel-geladen', () => { if (laeuft) beende(false); });
   setInterval(pruefe, 200);
+  setInterval(pruefeStart, 1500);
   addEventListener('resize', zeichne);
+}
+
+/* Tipper auf etwas, das gerade nicht dran ist: Der Dialog wackelt kurz, damit klar ist, wo es weitergeht. */
+let zuletztGesperrt = 0;
+function gesperrt() {
+  const jetzt = Date.now();
+  if (jetzt - zuletztGesperrt < 350 || !dialog) return;
+  zuletztGesperrt = jetzt;
+  dialog.classList.remove('wackel'); void dialog.offsetWidth; dialog.classList.add('wackel');
+  spiele('geht_nicht');
+}
+
+/* ------------------------------------------------------------------ Kapitel 2 und 3: Truppe und erster Feldzug */
+
+function weltStand() { try { return tutorialHaken.welt ? tutorialHaken.welt() : null; } catch (f) { console.error(f); return null; } }
+
+function alleTrupps(z) {
+  const s = soldaten(z), trupps = {};
+  let zahl = 0;
+  for (const id of EINHEITEN_IDS) { trupps[id] = s[id] || 0; zahl += trupps[id]; }
+  return { trupps, zahl };
+}
+
+/** Das schwächste Volk, das man jetzt angreifen kann. nurSicher: nur mit guten Aussichten. → { id, name, von, bis } | null */
+function findeZiel(z, nurSicher) {
+  const { trupps, zahl } = alleTrupps(z);
+  let best = null;
+  for (const v of weltInfo(z).voelker) {
+    if (!v.bekannt || !kannAngreifen(z, v.id).ok) continue;
+    const p = vorschauAngriff(z, v.id, trupps, 'linie');
+    if (p.gegnerBis == null) continue;
+    if (nurSicher && (zahl === 0 || !p.ok || p.chance !== 'gut')) continue;
+    if (!best || p.gegnerBis < best.bis) best = { id: v.id, name: v.name, von: Math.round(p.gegnerVon), bis: Math.round(p.gegnerBis) };
+  }
+  return best;
+}
+
+function truppenWerte(z) {
+  const { trupps } = alleTrupps(z), ziel = findeZiel(z, false);
+  return {
+    angriff: Math.round(armeeStaerke(z, trupps)), verteidigung: Math.round(verteidigungInfo(z).wert),
+    name: ziel ? ziel.name : 'Nachbarn', von: ziel ? ziel.von : '?', bis: ziel ? ziel.bis : '?'
+  };
+}
+
+/* Laufend, solange keine Einführung läuft: Ist es Zeit für das nächste Kapitel? */
+const PRUEF_OHNE = typeof location !== 'undefined' && /[?&]pruef\b/.test(location.search) && !/[?&]tutorial\b/.test(location.search);
+function pruefeStart() {
+  const z = spiel.z;
+  if (!z || laeuft || !dialog || document.hidden || PRUEF_OHNE) return;      // in Prüfszenen nur auf Wunsch (&tutorial)
+  let st;
+  try { st = bedienStand(z); } catch { return; }
+  if (typeof st.tutorial === 'number') return;                         // Kapitel 1 ist noch offen
+  if (st.feldzug === 'fertig') return;
+  if (ui.modus !== 'normal' || ui.menue || ui.auswahl != null) return;   // nicht mitten in eine Handlung platzen
+  if (z.forum.stufe < WELT.feldzug.abForum) return;
+  const w = weltStand();
+  if (!w || w.offen) return;
+  try {
+    if (feldzugInfo(z) || berichte(z).some(b => b.art === 'feldzug')) { st.truppe = st.feldzug = 'fertig'; return; }   // schon selbst losgezogen
+    if (alleTrupps(z).zahl === 0 || ueberfallInfo(z)) return;
+    if (findeZiel(z, true)) beginneKapitel('feldzug');
+    else if (st.truppe !== 'fertig') beginneKapitel('truppe');
+  } catch (fehler) { console.error(fehler); }
+}
+
+function beginneKapitel(name) {
+  kapitel = name;
+  nr = 0; zeile = 0; lese = {}; fzZiel = null;
+  laeuft = true;
+  phase = null; phaseSchluessel = ''; ort = null;
+  hud.classList.add('tutorial-an');
+  setzeUi({ menue: null, auswahl: null, info: false });
+  pruefe();
+}
+
+function les(name, zeilen, werte) {
+  const i = lese[name] || 0;
+  return i < zeilen.length ? { art: 'lesen', schluessel: zeilen[i], werte, zaehler: name, welt: true } : null;
+}
+
+function phaseFeldzug(z) {
+  const w = weltStand();
+  if (!w) return null;
+  const fz = feldzugInfo(z);
+  if (fz) return les('los', ['tut.fz-los-1', 'tut.fz-los-2', 'tut.fz-los-3'], { name: fz.name });      // sie marschieren
+  if (ueberfallInfo(z)) return ABBRUCH;
+  if (!fzZiel || !kannAngreifen(z, fzZiel).ok) fzZiel = findeZiel(z, true)?.id || null;
+  if (!fzZiel) return ABBRUCH;
+  const werte = { name: volkDef(fzZiel)?.name || fzZiel };
+  let l = les('start', ['tut.fz-1', 'tut.fz-2', 'tut.fz-3'], werte);
+  if (l) return l;
+  if (!w.offen) return { art: 'knopf', schluessel: 'tut.tippe-karte', durch: [KARTEN_KNOPF], zeigeAuf: KARTEN_KNOPF, dunkel: true, welt: true };
+  if (w.gewaehlt !== fzZiel || (w.modus !== 'volk' && w.modus !== 'angriff')) {
+    return { art: 'volk', volk: fzZiel, schluessel: 'tut.fz-tippe-volk', werte, durch: ['.welt-bild'], zeigeRect: () => weltStand()?.rechteck(fzZiel), welt: true };
+  }
+  if (w.modus === 'volk') {
+    l = les('volk', ['tut.fz-volk-1', 'tut.fz-volk-2'], werte);
+    if (l) return l;
+    return { art: 'aktion', schluessel: 'tut.fz-tippe-angreifen', durch: ['.welt-tafel .knopf-haupt'], zeigeAuf: '.welt-tafel .knopf-haupt', welt: true };
+  }
+  l = les('angriff', ['tut.fz-angriff-1', 'tut.fz-angriff-2', 'tut.fz-angriff-3'], werte);
+  if (l) return l;
+  return { art: 'aktion', schluessel: 'tut.fz-tippe-los', durch: ['.welt-tafel'], zeigeAuf: '.welt-knoepfe .knopf-haupt', welt: true };
 }
 
 /** Beginnt die Einführung (oder setzt sie fort). ab = Schritt, bei dem es losgeht. */
 export function beginneTutorial(ab = null) {
   const z = spiel.z;
   if (!z || !dialog) return;
+  if (ab === 'truppe' || ab === 'feldzug') { beginneKapitel(ab); return; }       // zum Prüfen
+  kapitel = 'dorf'; lese = {};
   const st = bedienStand(z);
   nr = ab != null ? ab : typeof st.tutorial === 'number' ? st.tutorial : 0;
   nr = Math.max(0, Math.min(SCHRITTE.length - 1, nr));
@@ -146,7 +289,11 @@ export function beginneTutorial(ab = null) {
 function beende(fertig) {
   laeuft = false;
   phase = null;
-  if (fertig && spiel.z) bedienStand(spiel.z).tutorial = 'fertig';
+  if (fertig && spiel.z) {
+    const st = bedienStand(spiel.z);
+    if (kapitel === 'dorf') st.tutorial = 'fertig';
+    else { st[kapitel] = 'fertig'; if (kapitel === 'feldzug') st.truppe = 'fertig'; }
+  }
   hud.classList.remove('tutorial-an');
   dialog.hidden = true; faenger.hidden = true; rahmen.hidden = true; pfeil.hidden = true;
   for (const d of dunkel) d.hidden = true;
@@ -177,12 +324,34 @@ function leseZeilen(s) { return s.art === 'lesen' ? s.zeilen : s.vorher || []; }
 
 function bestimmePhase(z) {
   for (;;) {
-    const s = SCHRITTE[nr];
+    const s = KAPITEL[kapitel][nr];
     if (!s) return null;
     const zeilen = leseZeilen(s);
 
     if (s.art === 'lesen') {
-      if (zeile < zeilen.length) return { art: 'lesen', schluessel: zeilen[zeile], zeichen: !!s.zeichen && zeile === 0 };
+      if (zeile < zeilen.length) return { art: 'lesen', schluessel: zeilen[zeile], zeichen: !!s.zeichen && zeile === 0, werte: s.werte ? s.werte(z) : undefined };
+      weiter(z);
+      continue;
+    }
+
+    /* Die Weltkarte zeigen: erst hinführen, dann auf der offenen Karte erklären, dann schließen lassen */
+    if (s.art === 'karte') {
+      const w = weltStand();
+      if (!w) { weiter(z); continue; }
+      if (zeile < zeilen.length) return { art: 'lesen', schluessel: zeilen[zeile] };
+      const i = zeile - zeilen.length;
+      if (i < s.zeilen.length) {
+        if (!w.offen) return { art: 'knopf', schluessel: 'tut.tippe-karte', durch: [KARTEN_KNOPF], zeigeAuf: KARTEN_KNOPF, dunkel: true, welt: true };
+        return { art: 'lesen', schluessel: s.zeilen[i], welt: true };
+      }
+      if (w.offen) return { art: 'knopf', schluessel: 'tut.schliesse-karte', durch: ['.welt-zu'], zeigeAuf: '.welt-zu', welt: true };
+      weiter(z);
+      continue;
+    }
+
+    if (s.art === 'feldzug') {
+      const p = phaseFeldzug(z);
+      if (p) return p;
       weiter(z);
       continue;
     }
@@ -227,6 +396,7 @@ function weiter(z) {
   nr++;
   zeile = 0;
   ort = null;
+  if (kapitel !== 'dorf') return;
   try {
     for (const a of auftraege(z)) {
       if (a.ablehnbar) continue;
@@ -239,7 +409,8 @@ function weiter(z) {
 function blaettere(e) {
   if (!laeuft || !phase || phase.art !== 'lesen') return;
   if (e) e.stopPropagation();
-  zeile++;
+  if (phase.zaehler) lese[phase.zaehler] = (lese[phase.zaehler] || 0) + 1;
+  else zeile++;
   pruefe();
 }
 
@@ -253,6 +424,7 @@ function pruefe() {
   inPruefung = true;
   try {
     const neu = bestimmePhase(z);
+    if (neu === ABBRUCH) { beende(false); return; }
     if (!neu) { beende(true); return; }
     phase = neu;
     const schluessel = nr + '|' + neu.art + '|' + neu.schluessel + '|' + (neu.gebaeude ?? '');
@@ -280,10 +452,12 @@ function pruefe() {
         const s = weltZuSchirm(mx + zurMitte * 6 * KACHEL, my + 0.5 * KACHEL);
         bauGeste.tippe(s.x, s.y);
       }
+      else if (neu.art === 'volk') weltStand()?.zeige(neu.volk);
       else if (neu.sieh) { const d = GEBAEUDE[neu.sieh.typ]; zeige((neu.sieh.x + d.b / 2) * KACHEL, (neu.sieh.y + d.t / 2 - 2.5) * KACHEL); begrenze(z); }
       /* Baumodus und Fenster, die nicht zur Phase gehören, gehen zu */
       if (neu.art !== 'platzieren' && ui.modus !== 'normal') beendeModus();
       if (neu.art !== 'waehlen' && ui.menue) setzeUi({ menue: null });
+      if (!neu.welt && weltStand()?.offen) weltStand().schliesse();
     }
     zeichne();
   } finally { inPruefung = false; }
@@ -318,7 +492,7 @@ function zeichne() {
     if (reiter && !reiter.classList.contains('aktiv')) { reiter.click(); ziel = uiEl.querySelector(p.zeigeAuf); }
   }
   if (ziel && p.art === 'waehlen') ziel.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  const r = ziel && ziel.getBoundingClientRect();
+  const r = p.zeigeRect ? p.zeigeRect() : ziel && ziel.getBoundingClientRect();
   const da = !!r && r.width > 0 && r.right > 0 && r.left < innerWidth;
   rahmen.hidden = !da; pfeil.hidden = !da;
   const h = hud.getBoundingClientRect();
