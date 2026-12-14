@@ -19,6 +19,7 @@ import { el, knopf, symbolBild, gebaeudeBildEl } from './dom.js';
 import { melde, leereMeldungen } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
 import { spieleVorgeschichte } from '../intro/intro.js';
+import { tonStand, setzeTon } from '../ton/ton.js';
 import { schalteEntwickler } from './entwickler.js';
 
 /* ------------------------------------------------------------------ Menü */
@@ -35,6 +36,19 @@ export const MENUE_FENSTER = {
     );
     /* Drei Aufstellungen des Dorfs speichern und laden (fenster-aufstellung.js) */
     hilfe.append(knopf('', text('aufstellung.titel'), 'versetzen', () => setzeUi({ menue: 'aufstellung' })));
+
+    /* Ton: Musik und Geräusche getrennt an und aus (ton/ton.js, gemerkt je Gerät) */
+    const tonTeil = el('section', 'abschnitt');
+    tonTeil.append(el('h3', 'abschnitt-titel', text('ton.titel')), el('p', 'abschnitt-text', text('ton.hinweis')));
+    const tonReihe = el('div', 'knopf-reihe');
+    const schalter = (feld, an, aus, symbol) => {
+      const b = knopf('', '', symbol, () => { setzeTon({ [feld]: !tonStand[feld] }); zeige(); });
+      const zeige = () => { b.querySelector('.knopf-text').textContent = text(tonStand[feld] ? an : aus); b.classList.toggle('gedrueckt', !tonStand[feld]); b.setAttribute('aria-pressed', String(tonStand[feld])); };
+      zeige();
+      return b;
+    };
+    tonReihe.append(schalter('musik', 'ton.musik-an', 'ton.musik-aus', 'zufrieden'), schalter('effekte', 'ton.effekte-an', 'ton.effekte-aus', 'hilfe'));
+    tonTeil.appendChild(tonReihe);
 
     /* Sichern */
     const sichern = el('section', 'abschnitt');
@@ -91,7 +105,7 @@ export const MENUE_FENSTER = {
       tipps = tipps.filter(t => jetzt - t < 2500).concat(jetzt);
       if (tipps.length >= 5) { tipps = []; schalteEntwickler(); }
     });
-    inhalt.append(hilfe, sichern, laden, neu, fuss);
+    inhalt.append(hilfe, tonTeil, sichern, laden, neu, fuss);
     return { aktualisiere() {} };
   }
 };

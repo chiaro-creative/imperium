@@ -71,6 +71,12 @@ export const TEXTE = {
   'leute.grund.schon-dort': 'Arbeitet schon hier.',
   'leute.grund.voll': 'Alle Plätze sind fest vergeben.',
   /* ---------- Aufstellungen (ui/fenster-aufstellung.js, dorf/aufstellung.js) ---------- */
+  'ton.titel': 'Ton',
+  'ton.hinweis': 'Die Musik kommt und geht. Am iPhone bleibt alles still, solange der Schalter an der Seite auf „lautlos“ steht.',
+  'ton.musik-an': 'Musik: an',
+  'ton.musik-aus': 'Musik: aus',
+  'ton.effekte-an': 'Geräusche: an',
+  'ton.effekte-aus': 'Geräusche: aus',
   'aufstellung.titel': 'Aufstellungen',
   'aufstellung.erklaerung': 'Merk dir bis zu drei Lagen deines Dorfs. Laden stellt alle Gebäude um – kostenlos, nichts geht verloren.',
   'aufstellung.name': 'Aufstellung {nr}',

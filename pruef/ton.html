@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperium – Hörprobe</title>
+<style>
+  body { margin: 0; padding: 20px; background: #2a1a1c; color: #f4e9d2; font: 16px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 22px; font-weight: 400; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 400; margin: 22px 0 8px; color: #e9bd4c; }
+  p { margin: 0 0 8px; color: #cdbfa6; max-width: 60ch; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { min-height: 44px; padding: 0 14px; background: #efe1c6; color: #2a1a1c; border: 2px solid #2a1a1c; box-shadow: 0 3px 0 #000; font: inherit; }
+  button.an { background: #b83a2e; color: #fff; }
+  pre { white-space: pre-wrap; font-size: 13px; color: #cdbfa6; }
+</style>
+</head>
+<body>
+<h1>Hörprobe</h1>
+<p>Musik und Geräusche des Spiels zum Anhören. Die Musik läuft, bis du „Stille“ tippst. Alles entsteht im Gerät, es gibt keine Tondateien.</p>
+<h2>Musik</h2>
+<div class="reihe" id="musik"></div>
+<h2>Geräusche</h2>
+<div class="reihe" id="effekte"></div>
+<pre id="mess"></pre>
+<script type="module">
+import { komponiere, STIMMUNG_IDS } from '../src/ton/komponist.js';
+import { baueGraph, spieleTakt } from '../src/ton/ton.js';
+import { EFFEKTE } from '../src/ton/effekte.js';
+
+const NAMEN = { fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst', winter: 'Winter', nacht: 'Nacht', gefahr: 'Gefahr (Überfall)', geschichte: 'Vorgeschichte' };
+let c = null, graph = null, uhr = null, lauf = null;
+
+function wecke() {
+  if (!c) { c = new (window.AudioContext || window.webkitAudioContext)(); graph = baueGraph(c); }
+  if (c.state !== 'running') c.resume();
+}
+
+function starte(stimmung, episch, knopf) {
+  wecke();
+  stoppe();
+  graph.musik.gain.setTargetAtTime(0.85, c.currentTime, 0.05);
+  let saat = Math.floor(Math.random() * 9000) + 1;
+  lauf = { stueck: komponiere(stimmung, saat), nr: 0, t: c.currentTime + 0.2 };
+  uhr = setInterval(() => {
+    while (lauf.t < c.currentTime + 0.6) {
+      if (lauf.nr >= lauf.stueck.takte.length) { lauf.stueck = komponiere(stimmung, ++saat); lauf.nr = 0; }
+      const takt = lauf.stueck.takte[lauf.nr++];
+      if (takt.teil === 'pause') continue;                       // zum Probehören ohne die Pausen
+      spieleTakt(c, graph.musik, lauf.stueck, takt, lauf.t, episch);
+      lauf.t += 8 * lauf.stueck.achtel;
+    }
+  }, 120);
+  knopf.classList.add('an');
+}
+
+function stoppe() {
+  clearInterval(uhr); uhr = null;
+  if (c) graph.musik.gain.setTargetAtTime(0, c.currentTime, 0.15);
+  document.querySelectorAll('button.an').forEach(b => b.classList.remove('an'));
+}
+
+const m = document.getElementById('musik');
+for (const id of STIMMUNG_IDS) {
+  const b = document.createElement('button'); b.textContent = NAMEN[id] || id; b.onclick = () => starte(id, false, b); m.appendChild(b);
+}
+{
+  const b = document.createElement('button'); b.textContent = 'Weltkarte (episch)'; b.onclick = () => starte('fruehling', true, b); m.appendChild(b);
+  const s = document.createElement('button'); s.textContent = 'Stille'; s.onclick = stoppe; m.appendChild(s);
+}
+const e = document.getElementById('effekte');
+for (const name in EFFEKTE) {
+  const b = document.createElement('button'); b.textContent = name.replace('_', ' ');
+  b.onclick = () => { wecke(); EFFEKTE[name](c, graph.effekte, c.currentTime + 0.02); };
+  e.appendChild(b);
+}
+
+/* ---- Messen ohne Lautsprecher: ?mess rendert alles in einen Puffer und schreibt Pegel nach window.__r ---- */
+function pegel(puffer, vonS = 0) {
+  let max = 0, sum = 0, n = 0;
+  const sr = puffer.sampleRate, fenster = [];
+  for (let k = 0; k < puffer.numberOfChannels; k++) {
+    const d = puffer.getChannelData(k);
+    for (let i = Math.floor(vonS * sr); i < d.length; i++) { const a = Math.abs(d[i]); if (a > max) max = a; sum += d[i] * d[i]; n++; }
+  }
+  const d0 = puffer.getChannelData(0), schritt = sr * 2;
+  for (let i = 0; i + schritt <= d0.length; i += schritt) { let s = 0; for (let j = i; j < i + schritt; j++) s += d0[j] * d0[j]; fenster.push(Math.sqrt(s / schritt)); }
+  const db = x => x > 0 ? Math.round(200 * Math.log10(x)) / 10 : -99;
+  return { spitze: db(max), rms: db(Math.sqrt(sum / Math.max(1, n))), leisestes: db(Math.min(...fenster)), lautestes: db(Math.max(...fenster)), nan: Number.isNaN(sum) };
+}
+
+async function messe() {
+  const aus = { musik: {}, effekte: {} }, sr = 44100;
+  const faelle = [...STIMMUNG_IDS.map(id => [id, id, false]), ['welt', 'fruehling', true]];
+  for (const [name, stimmung, episch] of faelle) {
+    const dauer = 40, off = new OfflineAudioContext(2, sr * dauer, sr), g = baueGraph(off);
+    let t = 0.1, saat = 5, takte = 0;
+    while (t < dauer - 1) {
+      const st = komponiere(stimmung, saat++);
+      for (const takt of st.takte) { if (takt.teil === 'pause' || t >= dauer - 1) continue; spieleTakt(off, g.musik, st, takt, t, episch); t += 8 * st.achtel; takte++; }
+    }
+    const zeit = performance.now();
+    const puffer = await off.startRendering();
+    aus.musik[name] = { ...pegel(puffer), takte, rechenMs: Math.round(performance.now() - zeit) };
+  }
+  for (const name in EFFEKTE) {
+    const off = new OfflineAudioContext(2, sr * 4, sr), g = baueGraph(off);
+    EFFEKTE[name](off, g.effekte, 0.05);
+    const p = pegel(await off.startRendering());
+    aus.effekte[name] = { spitze: p.spitze, rms: p.rms, nan: p.nan };
+  }
+  window.__r = JSON.stringify(aus);
+  document.getElementById('mess').textContent = JSON.stringify(aus, null, 1);
+}
+if (new URLSearchParams(location.search).has('mess')) messe().catch(f => { window.__r = 'FEHLER ' + f.message; });
+</script>
+</body>
+</html>

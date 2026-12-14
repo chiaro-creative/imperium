@@ -27,6 +27,7 @@ import { starteBaumodus } from './ui/baumodus.js';
 import { starteHud } from './ui/hud.js';
 import { sicht } from './ui/kamera.js';
 import { starteEntwickler } from './ui/entwickler.js';
+import { starteTon } from './ton/ton.js';
 
 const param = new URLSearchParams(location.search);
 const PRUEF = param.has('pruef');
@@ -52,6 +53,7 @@ async function start() {
   starteBaumodus(uiEl);
   starteHud(uiEl);
   starteEntwickler(uiEl);
+  starteTon();
 
   const aenderung = {};
   if (param.get('menue')) aenderung.menue = param.get('menue');
