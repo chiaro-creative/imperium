@@ -1278,3 +1278,15 @@ export const BEDIEN_SYMBOLE = ['hilfe',
   'hammer', 'versetzen', 'abriss', 'ausbau', 'pause', 'weiter', 'tempo1', 'tempo2', 'schlafen', 'ok', 'abbruch', 'schloss',
   'weg', 'saeen', 'ernten', 'zeit'
 ];
+
+/* PLATZHALTER (Gerüst vom 15.12.2026): Diese sechs Waren leihen sich ein vorhandenes Symbol (mit einem Punkt unten
+   als Kennzeichen, damit keine zwei Symbole gleich sind), bis der Grafik-Agent eigene Karten oben in KARTEN einträgt.
+   Wer eine eigene Karte zeichnet, löscht hier den passenden Eintrag. */
+const LEIHGABEN = { werkzeug: 'hammer', milch: 'most', kaese: 'brot', fisch: 'oliven', garum: 'oel', duftoel: 'wein' };
+Object.keys(LEIHGABEN).forEach((ware, i) => {
+  if (KARTEN[ware]) return;
+  const karte = KARTEN[LEIHGABEN[ware]].slice();
+  const x = 2 + i * 2;
+  karte[14] = karte[14].slice(0, x) + 'k' + karte[14].slice(x + 1);
+  KARTEN[ware] = karte;
+});

@@ -15,6 +15,6 @@ export const FORUM = [
 ];
 
 /* Höchste Stufe, die in diesem Meilenstein erreichbar ist. */
-export const FORUM_MAX = 3;
+export const FORUM_MAX = 8;
 
 export function feldGroesse(stufe) { return FORUM[Math.min(stufe, FORUM.length) - 1].feld; }

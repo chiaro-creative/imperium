@@ -16,6 +16,15 @@
      hilfe.     „So geht es“
      spielstand. Sichern und Laden */
 
+/* Weitere Texte liegen nach Bereichen getrennt in src/texte/*.js und werden unten eingemischt. */
+import { TEXTE_AUSBAU } from './texte/ausbau.js';
+import { TEXTE_MILITAER } from './texte/militaer.js';
+import { TEXTE_PLANER } from './texte/planer.js';
+import { TEXTE_KAMPFBILD } from './texte/kampfbild.js';
+import { TEXTE_HANDEL } from './texte/handel.js';
+import { TEXTE_HAFEN } from './texte/hafen.js';
+import { TEXTE_FUEHRUNG } from './texte/fuehrung.js';
+
 export const TEXTE = {
   /* ---------- Leute und Stärken (ui/fenster-leute.js, daten/staerken.js, dorf/zuweisung.js) ---------- */
   'staerke.bauer': 'Bauer',
@@ -584,6 +593,8 @@ export const TEXTE = {
   'jahreszeit.2': 'Herbst',
   'jahreszeit.3': 'Winter'
 };
+
+Object.assign(TEXTE, TEXTE_AUSBAU, TEXTE_MILITAER, TEXTE_PLANER, TEXTE_KAMPFBILD, TEXTE_HANDEL, TEXTE_HAFEN, TEXTE_FUEHRUNG);
 
 /** Text zu einem Schlüssel; unbekannte Schlüssel kommen unverändert zurück. */
 export function text(schluessel, werte = {}) {

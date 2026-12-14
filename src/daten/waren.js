@@ -35,7 +35,14 @@ export const WAREN = {
   toga:     { name: 'Toga',        art: 'luxus',    ab: 4 },
   pferde:   { name: 'Pferde',      art: 'armee',    ab: 4 },
   golderz:  { name: 'Golderz',     art: 'rohstoff', ab: 5 },
-  gold:     { name: 'Gold',        art: 'zwischen', ab: 5 }
+  gold:     { name: 'Gold',        art: 'zwischen', ab: 5 },
+  /* Abschnitt 13 des Konzepts (15.12.2026): Werkzeug, Hafen, Luxus */
+  werkzeug: { name: 'Werkzeug',    art: 'zwischen', ab: 3 },
+  milch:    { name: 'Milch',       art: 'rohstoff', ab: 4 },
+  kaese:    { name: 'Käse',        art: 'luxus',    ab: 4 },
+  fisch:    { name: 'Fisch',       art: 'essen',    ab: 4 },
+  garum:    { name: 'Garum',       art: 'luxus',    ab: 5 },
+  duftoel:  { name: 'Duftöl',      art: 'luxus',    ab: 6 }
 };
 
 export const WAREN_IDS = Object.keys(WAREN);
