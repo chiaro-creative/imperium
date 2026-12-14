@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prüfblatt Weltkarte</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #2a1a1c; overflow: hidden; font: 12px sans-serif; color: #fff; }
+  canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+  #namen { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .name { position: absolute; transform: translateX(-50%); white-space: nowrap; font: 600 11px/1 sans-serif; color: #fbf6e6;
+          text-shadow: 1px 0 #3b2424, -1px 0 #3b2424, 0 1px #3b2424, 0 -1px #3b2424; }
+  .name.nebel { color: #c9c2b4; font-weight: 400; }
+  #info { position: absolute; right: 6px; bottom: 4px; background: rgba(42,26,28,.8); padding: 2px 6px; font: 11px monospace; }
+  #fehler { position: absolute; z-index: 9; background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<canvas id="karte"></canvas>
+<div id="namen"></div>
+<div id="info"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+</script>
+<script type="module">
+  /* Prüfblatt der Weltkarte: ganze Karte formatfüllend mit ganzzahligem Zoom und einer Beispiel-Lage.
+     ?zoom=4          fester Zoom (Gerätepixel je Kartenpixel), sonst der größte, bei dem die Karte ganz passt
+     &mitte=12.5,41.9 Kartenmitte (Länge, Breite)
+     &namen=0         keine Namen (HTML) einblenden
+     &t=1.2           Zeit einfrieren (Sekunden)
+     Tippen: zeigt die Siedlung an der Stelle unten rechts an. */
+  import { KARTEN_B, KARTEN_H, ortZuPixel, holeKartenGrund, zeichneWeltkarte, siedlungBei, grundBauzeit, SYMBOL, SYMBOL_ART } from '../src/grafik/weltkarte.js';
+
+  const p = new URLSearchParams(location.search);
+  const ORTE = {
+    rom: [12.5, 41.9, 'Dein Dorf'], roemer: [16.0, 40.6, 'Römer'], etrusker: [11.3, 43.3, 'Etrusker'], aegypter: [31.2, 29.9, 'Ägypter'],
+    griechen: [23.7, 38.0, 'Griechen'], makedonen: [22.5, 40.8, 'Makedonen'], karthager: [10.2, 36.8, 'Karthager'], numider: [3.0, 36.0, 'Numider'],
+    gallier: [4.5, 47.0, 'Gallier'], germanen: [10.5, 51.5, 'Germanen'], britannier: [-1.0, 52.0, 'Britannier'], iberer: [-3.5, 39.5, 'Iberer'],
+    perser: [48.0, 32.0, 'Perser'], daker: [23.3, 45.6, 'Daker'], thraker: [25.5, 42.2, 'Thraker'], illyrer: [18.5, 43.0, 'Illyrer'],
+    nubier: [31.5, 22.5, 'Nubier'], phoenizier: [35.2, 33.3, 'Phönizier'], nabataeer: [35.4, 30.3, 'Nabatäer'], armenier: [44.5, 40.2, 'Armenier'],
+    skythen: [34.0, 47.5, 'Skythen']
+  };
+  const NEBEL = new Set(['perser', 'skythen', 'armenier', 'nubier', 'britannier', 'germanen', 'nabataeer', 'daker']);
+  const lage = {
+    siedlungen: Object.entries(ORTE).map(([id, [lon, lat]]) => ({
+      id, lon, lat,
+      haltung: id === 'rom' ? 'eigen' : id === 'etrusker' || id === 'karthager' ? 'feindlich' : id === 'illyrer' ? 'tribut' : 'neutral',
+      nebel: NEBEL.has(id), angreifbar: id === 'etrusker', gewaehlt: id === 'etrusker', bedroht: id === 'etrusker'
+    })),
+    wege: [['rom', 'etrusker'], ['rom', 'roemer'], ['rom', 'karthager'], ['etrusker', 'gallier'], ['roemer', 'illyrer'], ['roemer', 'griechen'],
+      ['karthager', 'numider'], ['numider', 'iberer'], ['iberer', 'gallier'], ['gallier', 'britannier'], ['gallier', 'germanen'], ['germanen', 'daker'],
+      ['illyrer', 'daker'], ['illyrer', 'makedonen'], ['makedonen', 'griechen'], ['makedonen', 'thraker'], ['thraker', 'daker'], ['daker', 'skythen'],
+      ['thraker', 'armenier'], ['griechen', 'phoenizier'], ['phoenizier', 'nabataeer'], ['phoenizier', 'armenier'], ['nabataeer', 'aegypter'],
+      ['aegypter', 'nubier'], ['karthager', 'aegypter'], ['armenier', 'perser'], ['nabataeer', 'perser'], ['skythen', 'armenier']],
+    marsch: { von: 'rom', nach: 'etrusker', anteil: 0.4, eigen: true }
+  };
+  /* ?blatt=1: alle Symbole und Zustände nebeneinander in der Sahara (mit &zoom=8&mitte=4,25 ansehen) */
+  if (p.has('blatt')) {
+    const arten = Object.values(SYMBOL_ART);
+    lage.siedlungen = arten.map((art, i) => ({ id: art, art, lon: -8 + (i % 7) * 4, lat: 29 - Math.floor(i / 7) * 3, haltung: 'neutral' }));
+    const zustaende = [{ haltung: 'eigen' }, { haltung: 'tribut' }, { haltung: 'feindlich' }, { nebel: true }, { angreifbar: true },
+      { gewaehlt: true }, { bedroht: true, haltung: 'feindlich', angreifbar: true }];
+    zustaende.forEach((z, i) => lage.siedlungen.push({ id: 'z' + i, art: 'stadt', lon: -8 + i * 4, lat: 20.8, haltung: 'neutral', ...z }));
+    lage.siedlungen.push({ id: 'ma', art: 'zelte', lon: 20, lat: 29, haltung: 'neutral' }, { id: 'mb', art: 'zelte', lon: 20, lat: 23, haltung: 'neutral' });
+    lage.wege = [['ma', 'mb']];
+    lage.marsch = { von: 'ma', nach: 'mb', anteil: 0.5, eigen: p.get('blatt') !== 'feind' };
+    for (const s of lage.siedlungen) ORTE[s.id] = [s.lon, s.lat, s.art];
+  }
+
+  const t0 = performance.now();
+  holeKartenGrund();
+  const bau = grundBauzeit();
+  const leinwand = document.getElementById('karte'), c = leinwand.getContext('2d');
+  const namen = document.getElementById('namen'), info = document.getElementById('info');
+  let zoom = 1, ox = 0, oy = 0;
+
+  function einrichten() {
+    const dpr = window.devicePixelRatio || 1, B = innerWidth * dpr, H = innerHeight * dpr;
+    leinwand.width = Math.round(B); leinwand.height = Math.round(H);
+    leinwand.style.width = innerWidth + 'px'; leinwand.style.height = innerHeight + 'px';
+    zoom = Number(p.get('zoom')) || Math.max(1, Math.floor(Math.min(B / KARTEN_B, H / KARTEN_H)));
+    let mx = KARTEN_B / 2, my = KARTEN_H / 2;
+    if (p.get('mitte')) { const [lon, lat] = p.get('mitte').split(',').map(Number); const o = ortZuPixel(lon, lat); mx = o.x; my = o.y; }
+    ox = Math.round(B / 2 - mx * zoom); oy = Math.round(H / 2 - my * zoom);
+    namen.textContent = '';
+    if (p.get('namen') !== '0') for (const s of lage.siedlungen) {
+      const o = ortZuPixel(s.lon, s.lat), d = document.createElement('div');
+      d.className = 'name' + (s.nebel ? ' nebel' : '');
+      d.textContent = s.nebel ? '?' : ORTE[s.id][2];
+      d.style.left = (ox + o.x * zoom) / dpr + 'px';
+      d.style.top = (oy + (o.y + SYMBOL.unten + 2) * zoom) / dpr + 'px';
+      namen.append(d);
+    }
+    info.textContent = 'Karte ' + KARTEN_B + '×' + KARTEN_H + ' · Zoom ' + zoom + ' · Grund gebaut in ' + bau.toFixed(1) + ' ms';
+  }
+  einrichten();
+  addEventListener('resize', einrichten);
+
+  const fest = p.get('t');
+  function bild(jetzt) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#2a1a1c'; c.fillRect(0, 0, leinwand.width, leinwand.height);
+    c.setTransform(zoom, 0, 0, zoom, ox, oy);
+    zeichneWeltkarte(c, lage, fest != null ? Number(fest) : jetzt / 1000);
+    requestAnimationFrame(bild);
+  }
+  requestAnimationFrame(bild);
+
+  leinwand.addEventListener('pointerdown', e => {
+    const dpr = window.devicePixelRatio || 1;
+    const kx = (e.clientX * dpr - ox) / zoom, ky = (e.clientY * dpr - oy) / zoom;
+    info.textContent = 'getippt: ' + (siedlungBei(lage, kx, ky) || '–') + ' bei ' + kx.toFixed(0) + ',' + ky.toFixed(0);
+  });
+</script>
+</body>
+</html>

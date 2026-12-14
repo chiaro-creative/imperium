@@ -117,3 +117,46 @@
   .bau-schwebe { animation-name: bau-blendet; }
   @keyframes bau-blendet { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
+
+/* ================================================================== Querformat (seit 14.12.2026)
+   Die Bauleiste ist ein schmaler Streifen unten in der Mitte: Bild, Name, Kosten, darunter ein Satz zur Lage.
+   Haken und Kreuz schweben am Geist (.bl-schwebe, von baumodus.js positioniert). */
+.bauleiste {
+  left: 50%; right: auto; transform: translateX(-50%);
+  width: max-content; max-width: min(520px, calc(100% - 24px));
+  margin: 0; padding: 4px 10px 5px 4px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  box-shadow: 0 3px 0 #3b2424;
+  pointer-events: none;
+}
+.bauleiste .bl-umschalter { pointer-events: auto; }
+.bl-kopf { min-height: 36px; gap: 8px; }
+.bl-bildrahmen { width: 36px; height: 36px; }
+.bl-bild { max-width: 32px; max-height: 32px; object-fit: contain; }
+.bl-titel { flex: 0 1 auto; }
+.bl-name { font-size: 15px; white-space: nowrap; }
+.bl-zusatz { font-size: 13px; white-space: nowrap; }
+.bl-kosten { margin: 0 0 0 6px; flex-wrap: nowrap; gap: 4px 10px; }
+.bl-ware { font-size: 14px; white-space: nowrap; }
+.bl-lage { margin: 2px 0 0 4px; font-size: 13px; max-width: 480px; }
+.bl-umschalter button { min-height: 36px; }
+@media (min-width: 600px) { .bauleiste { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); } }
+
+.bl-schwebe {
+  position: absolute; left: 0; top: 0; z-index: 14;
+  display: none; gap: 14px;
+  pointer-events: none; will-change: transform;
+}
+.bl-schwebe.an { display: flex; }
+.bl-schwebe.zieht { opacity: .35; }
+.bl-schwebe .bl-knopf {
+  pointer-events: auto;
+  width: 52px; min-width: 52px; height: 48px; min-height: 48px; padding: 0;
+}
+.bl-schwebe.zieht .bl-knopf { pointer-events: none; }
+.bl-schwebe .bl-knopf span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.bl-schwebe .bl-knopf img { width: 32px; height: 32px; }
+.bl-schwebe .bl-nein { background: #b8302c; }
+.bl-schwebe .bl-ja.gefahr { background: #b8302c; }

@@ -1,9 +1,11 @@
 /* Zeichnet das Dorf. Die Reihenfolge ist fest:
    1 Boden · 2 flache Gebäude (Felder, Plätze) · 3 Schatten auf dem Boden · 4 Gebäude, Figuren, Natur nach Tiefe sortiert
-   5 Luft (Vögel, Rauch) · 6 Licht (Wolken, Abend, Nacht) · 7 Hinweiszeichen · 8 Bauhilfen (Raster, Geist, Auswahl) */
+   5 Luft (Vögel, Rauch) · 6 Licht (Wolken, Abend, Nacht) · 7 Hinweiszeichen · 8 Bauhilfen (Raster, Geist, Auswahl)
+   9 Baubalken über Baustellen (wie lange noch) · Zielfeld des Tutorials */
 
 import { KACHEL } from '../kern/konstanten.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
+import { FORUM } from '../daten/forum.js';
 import { baufeld, gebaeudeAuf } from '../kern/raster.js';
 import { gebaeudeNachId } from '../kern/zustand.js';
 import { kamera, sicht } from '../ui/kamera.js';
@@ -86,7 +88,11 @@ export function zeichneDorf(c, z, t, anteil = 1, vorher = null) {
 
 function zeichneGebaeude(c, o, t, z) {
   const { sprite, geb } = o;
+  /* Wird gerade versetzt: am alten Platz nur noch blass – das Gebäude „hängt am Finger“ */
+  const blass = ui.modus === 'versetzen' && geb.id === ui.versetzeId;
+  if (blass) c.globalAlpha = 0.28;
   c.drawImage(sprite.bild, o.x - sprite.ox, o.y - sprite.oy);
+  if (blass) { c.globalAlpha = 1; return; }
   if (geb.status === 'aktiv' || geb.status === 'ausbau') {
     const art = spriteArt(geb.typ);
     if (art?.animation) {
@@ -174,6 +180,9 @@ function zeichneBauhilfen(c, z, si, t) {
     }
   }
 
+  zeichneZielfeld(c, t);
+  zeichneBaubalken(c, z, si);
+
   /* Auswahl: Ecken um das gewählte Gebäude */
   if (ui.auswahl != null && ui.modus === 'normal') {
     const geb = gebaeudeNachId(z, ui.auswahl);
@@ -191,5 +200,94 @@ function zeichneBauhilfen(c, z, si, t) {
         c.fillRect(X + B - l, Y + H - st, l, st); c.fillRect(X + B - st, Y + H - l, st, l);
       }
     }
+  }
+}
+
+/* ------------------------------------------------------------------ Baubalken
+
+   Über jeder Baustelle (Bau, Ausbau, Umzug) steht ein Balken: wie weit, und daneben die Zeit bis fertig
+   (Minuten:Sekunden bei einfachem Tempo – dieselbe Angabe wie im Laden). */
+
+const gesamtGemerkt = new WeakMap();   // Gebäude → größte gesehene Restzeit (falls die Daten keine Bauzeit nennen)
+
+function bauGesamt(z, g) {
+  const def = GEBAEUDE[g.typ];
+  let gesamt = 0;
+  if (g.status === 'bau') gesamt = def.bauzeit || 0;
+  else if (g.status === 'ausbau') gesamt = g.typ === 'forum' ? (FORUM[z.forum.stufe]?.bauzeit || 0) : (def.stufen?.[(g.stufe || 1) - 1]?.bauzeit || 0);
+  const gemerkt = Math.max(gesamtGemerkt.get(g) || 0, g.rest || 0);
+  gesamtGemerkt.set(g, gemerkt);
+  return Math.max(gesamt, gemerkt, 1);
+}
+
+const SCHADEN_TAKTE = 2400;      // wie daten/welt.js ueberfall.schadenTakte: so lange dauert die Reparatur
+function zeichneBaubalken(c, z, si) {
+  const s = kamera.zoom;
+  const schrift = [];
+  for (const g of z.gebaeude) {
+    /* nach einem Überfall beschädigt (g.schaden, welt/welt.js): roter Balken, der sich bis zur Reparatur füllt */
+    const schaden = g.status === 'aktiv' && g.schaden > 0;
+    if (!schaden && g.status !== 'bau' && g.status !== 'ausbau' && g.status !== 'umzug') continue;
+    if (!schaden && !(g.rest > 0)) continue;
+    const def = GEBAEUDE[g.typ];
+    if (!def || def.ziehbar && s < 2) continue;                    // Mauerstücke: weit weg kein Balken je Stück
+    const mx = (g.x + def.b / 2) * KACHEL;
+    const oben = g.y * KACHEL - Math.min(40, spriteArt(g.typ)?.hoehe ?? 16) - 8;
+    if (mx < si.x0 - 40 || mx > si.x1 + 40 || oben < si.y0 - 40 || oben > si.y1 + 40) continue;
+    const b = Math.max(18, Math.min(48, def.b * KACHEL - 6)), h = 5;
+    const x = Math.round(mx - b / 2), y = Math.round(oben);
+    const anteil = schaden ? Math.max(0, Math.min(1, 1 - g.schaden / SCHADEN_TAKTE)) : Math.max(0, Math.min(1, 1 - g.rest / bauGesamt(z, g)));
+    c.fillStyle = PAL.k;
+    c.fillRect(x - 1, y - 1, b + 2, h + 2);
+    c.fillStyle = '#55321f';
+    c.fillRect(x, y, b, h);
+    c.fillStyle = schaden ? '#b83a2e' : '#e9bd4c';
+    c.fillRect(x, y, Math.round(b * anteil), h);
+    c.fillStyle = '#fbf6e6';
+    c.fillRect(x, y, Math.round(b * anteil), 1);
+    if (!def.ziehbar) schrift.push({ x: mx, y: y - 2, text: uhr(schaden ? g.schaden : g.rest) });
+  }
+  if (!schrift.length) return;
+  /* Zeit in Bildschirm-Pixeln schreiben (scharf, egal wie weit gezoomt ist) */
+  const ox = Math.round(kamera.breite / 2 - kamera.x * s), oy = Math.round(kamera.hoehe / 2 - kamera.y * s);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const px = Math.round(11 * kamera.dpr);
+  c.font = '600 ' + px + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.lineJoin = 'round';
+  c.lineWidth = Math.max(2, Math.round(3 * kamera.dpr));
+  c.strokeStyle = PAL.k;
+  c.fillStyle = '#fbf6e6';
+  for (const t of schrift) {
+    const X = Math.round(t.x * s + ox), Y = Math.round(t.y * s + oy);
+    c.strokeText(t.text, X, Y);
+    c.fillText(t.text, X, Y);
+  }
+  c.setTransform(s, 0, 0, s, ox, oy);
+}
+
+function uhr(takte) {
+  const sek = Math.max(0, Math.ceil(takte / 10));
+  return Math.floor(sek / 60) + ':' + String(sek % 60).padStart(2, '0');
+}
+
+/* ------------------------------------------------------------------ Zielfeld (Tutorial)
+
+   ui.zielfeld = { x, y, b, t } markiert die Kacheln, auf die der Spieler bauen soll: heller Rahmen, der atmet. */
+function zeichneZielfeld(c, t) {
+  const f = ui.zielfeld;
+  if (!f) return;
+  const d = 1 / kamera.zoom;
+  const x = f.x * KACHEL, y = f.y * KACHEL, b = f.b * KACHEL, h = f.t * KACHEL;
+  const p = Math.sin(t * 4) * 0.5 + 0.5;
+  c.fillStyle = 'rgba(233,189,76,' + (0.18 + p * 0.14).toFixed(3) + ')';
+  c.fillRect(x, y, b, h);
+  const st = Math.max(2, 3 * d * kamera.dpr / 2);
+  for (const [farbe, v] of [[PAL.k, st], ['#e9bd4c', 0]]) {
+    c.fillStyle = farbe;
+    const X = x - v - p * 2, Y = y - v - p * 2, B = b + (v + p * 2) * 2, H = h + (v + p * 2) * 2;
+    c.fillRect(X, Y, B, st); c.fillRect(X, Y + H - st, B, st);
+    c.fillRect(X, Y, st, H); c.fillRect(X + B - st, Y, st, H);
   }
 }

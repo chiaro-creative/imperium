@@ -35,6 +35,12 @@ import { starteMeldungen, melde, entferneMeldung } from './meldungen.js';
 import { baueRahmen, starteRueckfrage, rueckfrage } from './fenster.js';
 import { baueLeisten } from './leisten.js';
 import { baueKarte } from './karte.js';
+import { baueAktionen } from './aktionen.js';
+import { starteTutorial, beginneTutorial, tutorialLaeuft } from './tutorial.js';
+import { starteWeltschirm, BERICHT_FENSTER } from './weltschirm.js';
+import { WIRTSCHAFT_FENSTER } from './fenster-wirtschaft.js';
+import { LEUTE_FENSTER } from './fenster-leute.js';
+import { AUFSTELLUNG_FENSTER } from './fenster-aufstellung.js';
 import { BAUMENUE } from './baumenue.js';
 import { AUFTRAEGE_FENSTER } from './fenster-auftraege.js';
 import { LAGER_FENSTER } from './fenster-lager.js';
@@ -45,7 +51,9 @@ import { spieleVorgeschichte, introLaeuft } from '../intro/intro.js';
 
 const FENSTER = {
   bau: BAUMENUE, lager: LAGER_FENSTER, auftraege: AUFTRAEGE_FENSTER, kaserne: KASERNE_FENSTER, volk: VOLK_FENSTER,
-  menue: MENUE_FENSTER, hilfe: HILFE_FENSTER, begruessung: BEGRUESSUNG_FENSTER, forum: FORUM_FENSTER
+  menue: MENUE_FENSTER, hilfe: HILFE_FENSTER, begruessung: BEGRUESSUNG_FENSTER, forum: FORUM_FENSTER,
+  bericht: BERICHT_FENSTER, wirtschaft: WIRTSCHAFT_FENSTER, leute: LEUTE_FENSTER,
+  aufstellung: AUFSTELLUNG_FENSTER
 };
 
 /* Symbole zu den Meldungs-Codes der Spiellogik */
@@ -77,6 +85,9 @@ export function starteHud(uiEl) {
   const leisten = baueLeisten(wurzel);
   starteMeldungen(wurzel);
   const karte = baueKarte(wurzel);
+  const aktionen = baueAktionen(wurzel);
+  starteTutorial(uiEl);
+  starteWeltschirm(uiEl);
   const fensterEbene = el('div', 'fenster-ebene');
   wurzel.appendChild(fensterEbene);
   starteRueckfrage(wurzel);
@@ -92,16 +103,20 @@ export function starteHud(uiEl) {
       if (name) {
         const modul = FENSTER[name];
         const rahmen = baueRahmen(fensterEbene, {
-          titel: modul.titel(), symbol: modul.symbol, gross: modul.gross, hoch: modul.hoch,
+          titel: modul.titel(), symbol: modul.symbol, gross: modul.gross, hoch: modul.hoch, klasse: modul.klasse,
           schliessen: () => { modul.beimSchliessen?.(); setzeUi({ menue: null }); }
         });
         offen = { name, rahmen, inhalt: null };
-        try { offen.inhalt = modul.baue(rahmen.inhalt, spiel.z); } catch (f) { console.error(f); }
+        try { offen.inhalt = modul.baue(rahmen.inhalt, spiel.z, rahmen); } catch (f) { console.error(f); }
       }
     }
-    if (ui.auswahl !== karteId) { karteId = ui.auswahl; karte.zeige(karteId); }
+    /* Das Blatt „Info“ gibt es nur zum gewählten Gebäude und nur, wenn es verlangt wurde */
+    const blattId = ui.auswahl != null && ui.info && ui.modus === 'normal' ? ui.auswahl : null;
+    if (blattId !== karteId) { karteId = blattId; karte.zeige(karteId); }
+    aktionen.zeige(ui.modus === 'normal' && !name ? ui.auswahl : null);
     wurzel.dataset.modus = ui.modus || 'normal';
     wurzel.classList.toggle('karte-offen', karteId != null);
+    wurzel.classList.toggle('auswahl-offen', ui.auswahl != null && ui.modus === 'normal');
     wurzel.classList.toggle('fenster-offen', !!offen);
     aktualisiere();
   }
@@ -111,7 +126,7 @@ export function starteHud(uiEl) {
   function aktualisiere() {
     const z = spiel.z;
     if (!z) return;
-    for (const [teil, fn] of [['leisten', () => leisten.aktualisiere(z)], ['karte', () => karte.aktualisiere(z)], ['fenster', () => offen?.inhalt?.aktualisiere(z)]]) {
+    for (const [teil, fn] of [['leisten', () => leisten.aktualisiere(z)], ['karte', () => karte.aktualisiere(z)], ['aktionen', () => aktionen.aktualisiere(z)], ['fenster', () => offen?.inhalt?.aktualisiere(z)]]) {
       try { fn(); } catch (f) {
         const t = teil + ': ' + (f && f.message);
         if (t !== letzterFehler) { letzterFehler = t; console.error('Bedienung', teil, f); }
@@ -189,10 +204,15 @@ export function starteHud(uiEl) {
       spieleVorgeschichte(() => { bedienStand(spiel.z).intro = 1; begruesse(); });
       return;
     }
-    if (PRUEF && !param.has('begruessung') && !param.has('intro')) return;
-    if (st.begruesst) return;
+    if (tutorialLaeuft()) return;
+    /* Einführung mit Decimus: bei jedem neuen Spiel, und weiter, wenn sie mittendrin verlassen wurde.
+       (Das frühere Begrüßungsfenster gibt es noch: ?pruef&begruessung) */
+    if (PRUEF && param.has('begruessung')) { setzeUi({ menue: 'begruessung', auswahl: null }); return; }
+    if (PRUEF && !param.has('tutorial') && !param.has('intro')) return;
+    if (PRUEF && param.has('tutorial')) { beginneTutorial(Number(param.get('tutorial')) || 0); return; }
+    if (st.begruesst && typeof st.tutorial !== 'number') return;
     if (ui.menue || ui.modus !== 'normal') return;
-    setzeUi({ menue: 'begruessung', auswahl: null });
+    beginneTutorial();
   }
 
   pruefeUi();

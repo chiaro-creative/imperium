@@ -1,12 +1,12 @@
 {
   "name": "Imperium",
   "short_name": "Imperium",
-  "description": "Baue ein römisches Dorf und halte dein Volk zufrieden.",
+  "description": "Baue ein römisches Dorf, halte dein Volk zufrieden und unterwirf die Völker ringsum.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "landscape",
   "background_color": "#243f2a",
   "theme_color": "#243f2a",
   "icons": [

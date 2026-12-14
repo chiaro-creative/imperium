@@ -7,6 +7,12 @@ import { KACHEL, KARTE } from '../src/kern/konstanten.js';
 import { kachelVon, tuer } from '../src/kern/raster.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { REGELN } from '../src/daten/regeln.js';
+
+/* Diese Datei prüft den Mechanismus „Umzugszeit“ (Gebäude ruht nach dem Versetzen). Im Spiel steht die Zeit
+   seit 14.12.2026 auf 0 (Versetzen geht sofort); hier gelten die früheren Werte, damit der Mechanismus geprüft bleibt.
+   Dass es im Spiel sofort geht, prüft test/versetzen-sofort.test.js. */
+REGELN.umzugTakte = 1200;
+REGELN.umzugMauerTakte = 2400;
 import { VOLK } from '../src/daten/volk.js';
 import { taktEinwohner, einwohnerZahl, wohnplaetze, freieArbeiter, arbeitsplaetzeGesamt, besetzung } from '../src/dorf/einwohner.js';
 import { istStrasse } from '../src/dorf/wege.js';

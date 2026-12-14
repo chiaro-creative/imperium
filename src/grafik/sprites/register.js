@@ -5,7 +5,7 @@
 import { KACHEL } from '../../kern/konstanten.js';
 import { GEBAEUDE } from '../../daten/gebaeude.js';
 import { festerZufall } from '../../kern/zufall.js';
-import { leinwand, px, rahmen } from '../pixel.js';
+import { leinwand, px, rahmen, spr } from '../pixel.js';
 
 const arten = new Map();
 const merker = new Map();
@@ -22,6 +22,9 @@ const merker = new Map();
       animation(c, geb, t, z): (freiwillig) wird jedes Bild direkt in die Welt gezeichnet (Rauch, Fahne, Mühlrad),
                          Ursprung wie oben. t = Sekunden. Sparsam bleiben, nur wenige Pixel.
       licht:   (freiwillig) [{ x, y, r }] Fenster/Feuer, die nachts leuchten; oder Funktion (geb, z) → Liste.
+      eigeneStufen: (freiwillig) true = zeichne() malt die Ausbaustufen selbst (Haus, Lager, Taverne, Kaserne, Wachturm).
+               Sonst bekommt ein ausgebautes Gebäude (def.stufen, info.stufe ≥ 2) hier die gemeinsame Kennzeichnung:
+               vorn links ein Mast auf Steinsockel mit einem roten Wimpel je Ausbaustufe (stufenZeichen unten).
     } */
 export function registriereGebaeude(typ, art) {
   arten.set(typ, art);
@@ -46,6 +49,7 @@ export function holeSprite(typ, stufe = 1, variante = '', b, t, fuer = '') {
   const info = { typ, stufe, variante, b, t, breite: b * KACHEL, tiefe: t * KACHEL, def, fuer, zufall: festerZufall(hash(schluessel)) };
   try {
     if (art) art.zeichne(c, info); else platzhalter(c, info);
+    if (stufe >= 2 && def?.stufen?.length && !art?.eigeneStufen) stufenZeichen(c, info);
   } catch (fehler) {
     console.error('Sprite-Fehler bei', schluessel, fehler);
     platzhalter(c, info);
@@ -75,6 +79,28 @@ function hash(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h | 0;
+}
+
+/* Gemeinsame Kennzeichnung ausgebauter Betriebe: vorn links auf der Grundfläche ein Steinsockel, darauf ein Mast
+   mit goldenem Knauf und je Ausbaustufe ein roter Wimpel (Stufe 2: einer, Stufe 3: zwei). Weht nach rechts wie
+   alle Fahnen, Licht von oben rechts. Gleiche Grundfläche, nur Palettenfarben, ganze Pixel. */
+const WIMPEL = [   // 16 breit, 10 hoch; Spitze rechts, goldener Saum am Mast und ein goldener Streifen
+  'kkkkkkkkkkkk....', 'kammmmmmmmmmkk..', 'kammmmmmmmmmmmkk', 'kaaaaaaaaaaaaaak', 'kamMmmmmmmmmmkk.',
+  'kaMMmmmmmmmkk...', 'kaMMMmmmmkk.....', 'kaMMMmmkk.......', 'kaMMkk..........', 'kkkk............'
+];
+
+export function stufenZeichen(c, info) {
+  const n = Math.min(2, Math.max(1, (info.stufe | 0) - 1));          // so viele Wimpel
+  const unten = info.tiefe, mx = 4;                                 // Mast: x = mx … mx + 1
+  const fuss = unten - 6, spitze = fuss - (n === 1 ? 32 : 42);
+  /* Sockel aus Quadern, in Stufe 3 eine Lage breiter */
+  const sb = n === 1 ? 10 : 12;
+  px(c, 0, fuss, sb, 6, 'k'); px(c, 1, fuss + 1, sb - 2, 4, 's'); px(c, 1, fuss + 1, sb - 2, 1, 'q'); px(c, 1, fuss + 1, 1, 4, 'S');
+  px(c, 5, fuss + 2, 1, 3, 'S'); px(c, sb - 2, fuss + 2, 1, 3, 'q');
+  /* Mast */
+  px(c, mx - 1, spitze, 4, fuss - spitze, 'k'); px(c, mx, spitze + 1, 2, fuss - spitze - 1, 'b'); px(c, mx + 1, spitze + 1, 1, fuss - spitze - 1, 'e');
+  px(c, mx - 2, spitze - 4, 6, 5, 'k'); px(c, mx - 1, spitze - 3, 4, 3, 'a'); px(c, mx + 1, spitze - 3, 1, 1, 'w'); px(c, mx - 1, spitze - 1, 4, 1, 'A');   // Knauf
+  for (let i = 0; i < n; i++) spr(c, WIMPEL, mx + 2, spitze + 2 + i * 12);
 }
 
 const GRUPPENFARBE = {

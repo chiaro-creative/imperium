@@ -6,7 +6,12 @@
    - Dieses Modul hört auf 'ui-geaendert', zeigt unten die Bauleiste und schreibt in ui.vorschau, was die Welt
      als Geist zeigen soll (render-dorf.js zeichnet Raster und Geist).
    - Finger und Maus kommen über eingabe.js an: Sie fragt bauGeste (unten), ob eine Geste dem Baumodus gehört.
-   - Gebaut wird NUR über den Knopf „Bauen“ (oder die Eingabetaste am PC), nie beim Ziehen oder Tippen.
+   - Gebaut wird NUR über den Haken (oder die Eingabetaste am PC), nie beim Ziehen oder Tippen.
+   - Haken und Kreuz schweben am Geist (wie bei den Aufbauspielen von Supercell); unten in der Mitte steht ein
+     schmaler Streifen mit Name, Kosten und einem Satz zur Lage.
+   - Ein vorhandenes Gebäude versetzt man ohne Menü: wählen und ziehen (bauGeste.greife, von eingabe.js gerufen).
+     Loslassen auf einem freien Platz versetzt sofort; auf einem besetzten bleibt es rot stehen, bis man es
+     weiterzieht oder mit dem Kreuz zurückstellt.
 
    Arten eines Modus (siehe art()):
      'geist'     bauen mit einem einzelnen Gebäude: Geist ziehen oder auf eine Kachel tippen
@@ -34,6 +39,7 @@ import { text } from '../texte.js';
 import { symbolUrl, gebaeudeBild } from '../grafik/symbole.js';
 import { holeSpriteFuer, spriteArt } from '../grafik/sprites/register.js';
 import { ui, setzeUi, beendeModus } from './uizustand.js';
+import { tutorialErlaubt, tutorialMelde } from './tutorial-haken.js';
 import { kamera, kachelBei, schirmZuWelt, weltZuSchirm, zeige } from './kamera.js';
 
 const LINIE_MAX = 40;                         // längste Linie in Stücken (größtes Feld ist 28)
@@ -338,11 +344,12 @@ const zu = {
   rueck: null,        // kurze Rückmeldung nach einer Aktion { text, art }
   rueckBis: 0,
   gebaut: 0,          // wie oft in diesem Modus schon gebaut wurde (Knopf heißt dann „Fertig“)
+  direkt: false,      // 'versetzen': aus dem Normalzustand gegriffen – Loslassen auf freiem Platz versetzt sofort
   maus: false,        // zuletzt mit der Maus bedient (andere Hinweise)
   bewegt: false       // Geist schon einmal bewegt? Vorher zeigt die Leiste, wie es geht
 };
 
-let uiEl = null, leiste = null, el = {};
+let uiEl = null, leiste = null, schwebe = null, el = {};
 let letzteVorschau = 'null';
 
 /** Welche Art von Bedienung der laufende Modus braucht (oder null im Normalzustand). */
@@ -389,6 +396,24 @@ export const bauGeste = {
 
   /** Läuft gerade ein Ziehen, das dem Baumodus gehört? */
   ziehtGerade() { return zu.griff !== null; },
+
+  /** Aus dem Normalzustand: das (gewählte) Gebäude unter dem Finger greifen und sofort ziehen.
+      Gibt true zurück, wenn das Ziehen jetzt dem Baumodus gehört. */
+  greife(id, sx, sy, maus = false) {
+    const z = spiel.z, g = gebaeudeNachId(z, id);
+    if (!g || ui.modus !== 'normal') return false;
+    const p = kannVersetzen(z, id, g.x, g.y);
+    if (!p.ok && p.grund !== 'nicht-moeglich' && p.grund !== 'belegt') return false;     // im Bau, Überfall angekündigt …
+    if (!tutorialErlaubt('versetzen', g)) return false;
+    setzeUi({ modus: 'versetzen', versetzeId: id, menue: null, info: false });
+    if (art() !== 'versetzen' || !zu.geist) return false;
+    zu.direkt = true;
+    zu.maus = maus;
+    const w = schirmZuWelt(sx, sy);
+    zu.griff = { dx: w.x - zu.geist.x * KACHEL, dy: w.y - zu.geist.y * KACHEL };
+    zeichneLeiste();
+    return true;
+  },
 
   /** Ein Finger (oder die linke Maustaste) beginnt zu ziehen, Startpunkt sx, sy. Gibt true zurück, wenn der Baumodus
       das Ziehen übernimmt (Geist ziehen, Linie ziehen) – sonst verschiebt eingabe.js die Karte. */
@@ -439,13 +464,25 @@ export const bauGeste = {
     plane();
   },
 
-  /** Finger los: das Ziehen ist vorbei (gebaut wird erst über den Knopf). */
-  ende() { zu.griff = null; plane(); },
+  /** Finger los: das Ziehen ist vorbei (gebaut wird erst über den Haken – außer beim direkten Versetzen). */
+  ende() {
+    zu.griff = null;
+    plane();
+    tutorialMelde('geist-losgelassen', zu.geist);
+    if (zu.direkt && art() === 'versetzen') {
+      zu.direkt = false;
+      const g = gebaeudeNachId(spiel.z, ui.versetzeId);
+      if (zu.plan && zu.plan.ok) bestaetige();
+      else if (!g || (zu.geist && zu.geist.x === g.x && zu.geist.y === g.y)) abbrechen();
+      /* sonst: steht rot auf einem besetzten Platz – weiterziehen oder Kreuz */
+    }
+  },
 
   /** Zweiter Finger oder Abbruch durch das System: eine angefangene Linie wird verworfen. */
   abbrechen() {
     if (zu.griff === 'linie') zu.linie = zu.linieVorher;
     zu.griff = null;
+    if (zu.direkt) { zu.direkt = false; abbrechen(); return; }
     plane();
   },
 
@@ -536,7 +573,7 @@ function planeGeist(z) {
   const plan = {
     titel: def.name, bild: [info.typ, 1], kosten: def.kosten || {}, zusatz: '',
     teile: [{ typ: info.typ, x, y, ok: p.ok }],
-    ok: p.ok, knopf: wort('bauleiste.bauen'), knopfSymbol: 'hammer'
+    ok: p.ok, knopf: wort('bauleiste.bauen'), knopfSymbol: 'ok'
   };
   if (p.ok) {
     const betrieb = def.rezepte || def.feld;
@@ -559,11 +596,11 @@ function planeVersetzen(z) {
   const plan = {
     titel: def.name, bild: [info.typ, info.stufe], kosten: null,
     teile: [{ typ: info.typ, x, y, ok: p.ok || amAlten, stufe: info.stufe }],
-    ok: p.ok, knopf: wort('bauleiste.versetzen'), knopfSymbol: 'versetzen'
+    ok: p.ok, knopf: wort('bauleiste.versetzen'), knopfSymbol: 'ok'
   };
   /* Ausfallzeit steht auch ohne gültigen Platz schon in der Leiste */
   const takte = p.ok ? p.takte : umzugDauer(def);
-  plan.zusatz = takte > 0 ? wort('bauleiste.ausfall', { dauer: dauerText(takte) }) : wort('bauleiste.ausfall-keiner');
+  plan.zusatz = takte > 0 ? wort('bauleiste.ausfall', { dauer: dauerText(takte) }) : '';
   if (p.ok) {
     const strasse = strasseUnter(z, x, y, def.b, def.t);
     let t = strasse ? wort('bauleiste.strasse-weg') : wort('bauleiste.passt');
@@ -592,7 +629,7 @@ function planeLinienModus(z) {
     kosten: entfernen ? null : (weg ? REGELN.wegKosten : def.kosten),
     teile: [], ok: false, zusatz: '',
     knopf: entfernen ? wort('bauleiste.entfernen') : weg ? wort('bauleiste.legen') : wort('bauleiste.bauen'),
-    knopfSymbol: entfernen ? 'abriss' : (weg ? 'weg' : 'hammer'),
+    knopfSymbol: entfernen ? 'abriss' : 'ok',
     umschalter: weg,
     gefahr: entfernen
   };
@@ -735,11 +772,15 @@ function bestaetige() {
   if (!z || !a || !zu.plan || !zu.plan.ok) return;
   if (a === 'geist') {
     const typ = ui.bauTyp, def = GEBAEUDE[typ];
+    if (!tutorialErlaubt('bau-ort', { typ, x: zu.geist.x, y: zu.geist.y })) return;
     const r = baue(z, typ, zu.geist.x, zu.geist.y);
     if (!r.ok) { plane(); return; }
+    /* Das Bauen kann den Modus schon beendet haben (das Tutorial geht dann gleich zum nächsten Schritt) */
+    if (art() !== 'geist' || ui.bauTyp !== typ || !zu.geist) return;
     zu.gebaut++;
-    /* Weiterbauen, solange es noch einmal bezahlbar ist; der Geist rückt neben das neue Gebäude. */
-    if (def.einmalig || Object.keys(fehlt(z, def.kosten || {})).length) { beendeModus(); return; }
+    /* Weiterbauen nur bei Feldern und Schmuck, solange es noch einmal bezahlbar ist; der Geist rückt daneben.
+       Alles andere stellt man einzeln hin – danach ist der Bildschirm wieder frei. */
+    if (!(def.feld || def.gruppe === 'deko') || def.einmalig || Object.keys(fehlt(z, def.kosten || {})).length) { beendeModus(); return; }
     const neu = platzImBild(z, typ, def.b, def.t, zu.geist.x + def.b, zu.geist.y);
     if (neu) { zu.geist = { x: neu.x, y: neu.y }; holePlatzInsBild(neu, def.b, def.t); }
     rueckmeldung(wort('bauleiste.gebaut'));
@@ -809,23 +850,27 @@ export function starteBaumodus(uiElement) {
     '<div class="bl-kopf">' +
       '<span class="bl-bildrahmen"><img class="bl-bild" alt=""></span>' +
       '<div class="bl-titel"><span class="bl-name"></span><span class="bl-zusatz"></span></div>' +
+      '<div class="bl-kosten"></div>' +
       '<div class="bl-umschalter" role="group">' +
         '<button type="button" data-entfernen="0"></button><button type="button" data-entfernen="1"></button>' +
       '</div>' +
     '</div>' +
-    '<div class="bl-kosten"></div>' +
-    '<p class="bl-lage" aria-live="polite"><img class="bl-lage-symbol" alt=""><span class="bl-lage-text"></span></p>' +
-    '<div class="bl-knoepfe">' +
-      '<button type="button" class="bl-knopf bl-nein"><img alt=""><span></span></button>' +
-      '<button type="button" class="bl-knopf bl-ja"><img alt=""><span></span></button>' +
-    '</div>';
+    '<p class="bl-lage" aria-live="polite"><img class="bl-lage-symbol" alt=""><span class="bl-lage-text"></span></p>';
   uiEl.appendChild(leiste);
+  /* Haken und Kreuz schweben am Geist (positioniere() unten) */
+  schwebe = document.createElement('div');
+  schwebe.className = 'bl-schwebe';
+  schwebe.innerHTML =
+    '<button type="button" class="bl-knopf bl-nein"><img alt=""><span></span></button>' +
+    '<button type="button" class="bl-knopf bl-ja"><img alt=""><span></span></button>';
+  schwebe.addEventListener('pointerdown', e => e.stopPropagation());
+  uiEl.appendChild(schwebe);
   el = {
     bild: leiste.querySelector('.bl-bild'), bildrahmen: leiste.querySelector('.bl-bildrahmen'),
     name: leiste.querySelector('.bl-name'), zusatz: leiste.querySelector('.bl-zusatz'),
     kosten: leiste.querySelector('.bl-kosten'), lage: leiste.querySelector('.bl-lage'),
     lageSymbol: leiste.querySelector('.bl-lage-symbol'), lageText: leiste.querySelector('.bl-lage-text'),
-    nein: leiste.querySelector('.bl-nein'), ja: leiste.querySelector('.bl-ja'),
+    nein: schwebe.querySelector('.bl-nein'), ja: schwebe.querySelector('.bl-ja'),
     umschalter: leiste.querySelector('.bl-umschalter'), legen: leiste.querySelector('[data-entfernen="0"]'),
     entfernen: leiste.querySelector('[data-entfernen="1"]')
   };
@@ -874,7 +919,7 @@ function pruefeModus() {
   if (schluessel !== zu.schluessel) {
     zu.schluessel = schluessel;
     zu.geist = null; zu.linie = null; zu.linieVorher = null; zu.markiert = null; zu.griff = null;
-    zu.entfernen = false; zu.rueck = null; zu.gebaut = 0; zu.bewegt = false;
+    zu.entfernen = false; zu.rueck = null; zu.gebaut = 0; zu.bewegt = false; zu.direkt = false;
     zu.maus = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
     for (const k of [...uiEl.classList]) if (k.startsWith('modus-')) uiEl.classList.remove(k);
     uiEl.classList.add('modus-' + ui.modus);
@@ -882,8 +927,56 @@ function pruefeModus() {
     if (ui.modus !== 'normal' && !art()) { beendeModus(); return; }    // unbekannter Typ oder fehlende ID
     if (ui.modus === 'versetzen' && !gebaeudeNachId(spiel.z, ui.versetzeId)) { beendeModus(); return; }
     leiste.classList.toggle('an', !!art());
-    if (art()) plane(); else { zu.plan = null; letzteVorschau = JSON.stringify(ui.vorschau ?? null); zeichneLeiste(); }
+    if (art()) { plane(); starteSchweben(); } else { zu.plan = null; letzteVorschau = JSON.stringify(ui.vorschau ?? null); zeichneLeiste(); }
   }
+}
+
+/* ================================================================== Haken und Kreuz am Geist */
+
+let schwebtSchon = false;
+
+/** Weltpunkt, an dem Haken und Kreuz hängen: über dem Geist, am Ende der Linie, über dem markierten Gebäude. */
+function anker() {
+  const z = spiel.z, a = art();
+  if (!z) return null;
+  if ((a === 'geist' || a === 'versetzen') && zu.geist) {
+    const info = geistInfo(z);
+    if (!info) return null;
+    return { x: (zu.geist.x + info.b / 2) * KACHEL, oben: zu.geist.y * KACHEL - Math.min(56, spriteArt(info.typ)?.hoehe ?? 24), unten: (zu.geist.y + info.t) * KACHEL };
+  }
+  if (a === 'linie' && zu.linie) return { x: (zu.linie.bx + 0.5) * KACHEL, oben: zu.linie.by * KACHEL - 10, unten: (zu.linie.by + 1) * KACHEL };
+  if (a === 'abriss' && zu.markiert) {
+    if (zu.markiert.weg) return { x: (zu.markiert.weg[0] + 0.5) * KACHEL, oben: zu.markiert.weg[1] * KACHEL - 6, unten: (zu.markiert.weg[1] + 1) * KACHEL };
+    const g = gebaeudeNachId(z, zu.markiert.id), def = g && GEBAEUDE[g.typ];
+    if (g && def) return { x: (g.x + def.b / 2) * KACHEL, oben: g.y * KACHEL - Math.min(56, spriteArt(g.typ)?.hoehe ?? 24), unten: (g.y + def.t) * KACHEL };
+  }
+  return null;
+}
+
+function starteSchweben() {
+  if (schwebtSchon || typeof requestAnimationFrame !== 'function') return;
+  schwebtSchon = true;
+  requestAnimationFrame(positioniere);
+}
+
+function positioniere() {
+  if (!art() || !schwebe) { schwebtSchon = false; return; }
+  const B = uiEl.clientWidth || innerWidth, H = uiEl.clientHeight || innerHeight;
+  const unterkante = Math.min(H, bauGeste.leisteOben()) - 8, hoehe = 52;
+  const an = anker();
+  let x = B / 2, y = unterkante - hoehe;
+  if (an) {
+    const o = weltZuSchirm(an.x, an.oben), u = weltZuSchirm(an.x, an.unten);
+    x = o.x;
+    y = o.y - hoehe - 6;
+    if (y < bauGeste.hudUnten() + 6) y = u.y + 8;                    // oben kein Platz: unter den Geist
+    if (y > unterkante - hoehe) y = unterkante - hoehe;
+  }
+  x = Math.max(70, Math.min(B - 70, x));
+  y = Math.max(6, y);
+  const t = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%, 0)';
+  if (schwebe.style.transform !== t) schwebe.style.transform = t;
+  requestAnimationFrame(positioniere);
 }
 
 /* Setzt Text/Attribut nur, wenn er sich ändert (sonst flackert und tippt es schlecht). */
@@ -895,6 +988,9 @@ function zeichneLeiste() {
   if (!leiste) return;
   const plan = zu.plan;
   leiste.classList.toggle('an', !!plan);
+  schwebe.classList.toggle('an', !!plan);
+  /* solange der Finger zieht, stehen Haken und Kreuz nicht im Weg */
+  schwebe.classList.toggle('zieht', !!zu.griff);
   if (!plan) return;
 
   /* Kopf: Bild, Name, Zusatz */
@@ -967,8 +1063,10 @@ function zeichneLeiste() {
 
   /* Knöpfe */
   /* Nach dem ersten Bau heißt der Knopf „Fertig“ und trägt den Haken statt des roten Kreuzes */
+  el.nein.setAttribute('aria-label', zu.gebaut > 0 ? wort('bauleiste.fertig') : wort('bauleiste.abbrechen'));
+  el.ja.setAttribute('aria-label', plan.knopf || wort('bauleiste.bauen'));
   setze(el.nein.querySelector('span'), 'textContent', zu.gebaut > 0 ? wort('bauleiste.fertig') : wort('bauleiste.abbrechen'));
-  setze(el.nein.querySelector('img'), 'src', symbolUrl(zu.gebaut > 0 ? 'ok' : 'abbruch'));
+  setze(el.nein.querySelector('img'), 'src', symbolUrl('abbruch'));
   setze(el.ja.querySelector('span'), 'textContent', plan.knopf || wort('bauleiste.bauen'));
   setze(el.ja.querySelector('img'), 'src', symbolUrl(plan.knopfSymbol || 'ok'));
   el.ja.disabled = !plan.ok;

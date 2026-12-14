@@ -8,8 +8,12 @@ export const ui = {
   bauTyp: null,       // Gebäudetyp, der gerade gesetzt wird (modus 'bauen')
   versetzeId: null,   // Gebäude-ID, die gerade versetzt wird (modus 'versetzen')
   vorschau: null,     // { teile: [{ typ, x, y, ok, b, t }] } – was die Welt als Geist zeigt (typ null = nur Kacheln einfärben)
-  auswahl: null,      // Gebäude-ID, deren Karte offen ist
-  menue: null,        // offenes Menü: 'bau' | 'lager' | 'auftraege' | 'kaserne' | 'menue' | null
+  auswahl: null,      // gewähltes Gebäude (ID): unten erscheinen Name und Knöpfe
+  info: false,        // true = zum gewählten Gebäude ist das Blatt „Info“ offen
+  zielfeld: null,     // { x, y, b, t } Kacheln, die das Tutorial markiert (render-dorf.js zeichnet den Rahmen)
+  menue: null,        // offenes Menü: 'bau' | 'lager' | 'auftraege' | 'kaserne' | 'menue' | 'bericht' | … | null
+  bericht: null,      // ID des Berichts, den das Fenster 'bericht' zeigt (weltschirm.js)
+  leuteFuer: null,    // Fenster „Leute“ (menue 'leute') für diesen Betrieb öffnen (Gebäude-ID); null = alle Leute
   tempo: 1,           // Spielgeschwindigkeit
   pause: false
 };

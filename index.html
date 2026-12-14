@@ -23,12 +23,22 @@
 </style>
 <link rel="stylesheet" href="src/ui/stil.css">
 <link rel="stylesheet" href="src/ui/bau.css">
+<link rel="stylesheet" href="src/ui/leute.css">
+<link rel="stylesheet" href="src/ui/aufstellung.css">
 <link rel="stylesheet" href="src/intro/intro.css">
 <link rel="stylesheet" href="src/ui/entwickler.css">
 </head>
 <body>
 <canvas id="welt"></canvas>
 <div id="ui"></div>
+<div class="dreh-hinweis" role="alert">
+  <svg viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges" fill="none" stroke="#ede0c6" stroke-width="2">
+    <rect x="16" y="6" width="16" height="28" opacity=".45"/>
+    <rect x="10" y="26" width="28" height="16"/>
+    <path d="M36 10h6v6M42 10l-7 7" />
+  </svg>
+  <div>Bitte dreh dein Handy quer.<br><small>Imperium spielt man im Querformat.</small></div>
+</div>
 <pre id="fehler"></pre>
 <script>
   /* Fehler sammeln, damit Prüfläufe sie sehen (mit ?pruef auch auf dem Bildschirm). */

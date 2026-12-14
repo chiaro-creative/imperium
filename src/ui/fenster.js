@@ -3,17 +3,18 @@
    Ein Fenster ist ein Blatt, das von unten kommt (Pergament, dunkler Rand, Kopf aus dunklem Holz).
    Welches Fenster offen ist, steht in ui.menue. Die Inhalte bauen die Module fenster-*.js und baumenue.js:
      export const FENSTER = { titel: () => '…', symbol: '…', gross: true|false (bis 78 % hoch), hoch: true (immer 78 %),
-                              baue(inhalt, z) { …; return { aktualisiere(z) {} } } }
+                              klasse: 'laden' (eigene Form, siehe stil.css),
+                              baue(inhalt, z, rahmen) { …; return { aktualisiere(z) {} } } }
    Die Rückfrage legt sich über alles und wartet auf Ja oder Nein. */
 
 import { el, knopf, symbolBild, setzeText } from './dom.js';
 import { text } from '../texte.js';
 
 /** Baut den Rahmen eines Fensters. schliessen() wird beim Tipp auf ✕ oder auf den Hintergrund gerufen. */
-export function baueRahmen(ebene, { titel, symbol, gross, hoch, schliessen }) {
-  const hinten = el('div', 'fenster-hinten');
+export function baueRahmen(ebene, { titel, symbol, gross, hoch, klasse, schliessen }) {
+  const hinten = el('div', 'fenster-hinten' + (klasse ? ' hinten-' + klasse : ''));
   hinten.addEventListener('click', e => { if (e.target === hinten) schliessen(); });
-  const f = el('section', 'fenster' + (gross ? ' fenster-gross' : '') + (hoch ? ' fenster-hoch' : ''));
+  const f = el('section', 'fenster' + (gross ? ' fenster-gross' : '') + (hoch ? ' fenster-hoch' : '') + (klasse ? ' fenster-' + klasse : ''));
   f.setAttribute('role', 'dialog');
   f.setAttribute('aria-modal', 'true');
   const kopf = el('header', 'fenster-kopf');

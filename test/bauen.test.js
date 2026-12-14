@@ -8,6 +8,12 @@ import { menge, kapazitaet } from '../src/dorf/lager.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { FORUM, FORUM_MAX } from '../src/daten/forum.js';
 import { REGELN } from '../src/daten/regeln.js';
+
+/* Diese Datei prüft den Mechanismus „Umzugszeit“ (Gebäude ruht nach dem Versetzen). Im Spiel steht die Zeit
+   seit 14.12.2026 auf 0 (Versetzen geht sofort); hier gelten die früheren Werte, damit der Mechanismus geprüft bleibt.
+   Dass es im Spiel sofort geht, prüft test/versetzen-sofort.test.js. */
+REGELN.umzugTakte = 1200;
+REGELN.umzugMauerTakte = 2400;
 import {
   kannBauen, baue, kannVersetzen, versetze, kannAbreissen, reisseAb, kannWegLegen, legeWeg, kannWegEntfernen, entferneWeg,
   kannAusbauen, baueAus, kannForumAusbauen, baueForumAus, hatWegAnschluss, taktBauen, gibArbeiterFrei
@@ -462,7 +468,7 @@ test('hatWegAnschluss: Straße an einer Seite zählt, an der Ecke nicht; merkt �
 test('kannAusbauen: unbekannt, nicht-moeglich, im-bau, forum-stufe, zu-teuer, hoechste-stufe', () => {
   const z = dorf();
   assert.equal(kannAusbauen(z, 31337).grund, 'unbekannt');
-  assert.equal(kannAusbauen(z, stelle(z, 'muehle', 16, 16).id).grund, 'nicht-moeglich');
+  assert.equal(kannAusbauen(z, stelle(z, 'weizenfeld', 16, 16).id).grund, 'nicht-moeglich');   // Felder haben bewusst keine Stufen (seit 14.12. hat die Mühle welche)
   const baustelle = baue(z, 'haus', 16, 20).gebaeude;
   assert.equal(kannAusbauen(z, baustelle.id).grund, 'im-bau');
   const haus = stelle(z, 'haus', 20, 16);

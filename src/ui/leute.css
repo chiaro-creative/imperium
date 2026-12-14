@@ -1,0 +1,65 @@
+/* Fenster „Leute“ (ui/fenster-leute.js). Farben und Maße aus stil.css: Pergament, 2 px dunkler Rand, harte
+   Schatten, keine Verläufe, keine runden Ecken, Überschriften nicht fett. Nur Querformat: Tafel in der Mitte,
+   höchstens 560 Punkte breit (--breite), der Inhalt rollt senkrecht. */
+
+.hud .fenster-leute { width: 100%; }
+.hud .fenster-leute .fenster-inhalt { gap: 8px; }
+.hud .leute-koerper { display: flex; flex-direction: column; gap: 6px; }
+.hud .leute-zahl { font-size: 13px; color: var(--text-leise); }
+.hud .leute-teil { font-size: 13px; color: var(--text-leise); padding-top: 4px; }
+.hud .fenster-leute .lager-bereich { font-size: 15px; font-weight: 400; padding-top: 6px; }
+
+/* Figur: 14 × 19 Pixel, doppelt groß und scharf */
+.hud .leute-figur {
+  display: block; flex: none;
+  width: 28px; height: 38px;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+}
+
+/* Eine Zeile je Einwohner (ganzer Knopf) */
+.hud .leute-liste { display: flex; flex-direction: column; gap: 6px; }
+.hud .knopf.leute-zeile, .hud .knopf.leute-betrieb {
+  width: 100%; min-height: 48px; padding: 3px 8px 3px 6px;
+  justify-content: flex-start; gap: 8px; text-align: left;
+  background: var(--perg-hell);
+  border: var(--rand); box-shadow: 0 2px 0 0 var(--tief);
+}
+.hud .knopf.leute-zeile:active, .hud .knopf.leute-betrieb:active { transform: translateY(2px); box-shadow: none; }
+.hud .knopf.leute-zeile.passend { border-left-width: 6px; border-left-color: var(--gruen-dunkel); }
+.hud .knopf.leute-zeile.gesperrt { background: var(--marmor); cursor: default; }
+.hud .knopf.leute-zeile.gesperrt:active { transform: none; box-shadow: 0 2px 0 0 var(--tief); }
+.hud .leute-mitte { flex: 1 1 auto; gap: 1px; min-width: 0; }
+.hud .leute-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .leute-name.gross { font-size: 18px; font-weight: 400; }
+.hud .leute-staerke .sym { width: 16px; height: 16px; }
+.hud .leute-rechts { flex: none; align-items: flex-end; gap: 2px; max-width: 46%; }
+.hud .leute-ort { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hud .leute-ort.leer { color: var(--rot-dunkel); }
+.hud .leute-marken { display: flex; gap: 4px; }
+
+/* Marken: kleines Schild mit Rand, keine Rundung */
+.hud .leute-marke {
+  display: inline-block; flex: none;
+  font-size: 11px; line-height: 14px; padding: 0 4px;
+  border: 2px solid var(--umriss); background: var(--stein-hell); color: var(--text);
+  white-space: nowrap;
+}
+.hud .leute-marke.gut { background: var(--gruen); color: var(--perg-hell); border-color: var(--gruen-dunkel); }
+.hud .leute-marke.schlecht { background: var(--stein-hell); color: var(--stein-tief); border-color: var(--stein-dunkel); }
+.hud .leute-marke.fest { background: var(--gold); color: var(--text); border-color: var(--gold-dunkel); }
+
+/* Kopf der Ansichten „wahl“ und „betrieb“ */
+.hud .leute-kopf {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--perg-hell); border: 2px solid var(--perg-schatten); padding: 8px 10px;
+}
+.hud .leute-satz { font-size: 13px; color: var(--text-leise); white-space: normal; }
+.hud .leute-bonus { font-size: 13px; color: var(--gruen-dunkel); }
+.hud .leute-knoepfe > .knopf { flex: 1 1 150px; }
+
+/* Betriebe zur Auswahl: passende hervorgehoben */
+.hud .leute-geb { display: flex; align-items: flex-end; justify-content: center; flex: none; width: 44px; height: 36px; }
+.hud .leute-geb.gross { width: 60px; height: 52px; }
+.hud .knopf.leute-betrieb { min-height: 52px; }
+.hud .knopf.leute-betrieb.passend { background: var(--perg-hell); border-color: var(--gruen-dunkel); border-left-width: 6px; box-shadow: 0 2px 0 0 var(--gruen-dunkel); }
+.hud .knopf.leute-betrieb:not(.passend) { background: var(--perg); }

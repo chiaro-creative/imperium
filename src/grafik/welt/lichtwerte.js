@@ -55,16 +55,21 @@ export function wolkenStaerke(hell) { return Math.max(0, Math.min(1, (hell - 0.7
 /* Wolken: wenige große Schatten, die langsam von West nach Ost über die Karte ziehen. */
 export const WOLKEN_ZAHL = 5;
 const WOLKEN_TEMPO = 6;                          // Weltpixel je Sekunde
-const SPANNE = WELT + 900;
+/* Die Wolken ziehen auch über den Außenwald hinter dem Kartenrand. Am Anfang und Ende ihres Weges blenden sie
+   langsam ein und aus (über BLENDE Weltpixel), damit keine Wolke im Bild auftaucht oder verschwindet. */
+const START = -990, SPANNE = WELT + 1380, BLENDE = 380;
 
-/** Ort der Wolke nr zur Zeit t (Sekunden): { x, y, form, b, h } – x, y = linke obere Ecke in Weltpixeln. */
+/** Ort der Wolke nr zur Zeit t (Sekunden): { x, y, form, b, h, deckung } – x, y = linke obere Ecke in Weltpixeln,
+    deckung 0 … 1 (am Anfang und Ende des Weges weniger). */
 export function wolke(nr, t) {
   const form = nr % 3;
   const b = [520, 400, 620][form], h = [300, 240, 330][form];
   const tempo = WOLKEN_TEMPO * (0.85 + (nr % 4) * 0.1);
-  const x = ((t * tempo + nr * SPANNE / WOLKEN_ZAHL + (nr % 2) * 170) % SPANNE) - 700;
-  const y = ((nr * 0.37 + 0.11) % 1) * (WELT - h * 0.5) - h * 0.25 + Math.sin(t * 0.021 + nr * 1.7) * 40;
-  return { x, y, form, b, h };
+  const weg = (t * tempo + nr * SPANNE / WOLKEN_ZAHL + (nr % 2) * 170) % SPANNE;
+  const x = weg + START;
+  const y = ((nr * 0.37 + 0.11) % 1) * (WELT + 300 - h) - 330 + Math.sin(t * 0.021 + nr * 1.7) * 40;
+  const deckung = Math.max(0, Math.min(1, weg / BLENDE, (SPANNE - weg) / BLENDE));
+  return { x, y, form, b, h, deckung };
 }
 
 /** Vermisst ein Bild für seinen Schatten.

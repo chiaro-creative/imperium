@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prüfseite Aufstellungen</title>
+<!-- Prüfseite für das Fenster „Aufstellungen“ (ui/fenster-aufstellung.js), solange es noch nicht im Menü hängt.
+     Baut das Fenster ohne Spielwelt in der Querformat-Tafel. Ein Dorf mit drei Plätzen: 1 belegt und aktiv,
+     2 belegt (alte Lage, Laden setzt Gebäude um), 3 leer.
+     Aufruf (aus spiel-rom/spiel, Server auf 8126):
+       node werkzeug/foto.mjs "spiel/pruef/aufstellung.html" bild.png 844 390 2 2500 --mobil
+     ?fall=ueberfall  zeigt die Sperre bei angekündigtem Überfall · ?frage=2  öffnet gleich die Rückfrage „Laden“ von Platz 2 -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #243f2a; }
+  #ui { position: absolute; inset: 0; }
+  #fehler { position: absolute; left: 0; bottom: 0; margin: 0; color: #fff; background: rgba(120, 0, 0, .9); font: 11px monospace; white-space: pre-wrap; z-index: 99; }
+  #fehler:empty { display: none; }
+</style>
+<link rel="stylesheet" href="../src/ui/stil.css">
+</head>
+<body>
+<div id="ui"></div>
+<pre id="fehler"></pre>
+<script>
+  window.addEventListener('error', e => { document.getElementById('fehler').textContent += 'FEHLER: ' + e.message + '\n'; });
+  window.addEventListener('unhandledrejection', e => { document.getElementById('fehler').textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+</script>
+<script type="module">
+  import { neuerZustand, erzeugeGebaeude } from '../src/kern/zustand.js';
+  import { spiel } from '../src/kern/aktuell.js';
+  import { versetze } from '../src/dorf/bauen.js';
+  import { speichereAufstellung, benenneAufstellung } from '../src/dorf/aufstellung.js';
+  import { el } from '../src/ui/dom.js';
+  import { baueRahmen, starteRueckfrage } from '../src/ui/fenster.js';
+  import { starteMeldungen } from '../src/ui/meldungen.js';
+  import { AUFSTELLUNG_FENSTER } from '../src/ui/fenster-aufstellung.js';
+
+  const param = new URLSearchParams(location.search);
+  const z = neuerZustand();
+  z.forum.stufe = 2;
+  const stelle = (typ, x, y) => erzeugeGebaeude(z, typ, x, y, 'aktiv');
+  /* ein mittleres Dorf */
+  stelle('weizenfeld', 15, 15); stelle('weizenfeld', 15, 19); stelle('holzfaeller', 34, 15); stelle('steinbruch', 33, 18);
+  stelle('muehle', 20, 15); stelle('baeckerei', 23, 15); stelle('saegewerk', 30, 15); stelle('taverne', 34, 25);
+  stelle('haus', 19, 32); stelle('haus', 23, 32); stelle('kaserne', 29, 32);
+  for (let x = 14; x <= 37; x += 2) stelle('palisade', x, 37);
+  stelle('zypresse', 18, 22); stelle('busch', 33, 22); stelle('brunnen', 25, 20);
+  for (let y = 14; y <= 23; y++) z.wege['29,' + y] = 1;
+  speichereAufstellung(z, 2);
+  benenneAufstellung(z, 2, 'Erntezeit');
+  /* umstellen und als Platz 1 merken */
+  const holz = z.gebaeude.find(g => g.typ === 'holzfaeller');
+  versetze(z, holz.id, 15, 24);
+  versetze(z, z.gebaeude.find(g => g.typ === 'haus' && g.y === 32).id, 15, 28);
+  z.wege = {};
+  for (let x = 14; x <= 37; x++) z.wege[x + ',36'] = 1;
+  speichereAufstellung(z, 1, 'Verteidigung');
+  if (param.get('fall') === 'ueberfall') z.welt.ueberfall = { von: 'etrusker', richtung: 'norden', ankunft: 99999, staerke: 5, erster: false };
+  spiel.z = z;
+
+  const wurzel = el('div', 'hud');
+  document.getElementById('ui').appendChild(wurzel);
+  starteMeldungen(wurzel);
+  const ebene = el('div', 'fenster-ebene');
+  wurzel.appendChild(ebene);
+  starteRueckfrage(wurzel);
+  const rahmen = baueRahmen(ebene, { titel: AUFSTELLUNG_FENSTER.titel(), symbol: AUFSTELLUNG_FENSTER.symbol, gross: AUFSTELLUNG_FENSTER.gross, klasse: AUFSTELLUNG_FENSTER.klasse, schliessen: () => {} });
+  const inhalt = AUFSTELLUNG_FENSTER.baue(rahmen.inhalt, z, rahmen);
+  inhalt.aktualisiere(z);
+  setInterval(() => inhalt.aktualisiere(spiel.z), 250);
+  if (param.get('frage')) setTimeout(() => rahmen.inhalt.querySelectorAll('.aufst-karte')[Number(param.get('frage')) - 1].querySelector('.knopf-haupt').click(), 300);
+  window.pruef = { z, rahmen };
+</script>
+</body>
+</html>

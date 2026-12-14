@@ -5,6 +5,7 @@ import { bus } from './bus.js';
 import { taktBauen } from '../dorf/bauen.js';
 import { taktProduktion } from '../dorf/produktion.js';
 import { taktMilitaer } from '../dorf/militaer.js';
+import { taktWelt } from '../welt/welt.js';
 import { taktEinwohner } from '../dorf/einwohner.js';
 import { taktZufriedenheit } from '../dorf/zufriedenheit.js';
 import { taktAuftraege } from '../dorf/auftraege.js';
@@ -15,6 +16,7 @@ export function spielTakt(z) {
   taktBauen(z);
   taktProduktion(z);
   taktMilitaer(z);
+  taktWelt(z);
   taktEinwohner(z);
   taktZufriedenheit(z);
   taktAuftraege(z);

@@ -10,7 +10,11 @@
    Der Boden wird EINMAL in eine große Leinwand (1664×1664) gemalt und gemerkt. Neu gemalt wird der Grund nur,
    wenn die Jahreszeit oder die Forum-Stufe wechselt – dann in Teilen über etwa eine Sekunde verteilt, während der alte
    Grund noch zu sehen ist (sonst hinge das Bild an dieser Stelle spürbar). Ändern sich Wege oder Gebäude (z.rev), werden nur die
-   betroffenen Kacheln ausgetauscht. Je Bild kostet der Boden darum nur ein einziges drawImage. */
+   betroffenen Kacheln ausgetauscht. Je Bild kostet der Boden darum nur ein einziges drawImage.
+
+   Außerhalb der Karte geht der Wald endlos weiter: Dafür gibt es ein vorab gemaltes Musterbild (1025×1025, je Jahreszeit
+   einmal, mit dem Grund zusammen gemalt), das nur über den sichtbaren Teil außerhalb der Karte gelegt wird – meist
+   eine Handvoll drawImage. Der Kartenrand geht in genau dieses Muster über (welt/wiese.js), darum gibt es keine Kante. */
 
 import { KACHEL, KARTE } from '../kern/konstanten.js';
 import { zeitInfo } from '../kern/zeit.js';
@@ -52,7 +56,7 @@ function fertigBauen(schritte) {
 /* Malt den Grund samt Wegen in ein Pixelbild (noch nicht auf die Leinwand). Generator: hält nach jedem Stück an. */
 function* neuerGrund(stufe, jz, z) {
   const plan = naturPlan(stufe);
-  const { bild, zone } = yield* erzeugeGrundSchritte(plan, jz);
+  const { bild, zone, muster } = yield* erzeugeGrundSchritte(plan, jz);
   const ton = toene(jz);
   /* Wege und Trampelspuren gleich mit hinein, damit beim Umschalten nichts mehr zu tun bleibt */
   const fertig = neuesBild(WELT, WELT);
@@ -68,7 +72,7 @@ function* neuerGrund(stufe, jz, z) {
   }
   const natur = baueNatur(plan, jz);
   yield;
-  return { stufe, jz, plan, grund: bild, zone, ton, fertig, wege, z, rev, natur };
+  return { stufe, jz, plan, grund: bild, zone, ton, fertig, wege, z, rev, natur, muster };
 }
 
 /* Bringt den fertig gemalten Grund auf die Leinwand. */
@@ -82,12 +86,24 @@ function uebernimm(neu) {
   const daten = c.createImageData(WELT, WELT);
   new Uint32Array(daten.data.buffer).set(neu.fertig.d);
   c.putImageData(daten, 0, 0);
+  /* Musterbild des Außenwalds: nur neu auf die Leinwand, wenn es ein anderes ist (es hängt nur an der Jahreszeit) */
+  let wald = stand?.wald;
+  if (!wald || wald.quelle !== neu.muster) {
+    const mb = neu.muster.bild;
+    const l = wald?.leinwand || document.createElement('canvas');
+    if (!wald) { l.width = mb.b; l.height = mb.h; }
+    const wc = l.getContext('2d'), wd = wc.createImageData(mb.b, mb.h);
+    new Uint32Array(wd.data.buffer).set(mb.d);
+    wc.putImageData(wd, 0, 0);
+    wald = { leinwand: l, quelle: neu.muster, p: neu.muster.p, s: neu.muster.s };
+  }
   stand = {
     stufe: neu.stufe, jz: neu.jz, plan: neu.plan, grund: neu.grund, zone: neu.zone, ton: neu.ton, leinwand, c,
     wege: neu.wege,                               // der Plan, der gerade auf der Leinwand zu sehen ist
     kachel: neuesBild(KACHEL, KACHEL), kachelDaten: c.createImageData(KACHEL, KACHEL),
     z: neu.z, rev: neu.rev,
-    natur: neu.natur
+    natur: neu.natur,
+    wald
   };
 }
 
@@ -154,10 +170,34 @@ function baueNatur(plan, jz) {
 /** Zeichnet den Boden (Gras, Wege, Feldgrenze, Natur-Boden) für den sichtbaren Ausschnitt. */
 export function zeichneBoden(c, z, sicht, t) {
   const s = hole(z, true);
-  const x0 = Math.max(0, Math.floor(sicht.x0)), y0 = Math.max(0, Math.floor(sicht.y0));
-  const x1 = Math.min(WELT, Math.ceil(sicht.x1)), y1 = Math.min(WELT, Math.ceil(sicht.y1));
-  if (x1 <= x0 || y1 <= y0) return;
-  c.drawImage(s.leinwand, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+  const vx0 = Math.floor(sicht.x0), vy0 = Math.floor(sicht.y0), vx1 = Math.ceil(sicht.x1), vy1 = Math.ceil(sicht.y1);
+  const x0 = Math.max(0, vx0), y0 = Math.max(0, vy0);
+  const x1 = Math.min(WELT, vx1), y1 = Math.min(WELT, vy1);
+  if (x1 > x0 && y1 > y0) c.drawImage(s.leinwand, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+  /* außerhalb der Karte: Außenwald in vier Streifen (oben und unten über die ganze Breite, links und rechts dazwischen) */
+  if (vy0 < 0) aussenwald(c, s.wald, vx0, vy0, vx1, Math.min(0, vy1));
+  if (vy1 > WELT) aussenwald(c, s.wald, vx0, Math.max(WELT, vy0), vx1, vy1);
+  if (y1 > y0 && vx0 < 0) aussenwald(c, s.wald, vx0, y0, Math.min(0, vx1), y1);
+  if (y1 > y0 && vx1 > WELT) aussenwald(c, s.wald, Math.max(WELT, vx0), y0, vx1, y1);
+}
+
+/* Legt das Musterbild über das Rechteck [x0, x1) × [y0, y1) der Welt. Spalte k des Musters (x von k·p bis (k+1)·p) ist
+   um k·s nach oben versetzt (siehe welt/natur.js). Jedes Stück wird ein Pixel größer gezeichnet, als es muss: Das
+   Musterbild hat dafür eine Zeile und Spalte mehr, und überlappende Pixel sind gleich. So entsteht auch bei krummem
+   Zoom (während einer Geste) keine Haarlinie zwischen den Stücken oder zur Karte. */
+function aussenwald(c, w, x0, y0, x1, y1) {
+  const p = w.p;
+  for (let k = Math.floor(x0 / p); k * p < x1; k++) {
+    const ax = Math.max(x0, k * p), bx = Math.min(x1, (k + 1) * p);
+    if (bx <= ax) continue;
+    let y = y0;
+    while (y < y1) {
+      const my = (((y + k * w.s) % p) + p) % p;          // Zeile im Musterbild
+      const h = Math.min(y1 - y, p - my);
+      c.drawImage(w.leinwand, ax - k * p, my, bx - ax + 1, h + 1, ax, y, bx - ax + 1, h + 1);
+      y += h;
+    }
+  }
 }
 
 /** Feste Dinge der Natur außerhalb des Baufelds (Bäume, Felsen, Sträucher, Grenzsteine), die mit Gebäuden und

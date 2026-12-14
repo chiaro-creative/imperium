@@ -10,7 +10,7 @@
      meldet jede Datei unter src/ und icons/, die hier fehlt.
    - Nur relative Pfade: das Spiel darf in einem Unterordner liegen. pruef/ wird nicht gebraucht. */
 
-const VERSION = 'imperium-3';
+const VERSION = 'imperium-4';
 const WARTEN_MS = 3000;   // so lange wird aufs Netz gewartet, wenn schon etwas im Speicher liegt
 
 const DATEIEN = [
@@ -92,7 +92,26 @@ const DATEIEN = [
   'src/ui/leisten.js',
   'src/ui/meldungen.js',
   'src/ui/stil.css',
-  'src/ui/uizustand.js'
+  'src/ui/uizustand.js',
+  'src/ui/aktionen.js',
+  'src/ui/tutorial.js',
+  'src/ui/tutorial-haken.js',
+  'src/ui/weltschirm.js',
+  'src/ui/fenster-wirtschaft.js',
+  'src/ui/fenster-leute.js',
+  'src/ui/leute.css',
+  'src/daten/namen.js',
+  'src/daten/staerken.js',
+  'src/dorf/zuweisung.js',
+  'src/dorf/aufstellung.js',
+  'src/ui/fenster-aufstellung.js',
+  'src/ui/aufstellung.css',
+  'src/grafik/weltkarte.js',
+  'src/daten/voelker.js',
+  'src/daten/welt.js',
+  'src/welt/welt.js',
+  'src/welt/kampf.js',
+  'src/welt/texte-welt.js'
 ];
 
 self.addEventListener('install', ereignis => {

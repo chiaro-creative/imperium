@@ -1,7 +1,7 @@
 /* Das gemeinsame Lager des Dorfes: z.lager = { ware: menge }.
    Alle Änderungen am Lager laufen über diese Funktionen. */
 
-import { GEBAEUDE } from '../daten/gebaeude.js';
+import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 
 /** Waren ohne Obergrenze. */
 const OHNE_GRENZE = new Set(['muenzen']);
@@ -9,12 +9,12 @@ const OHNE_GRENZE = new Set(['muenzen']);
 /** Menge einer Ware im Lager. */
 export function menge(z, ware) { return z.lager[ware] || 0; }
 
-/** Lagerplatz je Ware (Summe aller fertigen Lagergebäude). */
+/** Lagerplatz je Ware (Summe aller fertigen Lagergebäude, je nach Ausbaustufe; während eines Ausbaus gilt die alte Stufe). */
 export function kapazitaet(z) {
   let summe = 0;
   for (const g of z.gebaeude) {
     const def = GEBAEUDE[g.typ];
-    if (def && def.lager && g.status !== 'bau') summe += def.lager;
+    if (def && def.lager && g.status !== 'bau') summe += stufenWert(def, g.stufe, 'lager');
   }
   return summe;
 }

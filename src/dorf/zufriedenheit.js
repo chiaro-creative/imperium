@@ -20,12 +20,13 @@
 
 import { WINTER } from '../kern/konstanten.js';
 import { TAKTE_PRO_TAG, zeitInfo } from '../kern/zeit.js';
-import { GEBAEUDE } from '../daten/gebaeude.js';
+import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { EINHEITEN } from '../daten/einheiten.js';
 import { VOLK } from '../daten/volk.js';
 import { gebaeudeMitte } from '../kern/raster.js';
 import { bus } from '../kern/bus.js';
 import { menge, nimm } from './lager.js';
+import { staerkeVon } from './zuweisung.js';
 
 const runde = w => Math.round(w * 100) / 100;
 const inBetrieb = g => g.status === 'aktiv' || g.status === 'ausbau';
@@ -134,7 +135,7 @@ function lage(z) {
     const def = GEBAEUDE[g.typ];
     if (def.wohnplaetze && g.status !== 'bau') haeuser.push(g);
     if (!inBetrieb(g)) continue;
-    if (def.sicherheit) punkte += def.sicherheit;
+    if (def.sicherheit) punkte += stufenWert(def, g.stufe, 'sicherheit');     // Wachturm Stufe 2: mehr Punkte
     if (def.mauer) mauern++;
     if (def.deko) deko += def.deko.zufriedenheit || 0;
     /* Ein Vergnügungsbau zählt nur, wenn er geöffnet ist: nicht pausiert und – falls er Arbeitsplätze hat – besetzt. */
@@ -151,15 +152,23 @@ function lage(z) {
   if (sicherheit < 100 && mauern === 0) grund('keine-mauer', false);
 
   let summe = 0, gewicht = 0, ohne = 0;
+  /* Ein Wirt mit passender Stärke (daten/staerken.js) lockt die Leute von weiter her: Reichweite × (1 + Bonus) */
+  const reichweite = orte.map(o => stufenWert(GEBAEUDE[o.typ], o.stufe, 'vergnuegen').radius * (1 + staerkeVon(z, o).bonus));
   for (const h of haeuser) {
     const hm = gebaeudeMitte(h), def = GEBAEUDE[h.typ];
     const plaetze = def.wohnplaetze[Math.min(h.stufe || 1, def.wohnplaetze.length) - 1] || 1;
     let wert = 0, gezaehlt = null;
-    for (const o of orte) {
-      const v = GEBAEUDE[o.typ].vergnuegen, om = gebaeudeMitte(o);
-      if ((om.x - hm.x) ** 2 + (om.y - hm.y) ** 2 > (v.radius * 32) ** 2) continue;
-      if (gezaehlt && gezaehlt.includes(o.typ)) continue;      // jede Art nur einmal
-      (gezaehlt ||= []).push(o.typ);
+    for (let oi = 0; oi < orte.length; oi++) {
+      const o = orte[oi];
+      const v = stufenWert(GEBAEUDE[o.typ], o.stufe, 'vergnuegen'), om = gebaeudeMitte(o);   // Taverne: Ausbaustufe
+      if ((om.x - hm.x) ** 2 + (om.y - hm.y) ** 2 > (reichweite[oi] * 32) ** 2) continue;
+      /* jede Art nur einmal – und zwar die stärkste in Reichweite (eine ausgebaute Taverne zählt vor einer einfachen) */
+      const k = gezaehlt ? gezaehlt.findIndex(t => t.typ === o.typ) : -1;
+      if (k >= 0) {
+        if (v.wert > gezaehlt[k].wert) { wert += v.wert - gezaehlt[k].wert; gezaehlt[k].wert = v.wert; }
+        continue;
+      }
+      (gezaehlt ||= []).push({ typ: o.typ, wert: v.wert });
       wert += v.wert;
     }
     wert = Math.min(100, wert);

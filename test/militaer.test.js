@@ -10,6 +10,12 @@ import { menge, kapazitaet } from '../src/dorf/lager.js';
 import { EINHEITEN, EINHEITEN_IDS, MILITAER } from '../src/daten/einheiten.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { REGELN } from '../src/daten/regeln.js';
+
+/* Diese Datei prüft den Mechanismus „Umzugszeit“ (Gebäude ruht nach dem Versetzen). Im Spiel steht die Zeit
+   seit 14.12.2026 auf 0 (Versetzen geht sofort); hier gelten die früheren Werte, damit der Mechanismus geprüft bleibt.
+   Dass es im Spiel sofort geht, prüft test/versetzen-sofort.test.js. */
+REGELN.umzugTakte = 1200;
+REGELN.umzugMauerTakte = 2400;
 import { versetze, reisseAb } from '../src/dorf/bauen.js';
 import { betriebZustand } from '../src/dorf/produktion.js';
 import {

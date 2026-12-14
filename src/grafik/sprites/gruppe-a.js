@@ -1,4 +1,4 @@
-/* Grafik-Gruppe A: Forum (3 Stufen), Haus (2 Stufen), Lager, Auftragstafel, Taverne, Marktplatz, Kaserne.
+/* Grafik-Gruppe A: Forum (3 Stufen), Haus (2 Stufen), Lager, Taverne und Kaserne (je 3 Stufen), Auftragstafel, Marktplatz.
 
    Aufbau der Datei:
      1. Bausteine  – Wände, Dächer, Türen, Fenster, Säulen (kleine Zeichenfunktionen)
@@ -555,9 +555,18 @@ const TAFEL_TAVERNE = [   // Wirtshausschild: Traube und Becher
 ];
 
 const TAVERNE_KAMIN = { x: 50, y: -10 };   // Öffnung des Schornsteins, dort steigt der Rauch auf
+const TAVERNE_OG = 20;                      // Stufe 3: so viel höher sitzt das Dach (Obergeschoss mit Gästezimmern)
 
+/** Wo der Rauch aufsteigt – mit dem Dach wandert der Schornstein in Stufe 3 nach oben. */
+function taverneKamin(stufe) { return { x: TAVERNE_KAMIN.x, y: TAVERNE_KAMIN.y - (stufe >= 3 ? TAVERNE_OG : 0) }; }
+/** Linke obere Ecke des Laternenlichts (3 × 3): ab Stufe 2 hängt die Laterne unter dem Sonnensegel. */
+function taverneLaterne(stufe) { return stufe >= 2 ? { x: 31, y: 42 } : { x: 31, y: 31 }; }
+
+/* Stufe 1: Schänke mit Ziegeldach. Stufe 2: dazu ein rot-weißes Sonnensegel über Tür und Fenster, Tisch mit Krug
+   vor dem Haus, das Schild bekommt einen goldenen Rahmen. Stufe 3: dazu ein Obergeschoss mit Gästezimmern,
+   zwei Fenstern mit Blumenkästen und einem kleinen Holzbalkon. */
 function taverne(c, info) {
-  const zf = info.zufall;
+  const zf = info.zufall, stufe = Math.min(3, info.stufe || 1);
   putzwand(c, 1, 28, 62, 36, zf, { risse: [[20, 36]] });
   /* roter Sockelstreifen, wie in römischen Schänken */
   re(c, 2, 50, 60, 9, 'r'); re(c, 2, 50, 60, 1, 'R'); rauschen(c, 2, 51, 60, 8, 'Ro', 0.07, zf);
@@ -593,16 +602,61 @@ function taverne(c, info) {
   /* Laterne über der Tür */
   re(c, 32, 29, 1, 1, 'k');
   ding(c, LATERNE, 30, 29);
+  if (stufe >= 2) taverneSegel(c);
+  if (stufe >= 3) taverneObergeschoss(c, zf);
   /* Dach mit Schornstein der Küche */
-  dach(c, -3, -14, 70, 43, zf, ZIEGEL, 16);
-  const kx = TAVERNE_KAMIN.x, ky = TAVERNE_KAMIN.y;                  // Mitte der Öffnung
+  const dy = stufe >= 3 ? -TAVERNE_OG : 0;
+  dach(c, -3, -14 + dy, 70, 43, zf, ZIEGEL, 16);
+  const { x: kx, y: ky } = taverneKamin(stufe);                     // Mitte der Öffnung
   kasten(c, kx - 5, ky + 3, 11, 11, 's');                            // gemauerter Schaft
   re(c, kx - 4, ky + 7, 9, 1, 'S'); re(c, kx - 4, ky + 11, 9, 1, 'S');
   re(c, kx, ky + 4, 1, 3, 'S'); re(c, kx - 2, ky + 8, 1, 3, 'S'); re(c, kx + 2, ky + 8, 1, 3, 'S');
   re(c, kx - 4, ky + 4, 2, 9, 'S'); re(c, kx + 4, ky + 4, 1, 9, 'q');
   re(c, kx - 6, ky - 2, 13, 6, 'k'); re(c, kx - 5, ky - 1, 11, 3, 'q'); re(c, kx - 5, ky + 2, 11, 1, 's');   // Kranz
   re(c, kx - 3, ky, 7, 2, 'x'); re(c, kx - 3, ky, 7, 1, 'k');        // rußige Öffnung
-  moos(c, 34, 25, 30, zf, 4);
+  moos(c, 34, 25 + dy, 30, zf, 4);
+}
+
+/** Stufe 2: Sonnensegel über Tür und Fenster (rot-weiß gestreift, vorn ein gezackter Volant), goldener Schildrahmen,
+    die Laterne hängt unter dem Segel. */
+function taverneSegel(c) {
+  /* Schild mit goldenem Rahmen */
+  re(c, 3, 36, 17, 1, 'a'); re(c, 3, 46, 17, 1, 'A'); re(c, 3, 37, 1, 9, 'a'); re(c, 19, 37, 1, 9, 'A');
+  /* Segel: Stangen vorn, Tuch in Streifen */
+  const x = 22, b = 40, y = 31;
+  re(c, x, y, b, 7, 'k');
+  for (let i = 0; i * 4 < b - 2; i++) {
+    const sx = x + 1 + i * 4, sb = Math.min(4, x + b - 1 - sx), rot = i % 2 === 0;
+    re(c, sx, y + 1, sb, 5, rot ? 'm' : 'W');
+    re(c, sx, y + 5, sb, 1, rot ? 'M' : 'q');
+  }
+  re(c, x + 1, y + 1, 1, 5, 'M');                                     // Schattenkante links
+  re(c, x, y + 6, b, 3, 'k');
+  for (let i = 0; i * 4 < b - 2; i++) {
+    const sx = x + 1 + i * 4, sb = Math.min(4, x + b - 1 - sx), rot = i % 2 === 0;
+    re(c, sx, y + 7, sb, 1, rot ? 'M' : '4');
+    if (sb > 2) re(c, sx + 1, y + 8, sb - 2, 1, rot ? 'M' : '4');     // Zacken
+  }
+  /* Laterne hängt jetzt unter dem Segel (das Licht zeichnet die Bewegung, siehe taverneLaterne) */
+  re(c, 32, 39, 1, 2, 'k');
+  ding(c, LATERNE, 30, 40);
+}
+
+/** Stufe 3: Obergeschoss mit Gästezimmern (y = 9 … 29 im Bild, unter dem höheren Dach). */
+function taverneObergeschoss(c, zf) {
+  putzwand(c, 1, 8, 62, 22, zf, { risse: [[50, 13]] });
+  for (let xx = 4; xx < 60; xx += 8) { re(c, xx, 9, 3, 3, 'B'); re(c, xx, 9, 2, 2, 'b'); }   // Balkenköpfe
+  fenster(c, 7, 13, 11, 11, { laden: ['7', 'j'], ladenB: 4, kasten: 'm1a' });
+  fenster(c, 45, 13, 11, 11, { laden: ['7', 'j'], ladenB: 4, kasten: '1am' });
+  /* kleiner Holzbalkon in der Mitte mit Tür */
+  re(c, 25, 12, 14, 15, 'k'); re(c, 26, 13, 12, 14, 'N'); re(c, 26, 13, 12, 1, 'B'); re(c, 31, 13, 2, 14, 'k');
+  re(c, 22, 24, 20, 6, 'k');
+  re(c, 23, 25, 18, 1, 'e');
+  for (let xx = 24; xx < 41; xx += 3) re(c, xx, 26, 1, 3, 'b');
+  re(c, 23, 28, 18, 1, 'B');
+  /* Ranke wächst bis hinauf */
+  re(c, 61, 14, 1, 16, 'n');
+  for (const [gx, gy] of [[59, 16], [60, 22], [59, 27]]) { re(c, gx, gy, 3, 2, 'G'); re(c, gx + 1, gy, 1, 1, 'g'); }
 }
 
 /* ---------- Lager (3 × 3) ---------- */
@@ -611,8 +665,19 @@ const WAAGE = [
   '.....a.....', '.aaaaaaaaa.', '.A...A...A.', '.A.......A.', 'AAA.....AAA', 'aaa.....aaa'
 ];
 
+/* Stufe 1: offene Halle aus Holz unter einem Bretterdach.
+   Stufe 2: Ziegeldach und gemauerte Pfeiler, mehr Ware.
+   Stufe 3: dazu ein Obergeschoss (Speicher) mit Ladeluke und Seilwinde – das Dach sitzt 22 Pixel höher. */
+const LAGER_OG = 22;
+
+/** Gemauerter Pfeiler (Stufe 2 und 3) statt des Holzpfostens. x = linke Kante, 5 breit. */
+function steinpfeiler(c, x, y, h) {
+  re(c, x, y, 5, h, 'k'); re(c, x + 1, y, 3, h - 1, 's'); re(c, x + 1, y, 1, h - 1, 'S'); re(c, x + 3, y, 1, h - 1, 'q');
+  for (let yy = y + 5; yy < y + h - 2; yy += 6) { re(c, x + 1, yy, 3, 1, 'S'); re(c, x + 3, yy, 1, 1, 's'); }
+}
+
 function lager(c, info) {
-  const zf = info.zufall;
+  const zf = info.zufall, stufe = Math.min(3, info.stufe || 1);
   /* offene Halle: Rückwand im Schatten, Boden aus gestampfter Erde, vorn im Licht */
   re(c, 2, 56, 92, 40, 'k');
   re(c, 3, 57, 90, 17, 'x');
@@ -649,16 +714,46 @@ function lager(c, info) {
         re(c, bx, by - 1, 1, 4, 'k'); re(c, bx, by, 1, 2, 'b');
       }
     }
-    re(c, xx, 62, 5, 34, 'k'); re(c, xx + 1, 62, 3, 33, 'b'); re(c, xx + 1, 62, 1, 33, 'B'); re(c, xx + 3, 62, 1, 33, 'e');
+    if (stufe >= 2) steinpfeiler(c, xx, 62, 34);
+    else { re(c, xx, 62, 5, 34, 'k'); re(c, xx + 1, 62, 3, 33, 'b'); re(c, xx + 1, 62, 1, 33, 'B'); re(c, xx + 3, 62, 1, 33, 'e'); }
     re(c, xx - 1, 92, 7, 5, 'k'); re(c, xx, 93, 5, 3, 's'); re(c, xx, 93, 5, 1, 'q');
   }
   /* Ware vor der Halle */
   ding(c, SACK, -4, 87);
   ding(c, KISTE_KLEIN, 87, 91);
   ding(c, AMPHORE, 93, 84);
-  /* Bretterdach */
-  bretterdach(c, -2, -10, 100, 66, zf, 23);
-  moos(c, 2, 52, 40, zf, 5);
+  if (stufe >= 2) {                                                  // mehr Ware: Kistenstapel und Fässer vor den Pfeilern
+    ding(c, KISTE_KLEIN, 52, 89); ding(c, KISTE_KLEIN, 53, 83);
+    ding(c, FASS, 84, 77); ding(c, SACK_LIEGEND, -5, 82);
+  }
+  if (stufe >= 3) lagerSpeicher(c, zf);
+  /* Dach: Stufe 1 Bretter, ab Stufe 2 Ziegel; Stufe 3 sitzt auf dem Speicher */
+  const dy = stufe >= 3 ? -LAGER_OG : 0;
+  if (stufe >= 2) {
+    dach(c, -2, -10 + dy, 100, 66, zf, ZIEGEL, 23);
+    for (const [xx, yy] of [[14, 32], [58, 40], [80, 26]]) { re(c, xx, yy + dy, 6, 4, 'R'); re(c, xx + 1, yy + 1 + dy, 4, 1, 'r'); }   // ausgebesserte Ziegel
+    moos(c, 4, 52 + dy, 30, zf, 3);
+  } else {
+    bretterdach(c, -2, -10, 100, 66, zf, 23);
+    moos(c, 2, 52, 40, zf, 5);
+  }
+}
+
+/** Obergeschoss des Lagers (Stufe 3): verputzter Speicher über dem Hallenbalken, Ladeluke mit Seilwinde,
+    zwei kleine Lüftungsfenster. Liegt zwischen Dachtraufe (y = 34) und Hallenbalken (y = 55). */
+function lagerSpeicher(c, zf) {
+  putzwand(c, 2, 32, 92, 24, zf, { risse: [[74, 38]] });
+  for (let xx = 5; xx < 92; xx += 10) { re(c, xx, 33, 3, 3, 'B'); re(c, xx, 33, 2, 2, 'b'); }   // Balkenköpfe unter der Traufe
+  /* Ladeluke mit offenem Flügel, darüber der Kranbalken mit Seil und Haken */
+  re(c, 39, 38, 18, 17, 'k'); re(c, 40, 39, 16, 16, 'x'); re(c, 40, 47, 16, 8, 'N');
+  ding(c, SACK, 43, 45);
+  re(c, 56, 38, 6, 17, 'k'); re(c, 57, 39, 4, 15, 'b'); re(c, 57, 39, 1, 15, 'e'); re(c, 57, 43, 4, 1, 'z'); re(c, 57, 50, 4, 1, 'z');
+  re(c, 37, 54, 22, 2, 'k'); re(c, 38, 54, 20, 1, 'q');             // Schwelle der Luke
+  re(c, 46, 33, 5, 5, 'k'); re(c, 47, 34, 3, 3, 'B'); re(c, 47, 34, 3, 1, 'e');   // Balkenkopf des Krans
+  re(c, 48, 38, 1, 8, 'T'); re(c, 47, 46, 3, 1, 'I'); re(c, 49, 47, 1, 2, 'I');    // Seil und Haken
+  /* Lüftungsfenster */
+  for (const fx of [14, 72]) { kasten(c, fx, 40, 10, 8, 'b'); re(c, fx + 2, 42, 6, 4, 'x'); for (let i = fx + 3; i < fx + 8; i += 2) re(c, i, 42, 1, 4, 'b'); }
+  raster(c, 3, 54, 90, 1, 'P');
 }
 
 /* ---------- Auftragstafel (1 × 1) ---------- */
@@ -807,9 +902,27 @@ const WAFFEN = [    // Gestell mit drei Speeren und einem Schild
 ];
 
 const KASERNE_TUCH = { emblem: RING, ex: 3, ey: 4 };
+const KASERNE_TUERME = [1, 73];                                     // linke Kante der beiden Ecktürme
 
+/* Fahnen auf den Ecktürmen (Stufe 2 und 3): Mast mitten auf dem Turm, Tuch 16 × 10 rechts oben am Mast. Es weht
+   über dem hellen hinteren Hang des Hausdachs – dort hebt sich das Rot ab. In Stufe 3 steht der Mast auf der
+   Spitze des Turmdachs. */
+const KASERNE_FAHNE = { b: 16, h: 10 };                            // wie die Fahne des Forums (gleiche Bildfolge)
+function kaserneFahnen(stufe) {
+  return KASERNE_TUERME.map(x0 => ({ mx: x0 + 10, fuss: stufe >= 3 ? 27 : 36, x: x0 + 12, y: -13 }));
+}
+
+/** Dach eines Eckturms (Stufe 3): kleines Satteldach aus hellen Ziegeln wie bei den Häusern, liegt über der
+    Plattform; die Zinnen vorn bleiben davor sichtbar. x0 = linke Kante des Turms. */
+function turmdach(c, x0, zf) {
+  dach(c, x0 - 2, 17, 26, 25, zf, ZIEGEL, 9);
+  re(c, x0 + 1, 41, 20, 1, 'z'); raster(c, x0 + 1, 42, 20, 1, 'z');            // Schatten des Dachs auf der Plattform
+}
+
+/* Stufe 1: Haupthaus, Hof, zwei Ecktürme mit Zinnen. Stufe 2: auf jedem Turm eine wehende Fahne, an der Hofmauer
+   rote Tücher. Stufe 3: dazu Zeltdächer aus Ziegeln auf den Türmen. */
 function kaserne(c, info) {
-  const zf = info.zufall;
+  const zf = info.zufall, stufe = Math.min(3, info.stufe || 1);
   /* Haupthaus hinten */
   kasten(c, 1, 22, 94, 32, 's');
   quader(c, 2, 23, 92, 30, zf, GRAU);
@@ -844,8 +957,15 @@ function kaserne(c, info) {
     flamme(c, tx, 67, null);
   }
   re(c, 42, 93, 13, 3, 'S'); re(c, 42, 93, 13, 1, 'q');              // Schwelle im Tor
+  if (stufe >= 2) {                                                  // rote Tücher an der Hofmauer
+    for (const tx of [26, 62]) {
+      re(c, tx - 1, 84, 10, 1, 'k');
+      re(c, tx, 85, 8, 9, 'k'); re(c, tx + 1, 85, 6, 7, 'm'); re(c, tx + 1, 85, 2, 7, 'M'); re(c, tx + 1, 90, 6, 1, 'a');
+      re(c, tx + 3, 87, 2, 2, 'a');
+    }
+  }
   /* Ecktürme: Plattform von oben, darunter die Front */
-  for (const x0 of [1, 73]) {
+  for (const x0 of KASERNE_TUERME) {
     kasten(c, x0, 27, 22, 20, 'S');                                  // Plattform
     re(c, x0 + 1, 28, 20, 2, 'q'); re(c, x0 + 1, 28, 2, 16, 's'); re(c, x0 + 19, 28, 2, 16, 'q');
     rauschen(c, x0 + 3, 30, 16, 13, 'zs', 0.1, zf);
@@ -864,6 +984,16 @@ function kaserne(c, info) {
   }
   /* Dach des Haupthauses */
   dach(c, -1, -14, 98, 37, zf, ZIEGEL_ALT, 13);
+  /* Ausbau: Turmdächer und Fahnen liegen vor dem Hausdach */
+  if (stufe >= 3) for (const x0 of KASERNE_TUERME) {
+    turmdach(c, x0, zf);
+    for (const zx of [x0, x0 + 8, x0 + 16]) { kasten(c, zx, 40, 6, 8, 's'); re(c, zx + 1, 41, 4, 2, 'q'); re(c, zx + 1, 43, 1, 4, 'S'); }   // vordere Zinnen vor dem Dach
+  }
+  if (stufe >= 2) for (const f of kaserneFahnen(stufe)) {             // Masten mit ruhigem Fahnenkern (Bewegung: animation)
+    re(c, f.mx - 1, f.y - 3, 3, f.fuss - f.y + 3, 'k'); re(c, f.mx, f.y - 2, 1, f.fuss - f.y + 1, 'b');
+    re(c, f.mx - 1, f.y - 5, 3, 3, 'k'); re(c, f.mx, f.y - 4, 1, 1, 'a');
+    fahne(c, f.x, f.y, KASERNE_FAHNE.b, KASERNE_FAHNE.h, null);
+  }
 }
 
 /* ---------- Forum (4 × 4) ---------- */
@@ -1071,7 +1201,7 @@ function forumStufe(stufe, variante) {
    ===================================================================================== */
 
 registriereGebaeude('haus', {
-  hoehe: 20, rand: 6,
+  hoehe: 20, rand: 6, eigeneStufen: true,
   variante(geb) { return 'a' + (geb.id || 0) % HAUS_ARTEN; },
   zeichne(c, info) { if (info.stufe >= 2) haus2(c, info); else haus1(c, info); },
   licht(geb) {
@@ -1081,16 +1211,22 @@ registriereGebaeude('haus', {
 });
 
 registriereGebaeude('taverne', {
-  hoehe: 16, rand: 8,
+  hoehe: 16 + TAVERNE_OG, rand: 8, eigeneStufen: true,
   zeichne: taverne,
   animation(c, geb, t) {
-    laternenlicht(c, 31, 31, t + geb.id);
-    rauch(c, TAVERNE_KAMIN.x, TAVERNE_KAMIN.y, t, geb.id * 0.37);
+    const l = taverneLaterne(geb.stufe || 1);
+    laternenlicht(c, l.x, l.y, t + geb.id);
+    const k = taverneKamin(geb.stufe || 1);
+    rauch(c, k.x, k.y, t, geb.id * 0.37);
   },
-  licht: [{ x: 32, y: 32, r: 10 }, { x: 52, y: 45, r: 9 }, { x: 33, y: 50, r: 9 }]      // klein halten: Lampenlicht, kein Hof über Wand und Dach
+  licht(geb) {                                                       // klein halten: Lampenlicht, kein Hof über Wand und Dach
+    const l = taverneLaterne(geb?.stufe || 1), aus = [{ x: l.x + 1, y: l.y + 1, r: 10 }, { x: 52, y: 45, r: 9 }, { x: 33, y: 50, r: 9 }];
+    if ((geb?.stufe || 1) >= 3) aus.push({ x: 12, y: 18, r: 8 }, { x: 50, y: 18, r: 8 });   // Gästezimmer
+    return aus;
+  }
 });
 
-registriereGebaeude('lager', { hoehe: 12, rand: 6, zeichne: lager });
+registriereGebaeude('lager', { hoehe: 12 + LAGER_OG, rand: 6, eigeneStufen: true, zeichne: lager });
 
 registriereGebaeude('auftragstafel', {
   hoehe: 16, rand: 4,
@@ -1110,10 +1246,11 @@ registriereGebaeude('marktplatz', {
 });
 
 registriereGebaeude('kaserne', {
-  hoehe: 16, rand: 6,
+  hoehe: 20, rand: 6, eigeneStufen: true,
   zeichne: kaserne,
   animation(c, geb, t) {
     wehendesTuch(c, 'kaserne', 25, 30, 11, 14, t, KASERNE_TUCH, geb.id);
+    if ((geb.stufe || 1) >= 2) for (const [i, f] of kaserneFahnen(geb.stufe).entries()) wehendeFahne(c, f.x, f.y, KASERNE_FAHNE.b, KASERNE_FAHNE.h, t + i * 0.9 + geb.id);
     flamme(c, 36, 67, t, 0);
     flamme(c, 55, 67, t, 3);
   },

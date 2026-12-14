@@ -1,32 +1,67 @@
-/* Vorgeschichte (src/intro/intro.js). Dunkle Bühne, Pixelbild in der Mitte, Text darunter.
-   Wie die Bedienung: harte Kanten, keine Verläufe, kein Leuchten. */
+/* Vorgeschichte (src/intro/intro.js). Querformat: das Pixelbild füllt den ganzen Bildschirm, der Text steht in einem
+   dunklen Feld unten im Bild. Wie die Bedienung: harte Kanten, keine Verläufe, kein Leuchten.
+   Die Hochformat-Fassung liegt in spiel-rom/archiv/intro-hochformat/. */
 
 .intro {
   position: fixed; inset: 0; z-index: 50;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-  padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  overflow: hidden;
   background: #120b0e;
   color: #ede0c6;
-  font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16.5px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   cursor: pointer;
   transition: background-color 1.6s linear;
 }
-.intro canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; transition: opacity 1.2s linear; }
+.intro canvas {
+  position: absolute; display: block;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  transition: opacity 1.2s linear;
+}
 
-.intro-text { position: relative; min-height: 7.6em; transition: opacity 1s linear; }
-.intro-zeile { margin: 0; white-space: pre-line; }
-.intro-text.brief .intro-zeile { font-style: italic; color: #fbf6e6; }
-.intro-tipp { position: absolute; right: 0; bottom: 0; color: #e9bd4c; font-size: 15px; }
+/* Textfeld unten in der Mitte, frei von Notch und Home-Leiste */
+.intro-text {
+  position: absolute;
+  left: 50%; transform: translateX(-50%);
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) - 32px));
+  padding: 10px 18px 12px;
+  background: #120b0e;
+  border: 2px solid #4a2616;
+  border-radius: 0;
+  transition: opacity 1s linear;
+}
+/* Der volle Text liegt unsichtbar darunter: das Feld hat von Anfang an seine endgültige Größe und springt nicht */
+.intro-zeile { margin: 0; display: grid; white-space: pre-line; }
+.intro-zeile > span { grid-area: 1 / 1; }
+.intro-mass { visibility: hidden; }
+.intro-text.brief .intro-zeile { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #fbf6e6; font-size: 17px; }
 .intro-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
 
+/* „▸ Tippen“: sitzt auf der unteren Kante des Felds, blinkt ruhig in zwei harten Stufen */
+.intro-tipp {
+  position: absolute; right: 14px; bottom: -0.8em;
+  padding: 0 6px;
+  background: #120b0e;
+  color: #e9bd4c;
+  font-size: 13px; line-height: 1.4; font-style: normal;
+  animation: intro-blinken 1.6s steps(1, end) infinite;
+}
+.intro-tipp[hidden] { display: none; }
+@keyframes intro-blinken { 0% { opacity: 1; } 50% { opacity: 0.35; } }
+
 .intro-ueberspringen {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
-  min-height: 44px; padding: 6px 14px;
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  right: calc(max(env(safe-area-inset-right, 0px), 6px) + 10px);
+  min-width: 44px; min-height: 44px; padding: 6px 14px;
   font: inherit; font-size: 15px; color: #cbb592;
-  background: transparent; border: 2px solid #4a2616; border-radius: 0;
+  background: #120b0e; border: 2px solid #4a2616; border-radius: 0;
   cursor: pointer;
+  transition: opacity 1s linear;
 }
 .intro-ueberspringen:focus { outline: none; }
 .intro-ueberspringen:focus-visible { outline: 2px solid #e9bd4c; outline-offset: 2px; }
@@ -35,8 +70,8 @@
 .intro.endet { background-color: rgba(18, 11, 14, 0); }
 .intro.endet canvas, .intro.endet .intro-text, .intro.endet .intro-ueberspringen { opacity: 0; }
 .intro-ende {
-  position: absolute; left: 0; right: 0; top: 38%;
-  padding: 18px 16px 20px;
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-60%);
+  padding: 14px calc(max(env(safe-area-inset-right, 0px), env(safe-area-inset-left, 0px)) + 16px) 16px;
   background: rgba(18, 11, 14, 0.72);
   border-top: 2px solid #3b2424; border-bottom: 2px solid #3b2424;
   text-align: center;
@@ -50,8 +85,12 @@
   color: #fbf6e6;
   text-shadow: 0 3px 0 #2a1a1c;
 }
-.intro-unterzeile { margin: 8px 0 0; font-size: 16px; color: #cbb592; }
+.intro-unterzeile { margin: 6px 0 0; font-size: 16px; color: #cbb592; }
+
+/* Hochformat (wird später vom Spiel ohnehin mit „Bitte drehen“ abgedeckt): Bild oben, Text unten, Rest dunkel */
+.intro.hoch .intro-text { width: calc(100% - 24px); }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro, .intro canvas, .intro-text, .intro-ende { transition: none; }
+  .intro, .intro canvas, .intro-text, .intro-ende, .intro-ueberspringen { transition: none; }
+  .intro-tipp { animation: none; }
 }

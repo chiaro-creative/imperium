@@ -1,5 +1,6 @@
-/* Baumenü (ui.menue === 'bau'): oben Straße, Versetzen, Abreißen; darunter Reiter nach Gruppen und je Gebäude
-   eine Karte mit Bild, Name und Kosten (was fehlt, ist rot). Gesperrte zeigen „ab Forum 2“.
+/* Laden (ui.menue === 'bau'): ein Streifen unten über die ganze Breite. Im Kopf die Reiter nach Gruppen und rechts
+   die Werkzeuge Straße und Abreißen; darunter in einer Reihe (seitlich wischen) je Gebäude eine Karte mit Bild,
+   Name, Kosten (was fehlt, ist rot) und Bauzeit. Gesperrte zeigen „ab Forum 2“.
    Tippen auf eine Karte startet den Baumodus von Bedienung A: setzeUi({ menue: null, modus: 'bauen', bauTyp }).
    Fehlt etwas, kommt stattdessen eine Meldung, was fehlt. Wünscht der Senat gerade ein Gebäude, ist es markiert. */
 
@@ -11,8 +12,9 @@ import { auftraege } from '../dorf/auftraege.js';
 import { setzeUi } from './uizustand.js';
 import { text } from '../texte.js';
 import { el, knopf, setzeText, setzeKlasse, gebaeudeBildEl, kostenZeile, symbolBild } from './dom.js';
-import { warenText } from './format.js';
+import { warenText, uhrText } from './format.js';
 import { melde } from './meldungen.js';
+import { tutorialErlaubt } from './tutorial-haken.js';
 
 let letzterReiter = null;
 
@@ -36,21 +38,14 @@ function baubar(z, typ) {
 export const BAUMENUE = {
   titel: () => text('bau.titel'),
   symbol: 'bauen',
-  gross: true,
-  hoch: true,                  // feste Höhe: beim Wechsel der Reiter springt das Fenster nicht
-  baue(inhalt, z) {
-    /* Werkzeuge */
-    const werkzeuge = el('div', 'werkzeuge');
-    const weg = knopf('knopf-werkzeug', text('bau.weg'), 'weg', () => setzeUi({ menue: null, auswahl: null, modus: 'weg' }));
-    weg.appendChild(el('small', 'werkzeug-klein', text('bau.weg-text', { kosten: warenText(REGELN.wegKosten) })));
-    werkzeuge.append(
-      weg,
-      knopf('knopf-werkzeug', text('bau.versetzen'), 'versetzen', () => {
-        setzeUi({ menue: null });
-        melde(text('meldung.versetzen-hinweis'), 'info', { symbol: 'versetzen' });
-      }),
-      knopf('knopf-werkzeug', text('bau.abreissen'), 'abriss', () => setzeUi({ menue: null, auswahl: null, modus: 'abriss' }))
-    );
+  klasse: 'laden',
+  baue(inhalt, z, rahmen) {
+    /* Werkzeuge: rechts im Kopf */
+    const weg = knopf('laden-werkzeug', text('bau.weg'), 'weg', () => setzeUi({ menue: null, auswahl: null, modus: 'weg' }));
+    weg.title = text('bau.weg-text', { kosten: warenText(REGELN.wegKosten) });
+    weg.dataset.werkzeug = 'weg';
+    const abriss = knopf('laden-werkzeug', text('bau.abreissen'), 'abriss', () => setzeUi({ menue: null, auswahl: null, modus: 'abriss' }));
+    abriss.dataset.werkzeug = 'abriss';
 
     /* Reiter */
     const reiter = el('div', 'reiter');
@@ -81,23 +76,28 @@ export const BAUMENUE = {
         const karte = knopf('bau-karte', '', null, () => waehle(typ));
         karte.querySelector('.knopf-text').remove();
         const bildFeld = el('span', 'bau-bild');
-        bildFeld.appendChild(gebaeudeBildEl(typ, 1, 140, 88));
+        bildFeld.appendChild(gebaeudeBildEl(typ, 1, 124, 72));
         const name = el('span', 'bau-name', def.name);
         const k = Object.keys(def.kosten).length ? kostenZeile(def.kosten) : null;
         const kostenEl = k ? k.el : el('span', 'kosten kostenlos', text('bau.kostenlos'));
+        const zeit = el('span', 'bau-zeit');
+        zeit.append(symbolBild('zeit', 16), el('span', '', uhrText(def.bauzeit || 0)));
         const schild = el('span', 'bau-schild');
         const schloss = symbolBild('schloss', 16);
         schloss.classList.add('bau-schloss');
-        karte.append(bildFeld, name, kostenEl, schild, schloss);
+        karte.dataset.typ = typ;
+        karte.append(bildFeld, name, kostenEl, zeit, schild, schloss);
         raster.appendChild(karte);
         karten.push({ typ, karte, k, schild, schloss });
       }
       aktualisiere(spiel.z);
+      inhalt.scrollLeft = 0;
       reiterKnoepfe[aktiv]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
     function waehle(typ) {
       const z = spiel.z;
+      if (!tutorialErlaubt('bau-typ', typ)) return;
       const p = baubar(z, typ);
       if (!p.ok) {
         if (p.grund === 'forum-stufe') melde(text('grund.forum-stufe', { abForum: p.abForum }), 'info', { symbol: 'schloss' });
@@ -128,7 +128,11 @@ export const BAUMENUE = {
       for (const id in reiterKnoepfe) setzeKlasse(reiterKnoepfe[id], 'senat', !!wunschJetzt && GEBAEUDE[wunschJetzt].gruppe === id);
     }
 
-    inhalt.append(werkzeuge, reiter, raster);
+    /* Reiter und Werkzeuge stehen im Kopf des Ladens (spart im Querformat eine ganze Zeile) */
+    const zu = rahmen && rahmen.kopf.querySelector('.knopf-zu');
+    if (rahmen && zu) { rahmen.kopf.insertBefore(reiter, zu); rahmen.kopf.insertBefore(weg, zu); rahmen.kopf.insertBefore(abriss, zu); }
+    else inhalt.append(reiter, weg, abriss);
+    inhalt.appendChild(raster);
     zeigeGruppe();
     return { aktualisiere };
   }

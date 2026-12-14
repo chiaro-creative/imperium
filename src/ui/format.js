@@ -51,6 +51,12 @@ export function dauerText(takte) {
 }
 
 /** Anteil 0 … 1 begrenzen (für Balken). */
+/** Takte als Uhr „m:ss“ bei einfachem Tempo (10 Takte = 1 Sekunde) – für Bauzeiten. */
+export function uhrText(takte) {
+  const s = Math.max(0, Math.ceil((takte || 0) / 10));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
 export function anteil(wert) {
   const w = Number(wert);
   return w > 0 ? Math.min(1, w) : 0;

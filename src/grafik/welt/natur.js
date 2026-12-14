@@ -126,3 +126,91 @@ export function naturPlan(stufe) {
 
 /** Ist das ein Baum (wirft einen langen Schatten, wiegt sich im Wind)? */
 export function istBaum(typ) { return typ === 'eiche' || typ === 'pinie' || typ === 'oelbaum' || typ === 'baeumchen'; }
+
+/* ---------- Außenwald: der Wald geht hinter dem Kartenrand endlos weiter ----------
+
+   Außerhalb der Karte (und in einem schmalen Streifen am Kartenrand) steht ein Wald, der sich wiederholt – aber nicht
+   wie eine Tapete: Das Muster ist WALD_P Weltpixel breit und hoch, jede Spalte von Mustern ist gegenüber der linken
+   um WALD_S nach oben versetzt. Inhalt(x + WALD_P, y − WALD_S) = Inhalt(x, y). So sieht man links und rechts des
+   Dorfes nie dasselbe Stück Wald nebeneinander, und ein Raster aus Kacheln fällt nicht auf.
+   Alles (Bäume, Bodenflecken, Rauschen) wird aus „zurückgeführten“ Koordinaten berechnet: gleicher Ort im Muster =
+   gleicher Wert. Darum passt das vorab gemalte Musterbild (boden.js) überall nahtlos aneinander und an die Karte. */
+
+export const WALD_P = 1024, WALD_S = 256;
+/* Streifen am Kartenrand, in dem schon der Außenwald steht (der Wald der Karte hört davor auf). Breit genug, dass kein
+   Baum der Karte über den Rand reicht: Bäume reichen 30 Pixel zur Seite, 61 nach oben, Laub am Boden 13 nach unten. */
+export const RAND_SEITE = 64, RAND_OBEN = 72;
+
+/** Liegt der Fußpunkt im Randstreifen der Karte (oder außerhalb)? */
+export function imRand(x, y) {
+  return x < RAND_SEITE || x >= WELT - RAND_SEITE || y < RAND_OBEN || y >= WELT - RAND_SEITE;
+}
+
+/* Führt einen Gitterpunkt (Gitterweite g) auf das Grundmuster zurück: Index im Muster. */
+function zurueck(ix, iy, g) {
+  const m = WALD_P / g, k = Math.floor(ix / m);
+  let ry = (iy + k * (WALD_S / g)) % m;
+  if (ry < 0) ry += m;
+  return (ry * m + ix - k * m);
+}
+
+/** Fester Zufall für einen Weltpixel des Außenwalds (gleicher Ort im Muster = gleiche Zahl). */
+export function waldHash(x, y, s) {
+  return hash(zurueck(x, y, 1), 0, s);
+}
+
+/* Weiches Rauschen, das dem Muster folgt (g muss WALD_P und WALD_S teilen). */
+function waldRausch(x, y, g, s) {
+  const gx = x / g, gy = y / g;
+  const ix = Math.floor(gx), iy = Math.floor(gy);
+  let fx = gx - ix, fy = gy - iy;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const w = (a, b) => hash(zurueck(a, b, g), g, s);
+  const a = w(ix, iy), b = w(ix + 1, iy), c = w(ix, iy + 1), d = w(ix + 1, iy + 1);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+
+/** Was steht im Außenwald im Platz (zx, zy) (Raster ZELLE)? { x, y, typ, v, saat } oder null.
+    Gleiche Regeln wie der dichte Wald weit draußen in naturPlan (dort ist die Dichte schon voll). */
+export function aussenDing(zx, zy) {
+  const i = zurueck(zx, zy, ZELLE);
+  const h = s => hash(i, 7, s);
+  const x = zx * ZELLE + 2 + Math.floor(h(102) * (ZELLE - 4));
+  const y = zy * ZELLE + 2 + Math.floor(h(103) * (ZELLE - 4));
+  const u = h(101), art = h(104), wahl = h(107);
+  let typ, v, p;
+  if (art < 0.62) {
+    p = 0.85 * (0.3 + 1.4 * waldRausch(x, y, 128, 105));
+    const pinien = waldRausch(x, y, 256, 106) > 0.55 ? 0.6 : 0.14;
+    if (wahl < pinien) { typ = 'pinie'; v = Math.floor(h(108) * 2); }
+    else if (wahl < pinien + 0.12) { typ = 'oelbaum'; v = Math.floor(h(108) * 2); }
+    else if (wahl < pinien + 0.21) { typ = 'baeumchen'; v = Math.floor(h(108) * 2); }
+    else { typ = 'eiche'; v = Math.floor(h(108) * 3); }
+  } else {
+    p = 0.085;
+    if (art < 0.80) { typ = 'strauch'; v = Math.floor(wahl * 3); }
+    else if (art < 0.93) { typ = 'fels'; v = Math.floor(wahl * 4); p *= 0.4 + 1.5 * waldRausch(x, y, 128, 109); }
+    else if (art < 0.97) { typ = 'stumpf'; v = 0; }
+    else { typ = 'stamm'; v = 0; }
+  }
+  if (u >= p) return null;
+  return { x, y, typ, v, saat: i * 131 + 17 };
+}
+
+/* So weit reicht ein Ding (Bild, Schlagschatten, Laub am Boden) um seinen Fußpunkt. */
+const REICHT_LINKS = 30, REICHT_RECHTS = 30, REICHT_OBEN = 62, REICHT_UNTEN = 14;
+
+/** Alle Dinge des Außenwalds, die in das Rechteck [x0, x1) × [y0, y1) hineinreichen, nach y (dann x) geordnet.
+    nur(x, y) = wahlweise Auswahl nach dem Fußpunkt. */
+export function aussenDinge(x0, y0, x1, y1, nur = null) {
+  const liste = [];
+  const zx0 = Math.floor((x0 - REICHT_RECHTS) / ZELLE), zx1 = Math.floor((x1 + REICHT_LINKS) / ZELLE);
+  const zy0 = Math.floor((y0 - REICHT_UNTEN) / ZELLE), zy1 = Math.floor((y1 + REICHT_OBEN) / ZELLE);
+  for (let zy = zy0; zy <= zy1; zy++) for (let zx = zx0; zx <= zx1; zx++) {
+    const d = aussenDing(zx, zy);
+    if (!d || (nur && !nur(d.x, d.y))) continue;
+    liste.push(d);
+  }
+  liste.sort((a, b) => a.y - b.y || a.x - b.x);
+  return liste;
+}

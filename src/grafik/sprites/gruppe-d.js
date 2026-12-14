@@ -553,9 +553,41 @@ const FLAMME = [
 const W_MAST_X = 31, W_BANNER_Y = -102;
 const W_FACKELN = [[13, 38], [47, 38]];
 
+/* Stufe 2 (ausgebaut): Die Plattform bekommt ein Ziegeldach auf vier Holzpfosten. Von schräg oben sieht man das
+   Dach von oben – hinten der helle Hang, First, vorn Ziegelreihen; Licht von oben rechts. Der Mast geht hindurch. */
+const W_DACH = { x: -2, y: -88, b: 68, h: 40, first: 13 };
+
+function turmDach(c) {
+  const { x, y, b, h, first } = W_DACH;
+  /* Pfosten an den vorderen Ecken (enden über den vorderen Zinnen) */
+  for (const p of [4, 57]) { px(c, p - 1, y + h - 2, 5, 12, 'k'); px(c, p, y + h - 2, 3, 11, 'b'); px(c, p + 2, y + h - 2, 1, 11, 'e'); }
+  px(c, x, y, b, h, 'k');
+  const xi = x + 1, bi = b - 2, yf = y + first;
+  /* hinterer Hang im Licht */
+  px(c, xi, y + 1, bi, first - 1, 'o');
+  for (let yy = y + 4; yy < yf; yy += 4) px(c, xi, yy, bi, 1, 'r');
+  for (let yy = y + 1, j = 0; yy < yf; yy += 4, j++) for (let xx = xi + (j % 2) * 3; xx < xi + bi; xx += 7) px(c, xx, yy, 1, Math.min(3, yf - yy), 'r');
+  /* First */
+  px(c, xi, yf, bi, 1, 'R'); px(c, xi, yf + 1, bi, 2, 'o'); px(c, xi, yf + 3, bi, 1, 'R');
+  for (let xx = xi + 4; xx < xi + bi; xx += 9) px(c, xx, yf + 1, 1, 2, 'R');
+  /* vorderer Hang: Ziegelreihen */
+  const traufe = y + h - 4;
+  for (let yy = yf + 4, j = 0; yy + 5 <= traufe; yy += 5, j++) {
+    px(c, xi, yy, bi, 5, 'r'); px(c, xi, yy, bi, 1, 'o'); px(c, xi, yy + 4, bi, 1, 'R');
+    for (let xx = xi + (j % 2) * 3; xx < xi + bi; xx += 7) { px(c, xx, yy + 1, 1, 3, 'R'); if (xx + 1 < xi + bi) px(c, xx + 1, yy + 1, 1, 1, 'o'); }
+    if (j === 1) { px(c, xi + 40, yy + 1, 6, 3, 'R'); px(c, xi + 41, yy + 1, 4, 1, 'r'); }   // ein alter, dunkler Ziegel
+  }
+  px(c, xi, traufe, bi, 3, 'R');
+  for (let xx = xi; xx < xi + bi; xx += 7) px(c, xx, y + h - 2, 1, 1, 'k');
+  px(c, xi, yf + 4, 1, traufe - yf - 4, 'R');                                    // linker Rand im Schatten
+  px(c, xi + bi - 1, yf + 4, 1, traufe - yf - 4, 'o');                           // rechter Rand im Licht
+  /* Moos an der Traufe */
+  for (const [mx, mb] of [[6, 4], [20, 3], [48, 5]]) { px(c, mx, traufe - 1, mb, 1, 'O'); px(c, mx + 1, traufe - 2, mb - 2, 1, 'L'); }
+}
+
 registriereGebaeude('wachturm', {
-  hoehe: 108, rand: 3,
-  zeichne(c) {
+  hoehe: 108, rand: 3, eigeneStufen: true,
+  zeichne(c, info) {
     schraeg(c, 0, 64, 0, 64, turmZelle, turmFarbe);
     /* Tür mit Steinrahmen */
     const tx = 22, ty = 33;
@@ -574,7 +606,8 @@ registriereGebaeude('wachturm', {
     /* Fackeln, Gras */
     for (const [fx, fy] of W_FACKELN) fackel(c, fx, fy);
     for (const gx of [4, 12, 49, 58]) { px(c, gx, 60, 1, 3, 'G'); px(c, gx + 1, 61, 1, 2, 'h'); }
-    /* Mast (steht hinten auf der Plattform) und ruhiges Banner */
+    if ((info?.stufe || 1) >= 2) turmDach(c);
+    /* Mast (steht hinten auf der Plattform, in Stufe 2 durch das Dach) und ruhiges Banner */
     px(c, W_MAST_X - 1, W_BANNER_Y - 2, 3, 50, 'k'); px(c, W_MAST_X, W_BANNER_Y - 1, 1, 48, 'b');
     px(c, W_MAST_X - 1, W_BANNER_Y - 4, 3, 3, 'k'); px(c, W_MAST_X, W_BANNER_Y - 3, 1, 1, 'a');
     px(c, W_MAST_X - 2, -54, 5, 2, 'k'); px(c, W_MAST_X - 1, -54, 3, 1, 'E');

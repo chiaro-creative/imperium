@@ -1,6 +1,8 @@
 /* Malt den Grund der ganzen Karte (1664×1664 Weltpixel) für eine Forum-Stufe und eine Jahreszeit:
    gepflegter Rasen im Baufeld, wilde Wiese und Waldboden außen, Feldwege, Halme, Blumen, Steinchen, Laub, Raureif
    und den dichten Wald weit draußen. Wege und Trampelspuren kommen später darüber (pflaster.js).
+   Dazu das Musterbild des Außenwalds, der hinter dem Kartenrand endlos weitergeht (aussenwaldSchritte); der Kartenrand
+   geht in genau diesen Wald über, darum sieht man draußen keine Kante.
 
    Das dauert einen Augenblick und passiert deshalb nur beim Start, beim Wechsel der Jahreszeit und beim Forum-Ausbau
    (dann in kleinen Schritten über viele Bilder verteilt, siehe erzeugeGrundSchritte).
@@ -9,7 +11,7 @@
 import { KACHEL } from '../../kern/konstanten.js';
 import { festerZufall } from '../../kern/zufall.js';
 import { neuesBild, punkt, stempel, hash, rausch, rasterwert, FZ } from './pixelbild.js';
-import { WELT, feldwegX, feldwegY, feldwegAnsatz, istBaum } from './natur.js';
+import { WELT, feldwegX, feldwegY, feldwegAnsatz, istBaum, imRand, aussenDinge, waldHash, WALD_P, WALD_S } from './natur.js';
 import { naturPixel, laubFarben } from './natur-sprites.js';
 
 /* Zonen je Pixel */
@@ -65,7 +67,6 @@ export function* erzeugeGrundSchritte(plan, jz) {
   for (let y = 0; y < N; y++) {
     const dy = y < f.y0 ? f.y0 - y : y >= f.y1 ? y - f.y1 + 1 : 0;
     const innenY = Math.min(y - f.y0, f.y1 - 1 - y);
-    const randY = Math.min(y, N - 1 - y);
     let versatzX = 0, versatzY = 0;
     for (let x = 0; x < N; x++) {
       /* Wirbel für die Flecken (siehe unten); ändert sich kaum, darum nur jeden zweiten Pixel neu rechnen */
@@ -103,9 +104,6 @@ export function* erzeugeGrundSchritte(plan, jz) {
           zone[i] = w > 3.6 ? WALD : WILD;
           if (jz === 3) farbe = frost(x, y, rausch(wx, wy, 37, 7), 0.5, 1.1) || farbe;
         }
-        /* zum Kartenrand hin wird alles zum dunklen Hintergrund */
-        const rand = Math.min(randY, x, N - 1 - x);
-        if (rand < 56 && r < (56 - rand) / 44) farbe = T.tief;
       }
       d[i] = farbe;
     }
@@ -272,24 +270,114 @@ export function* erzeugeGrundSchritte(plan, jz) {
       setze(x - 5 - v * 2, y - 1, T.wildHalm); setze(x - 5 - v * 2, y - 2, T.wildHalm); setze(x + 5 + v * 2, y - 1, T.wildHalm);
     }
   };
+  /* Der Wald der Karte hört vor dem Randstreifen auf; dort steht schon der Außenwald (siehe unten). */
+  const fern = plan.fern.filter(ding => !imRand(ding.x, ding.y));
   yield;
   let n = 0;
   for (const ding of plan.nah) { bodenFuer(ding); if (++n % 400 === 0) yield; }
-  for (const ding of plan.fern) { bodenFuer(ding); if (++n % 400 === 0) yield; }
+  for (const ding of fern) { bodenFuer(ding); if (++n % 400 === 0) yield; }
 
-  /* ---------- 5. dichter Wald weit draußen: fest in den Boden gemalt (hinten zuerst) ---------- */
-  for (const ding of plan.fern) {
-    const s = naturPixel(ding.typ, ding.v, jz);
-    /* weicher Schlagschatten nach unten links als gerasterte Fläche */
-    if (istBaum(ding.typ)) {
-      for (let y = -3; y <= 5; y++) for (let x = -22; x <= 2; x++) {
-        const q = ((x + 10) * (x + 10)) / 144 + ((y - 1) * (y - 1)) / 16;
-        if (q < 1 && ((ding.x + x + ding.y + y) & 1) === 0) punkt(bild, ding.x + x, ding.y + y, T.tief);
-      }
+  /* ---------- 5. Kartenrand: gerastert in den Boden des Außenwalds übergehen ----------
+     Die letzten Pixel am Rand sind genau der Außenwald (Boden, Laub, Bäume), damit er draußen ohne Kante weitergeht. */
+  for (let y = 0; y < N; y++) {
+    const randY = Math.min(y, N - 1 - y);
+    for (let x = 0; x < N; x++) {
+      const rand = Math.min(randY, x, N - 1 - x);
+      if (rand >= RAND_UEBERGANG) { if (x < N - RAND_UEBERGANG) x = N - RAND_UEBERGANG - 1; continue; }
+      if (rand < 12 || rasterwert(x, y) < (RAND_UEBERGANG - rand) / 44) d[y * N + x] = aussenGrund(x, y, T, jz);
     }
-    stempel(bild, s.bild, ding.x - s.ox, ding.y - s.oy);
+    if (y % 128 === 127) yield;
+  }
+  const aussen = aussenDinge(0, 0, N, N, imRand);
+  for (const ding of aussen) { aussenBoden(bild, ding, T, jz, 0, 0); if (++n % 400 === 0) yield; }
+
+  /* ---------- 6. dichter Wald weit draußen: fest in den Boden gemalt (hinten zuerst) ---------- */
+  const wald = fern.concat(aussen).sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const ding of wald) {
+    stempleDing(bild, ding, T, jz, 0, 0);
     if (++n % 250 === 0) yield;
   }
 
-  return { bild, zone };
+  /* ---------- 7. das Musterbild des Außenwalds (für alles außerhalb der Karte) ---------- */
+  const muster = merker?.jz === jz ? merker.muster : yield* aussenwaldSchritte(jz, T);
+  merker = { jz, muster };
+
+  return { bild, zone, muster };
+}
+
+/* ---------- Außenwald ---------- */
+
+const RAND_UEBERGANG = 56;     // so breit ist der gerasterte Übergang am Kartenrand
+let merker = null;             // zuletzt gemaltes Musterbild { jz, muster } (es hängt nur von der Jahreszeit ab)
+
+/** Boden des Außenwalds an einem Weltpixel: dunkler Waldboden mit Halmen, Steinchen und im Herbst Laub. */
+function aussenGrund(x, y, T, jz) {
+  if (waldHash(x, y, 61) < 0.006 || waldHash(x - 1, y + 1, 61) < 0.006) return T.wild;
+  if (waldHash(x, y, 62) < 0.0005) return FZ.s;
+  if (waldHash(x - 1, y, 62) < 0.0005) return FZ.q;
+  if (waldHash(x, y - 1, 62) < 0.0005) return FZ.S;
+  if (waldHash(x - 1, y - 1, 62) < 0.0005) return FZ.s;
+  if (jz === 2) {
+    const l = waldHash(x, y, 63) < 0.016 ? waldHash(x, y, 64) : waldHash(x - 1, y, 63) < 0.002 ? waldHash(x - 1, y, 64) : -1;
+    if (l >= 0) return LAUB_BODEN[Math.floor(l * LAUB_BODEN.length)];
+  }
+  return T.tief;
+}
+const LAUB_BODEN = [FZ.r, FZ.o, FZ.Q, FZ.a, FZ.R, FZ.Y, FZ.d];
+
+/** Boden unter einem Ding des Außenwalds (dunkler Fleck, Laub) in ziel malen; ox, oy = Weltort der linken oberen Ecke von ziel. */
+function aussenBoden(ziel, ding, T, jz, ox, oy) {
+  const { typ, v } = ding, mx = ding.x - ox, my = ding.y - oy;
+  const fleck = (cx, cy, rx, ry, farbe, kern) => {
+    for (let y = Math.floor(-ry); y <= ry; y++) for (let x = Math.floor(-rx); x <= rx; x++) {
+      const q = (x * x) / (rx * rx) + (y * y) / (ry * ry);
+      if (q >= 1) continue;
+      if (q < 0.35) punkt(ziel, cx + x, cy + y, kern);
+      else if (waldHash(cx + x + ox, cy + y + oy, 51) < 1.15 - q) punkt(ziel, cx + x, cy + y, farbe);
+    }
+  };
+  if (istBaum(typ)) {
+    const gross = typ !== 'baeumchen';
+    fleck(mx, my - 1, gross ? 9 : 5, gross ? 4 : 2.5, T.wildDunkel, jz === 3 ? T.wildDunkel : T.tief);
+    const laub = laubFarben(typ, v, jz);
+    if (laub) {
+      const zl = festerZufall(ding.saat);
+      for (let k = 0; k < (gross ? 46 : 14); k++) {
+        const lx = mx - 4 + Math.round((zl() + zl() - 1) * (gross ? 24 : 10)), ly = my + 2 + Math.round((zl() + zl() - 1) * (gross ? 11 : 5));
+        punkt(ziel, lx, ly, laub[1 + Math.floor(zl() * 3)]);
+      }
+    }
+  } else if (typ === 'strauch') fleck(mx, my - 1, 7, 2.5, T.wildDunkel, T.wildDunkel);
+  else if (typ === 'fels') {
+    fleck(mx, my, 6 + v * 3, 2.5, T.wildDunkel, T.wildDunkel);
+    punkt(ziel, mx - 5 - v * 2, my - 1, T.wildHalm); punkt(ziel, mx - 5 - v * 2, my - 2, T.wildHalm); punkt(ziel, mx + 5 + v * 2, my - 1, T.wildHalm);
+  }
+}
+
+/** Ein Ding mit weichem Schlagschatten nach unten links (gerasterte Fläche) fest in ziel malen. */
+function stempleDing(ziel, ding, T, jz, ox, oy) {
+  const s = naturPixel(ding.typ, ding.v, jz);
+  if (istBaum(ding.typ)) {
+    for (let y = -3; y <= 5; y++) for (let x = -22; x <= 2; x++) {
+      const q = ((x + 10) * (x + 10)) / 144 + ((y - 1) * (y - 1)) / 16;
+      if (q < 1 && ((ding.x + x + ding.y + y) & 1) === 0) punkt(ziel, ding.x - ox + x, ding.y - oy + y, T.tief);
+    }
+  }
+  stempel(ziel, s.bild, ding.x - ox - s.ox, ding.y - oy - s.oy);
+}
+
+/** Malt das Musterbild des Außenwalds: das Stück Welt [0, WALD_P] × [0, WALD_P] (ein Pixel mehr als das Muster,
+    damit beim Zeichnen benachbarte Stücke ein Pixel überlappen können und keine Haarlinie entsteht).
+    Generator wie erzeugeGrundSchritte; gibt { bild, p, s } zurück. */
+export function* aussenwaldSchritte(jz, T = toene(jz)) {
+  const G = WALD_P + 1, bild = neuesBild(G, G), d = bild.d;
+  for (let y = 0; y < G; y++) {
+    for (let x = 0; x < G; x++) d[y * G + x] = aussenGrund(x, y, T, jz);
+    if (y % 64 === 63) yield;
+  }
+  const dinge = aussenDinge(0, 0, G, G);
+  let n = 0;
+  for (const ding of dinge) { aussenBoden(bild, ding, T, jz, 0, 0); if (++n % 600 === 0) yield; }
+  for (const ding of dinge) { stempleDing(bild, ding, T, jz, 0, 0); if (++n % 250 === 0) yield; }
+  return { bild, p: WALD_P, s: WALD_S };
 }

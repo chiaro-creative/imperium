@@ -9,6 +9,7 @@ import { el, knopf, symbolBild, setzeText, setzeKlasse, setzeVerborgen, kostenZe
 import { grundText, dauerText } from './format.js';
 import { melde } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
+import { armeeStaerke, verteidigungInfo } from '../welt/welt.js';
 
 /* Einwohner-IDs der Rekruten in der Reihenfolge der Warteschlange (aus dem Zustand der Kaserne). */
 export function rekruten(z) {
@@ -30,6 +31,11 @@ export const KASERNE_FENSTER = {
   symbol: 'armee',
   gross: true,
   baue(inhalt) {
+    /* Stärke der Armee: Angriff (alle Soldaten auf dem Feld) und Verteidigung des Dorfs */
+    const staerke = el('div', 'welt-werte');
+    const wertFeld = name => { const w = el('div', 'welt-wert'); const zahl = el('span', 'welt-wert-zahl', '0'); w.append(zahl, el('span', 'welt-wert-name', name)); staerke.appendChild(w); return zahl; };
+    const zAngriff = wertFeld('Angriff'), zVerteidigung = wertFeld('Verteidigung'), zSoldaten = wertFeld('Soldaten');
+    inhalt.appendChild(staerke);
     const grenze = el('p', 'fenster-hinweis');
     inhalt.appendChild(grenze);
 
@@ -75,6 +81,10 @@ export const KASERNE_FENSTER = {
       let unterWaffen = 0;
       for (const e of z.einwohner) if (e.rolle === 'soldat' || e.rolle === 'rekrut') unterWaffen++;
       setzeText(grenze, text('fenster.kaserne-grenze', { ist: unterWaffen, grenze: soldatenGrenze(z) }));
+      const trupp = soldaten(z), vt = verteidigungInfo(z);
+      setzeText(zAngriff, String(Math.round(armeeStaerke(z, trupp))));
+      setzeText(zVerteidigung, String(Math.round(vt.wert)));
+      setzeText(zSoldaten, String(vt.soldaten));
 
       for (const e of einheiten) {
         const p = kannAusbilden(z, e.id);

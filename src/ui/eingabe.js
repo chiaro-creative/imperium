@@ -4,6 +4,8 @@
      ein Finger ziehen      Karte verschieben, beim Loslassen mit etwas Nachlauf
      zwei Finger            stufenlos zoomen und dabei verschieben; beim Loslassen rastet der Zoom auf eine ganze Stufe ein
      kurz tippen            Gebäude wählen (ganzes sichtbares Bild zählt), reifes Feld gleich ernten, ins Leere: schließen
+     gewähltes Gebäude ziehen   versetzen (sofort, kostenlos) – wie in den Aufbauspielen von Supercell
+     Gebäude lange halten   wählen und gleich greifen: weiterziehen versetzt es
    Maus (PC):
      links ziehen           wie ein Finger · rechts oder Mitte ziehen: immer Karte verschieben (auch im Linienmodus)
      Mausrad                eine Zoomstufe je Rast (Touchpad-Zoomgeste stufenlos, rastet danach ein)
@@ -22,10 +24,12 @@ import { symbolUrl } from '../grafik/symbole.js';
 import { kamera, verschiebe, setzeZoom, zoomMin, zoomMax, begrenze } from './kamera.js';
 import { ui, setzeUi } from './uizustand.js';
 import { bauGeste, gebaeudeBei, grundText } from './baumodus.js';
+import { tutorialErlaubt } from './tutorial-haken.js';
 
 const SCHWELLE_FINGER = 10;     // Punkte Bewegung, ab denen ein Finger nicht mehr tippt
 const SCHWELLE_MAUS = 4;
 const TIPP_DAUER = 700;         // ms: länger gehalten ist kein Tippen
+const HALTE_DAUER = 380;        // ms: so lange ruhig auf einem Gebäude gehalten greift es zum Versetzen
 const NACHLAUF_AB = 0.25;       // Punkte je ms: schneller losgelassen → Nachlauf
 const NACHLAUF_ZEIT = 260;      // ms: so schnell klingt der Nachlauf ab (größer = länger)
 const NACHLAUF_MAX = 4;         // Punkte je ms höchstens
@@ -92,6 +96,17 @@ function fingerAb(e) {
     if (e.button !== 0) f.rolle = 'kamera';                                // rechts/Mitte: immer verschieben
   }
   zeiger.set(e.pointerId, f);
+  /* Lange halten: Gebäude greifen (nur mit einem Finger, nur im Normalzustand) */
+  if (!maus && !stopper && ui.modus === 'normal' && !ui.menue) {
+    f.halteUhr = setTimeout(() => {
+      f.halteUhr = 0;
+      if (zeiger.get(f.id) !== f || f.rolle !== null || zeiger.size !== 1 || ui.modus !== 'normal' || !spiel.z) return;
+      const g = gebaeudeBei(spiel.z, f.sx, f.sy);
+      if (!g || !tutorialErlaubt('auswahl', g)) return;
+      if (ui.auswahl !== g.id) setzeUi({ auswahl: g.id, info: false, menue: null });
+      if (bauGeste.greife(g.id, f.sx, f.sy, false)) { f.rolle = 'bau'; f.gegriffen = true; starteSchleife(); setzeZeiger(); }
+    }, HALTE_DAUER);
+  }
 
   const finger = [...zeiger.values()].filter(z => !z.maus && z.rolle !== 'extra');
   if (!maus && finger.length === 2) beginnePinch(finger[0], finger[1]);
@@ -115,6 +130,18 @@ function fingerBewegt(e) {
   if (f.rolle === null) {
     const schwelle = f.maus ? SCHWELLE_MAUS : SCHWELLE_FINGER;
     if (Math.hypot(f.x - f.sx, f.y - f.sy) < schwelle) return;
+    clearTimeout(f.halteUhr);
+    /* Das gewählte Gebäude ziehen: versetzen */
+    if (!f.nachPinch && ui.modus === 'normal' && ui.auswahl != null && !ui.menue && spiel.z && (!f.maus || f.knopf === 0)) {
+      const g = gebaeudeBei(spiel.z, f.sx, f.sy);
+      if (g && g.id === ui.auswahl && bauGeste.greife(g.id, f.sx, f.sy, f.maus)) {
+        f.rolle = 'bau';
+        bauGeste.ziehe(f.x, f.y);
+        starteSchleife();
+        setzeZeiger();
+        return;
+      }
+    }
     /* Entscheidung: gehört das Ziehen dem Baumodus (Geist, Linie) oder der Kamera? */
     if (!f.nachPinch && bauGeste.aktiv() && bauGeste.beginne(f.sx, f.sy, f.maus)) {
       f.rolle = 'bau';
@@ -136,6 +163,7 @@ function fingerAuf(e, abgebrochen) {
   const f = zeiger.get(e.pointerId);
   if (!f) return;
   zeiger.delete(e.pointerId);
+  clearTimeout(f.halteUhr);
   try { leinwand.releasePointerCapture(e.pointerId); } catch { /* schon los */ }
 
   if (f.rolle === 'pinch') { beendePinch(); setzeZeiger(); return; }
@@ -155,7 +183,7 @@ function fingerAuf(e, abgebrochen) {
 
 /** Alles loslassen (Fenster verliert den Fokus, App geht in den Hintergrund): nichts darf hängen bleiben. */
 function allesLos() {
-  for (const f of zeiger.values()) if (f.rolle === 'bau') bauGeste.abbrechen();
+  for (const f of zeiger.values()) { clearTimeout(f.halteUhr); if (f.rolle === 'bau') bauGeste.abbrechen(); }
   zeiger.clear();
   if (pinch) { pinch = null; rasteEin(kamera.breite / kamera.dpr / 2, kamera.hoehe / kamera.dpr / 2); }
   nachlauf = null;
@@ -167,6 +195,7 @@ function allesLos() {
 function beginnePinch(a, b) {
   /* Was der erste Finger angefangen hat, wird abgebrochen (keine halbe Linie, kein Tippen) */
   for (const f of [a, b]) {
+    clearTimeout(f.halteUhr);
     if (f.rolle === 'bau') bauGeste.abbrechen();
     f.rolle = 'pinch';
   }
@@ -370,7 +399,7 @@ function tasteAb(e) {
   const mitte = () => ({ x: kamera.breite / kamera.dpr / 2, y: kamera.hoehe / kamera.dpr / 2 });
   if (e.key === '+' || e.key === '=') { e.preventDefault(); const m = mitte(); rasteEin(m.x, m.y, (rast ? rast.nach : Math.round(kamera.zoom)) + 1); }
   else if (e.key === '-' || e.key === '_') { e.preventDefault(); const m = mitte(); rasteEin(m.x, m.y, (rast ? rast.nach : Math.round(kamera.zoom)) - 1); }
-  else if (e.key === 'Escape' && ui.modus === 'normal' && (ui.auswahl != null || ui.menue)) setzeUi({ auswahl: null, menue: null });
+  else if (e.key === 'Escape' && ui.modus === 'normal' && (ui.auswahl != null || ui.menue)) setzeUi({ auswahl: null, info: false, menue: null });
 }
 
 function istEingabefeld(ziel) {
@@ -386,9 +415,10 @@ function tippe(sx, sy, maus) {
 
   const g = gebaeudeBei(z, sx, sy);
   if (!g) {
-    if (ui.auswahl != null || ui.menue) setzeUi({ auswahl: null, menue: null });
+    if (ui.auswahl != null || ui.menue) setzeUi({ auswahl: null, info: false, menue: null });
     return;
   }
+  if (!tutorialErlaubt('auswahl', g)) return;
   /* Reifes Feld: gleich ernten */
   const def = GEBAEUDE[g.typ];
   if (def?.feld) {
@@ -403,7 +433,7 @@ function tippe(sx, sy, maus) {
       schwebe(sx, sy, grundText(r), null, 'schlecht');       // z. B. Lager voll: Karte zeigt dann den Rest
     }
   }
-  setzeUi({ auswahl: g.id, menue: null });
+  setzeUi(ui.auswahl === g.id ? { menue: null } : { auswahl: g.id, info: false, menue: null });
 }
 
 /** Kleine Zahl, die am Finger aufsteigt und verschwindet (Ernte, Absage). */

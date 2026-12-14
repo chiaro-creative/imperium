@@ -6,9 +6,12 @@
                           'soldat' wenn er fertig ist (dazu einwohner.einheit)
      z.statistik.militaer = { ausgebildet: { einheit: n }, entlassen }
 
-   Obergrenze: Soldaten und Rekruten zusammen höchstens MILITAER.hoechstAnteil aller Einwohner (daten/einheiten.js). */
+   Obergrenze: Soldaten und Rekruten zusammen höchstens MILITAER.hoechstAnteil aller Einwohner (daten/einheiten.js).
+   Eine ausgebaute Kaserne hebt den Anteil (stufen[].soldatenAnteil) und bildet schneller aus (stufen[].ausbildungTempo,
+   daten/gebaeude.js). rest und dauer in der Warteschlange zählen Arbeit; nach außen (ausbildungsListe) echte Takte. */
 
 import { EINHEITEN, EINHEITEN_IDS, MILITAER } from '../daten/einheiten.js';
+import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { bus } from '../kern/bus.js';
 import { gebaeudeNachId } from '../kern/zustand.js';
 import { fehlt, nimm, gib } from './lager.js';
@@ -42,22 +45,36 @@ function einheitVon(name) {
   return typeof name === 'string' && Object.prototype.hasOwnProperty.call(EINHEITEN, name) ? EINHEITEN[name] : null;
 }
 
+/** Anteil der Einwohner, der unter Waffen stehen darf – je nach Stufe der Kaserne. */
+function soldatenAnteil(z) {
+  const k = kaserne(z);
+  return k ? stufenWert(GEBAEUDE.kaserne, k.stufe, 'soldatenAnteil', MILITAER.hoechstAnteil) : MILITAER.hoechstAnteil;
+}
+
+/** So schnell bildet die Kaserne aus (1 = Stufe 1). */
+export function ausbildungTempo(z) {
+  const k = kaserne(z);
+  return k ? stufenWert(GEBAEUDE.kaserne, k.stufe, 'ausbildungTempo', 1) : 1;
+}
+
 /** So viele Soldaten (samt Rekruten) darf das Dorf gerade haben. Wer gerade wegzieht (e.fort, setzt Dorf B), zählt nicht mit. */
 export function soldatenGrenze(z) {
   let n = 0;
   for (const e of z.einwohner) if (!e.fort) n++;
-  return Math.floor(n * MILITAER.hoechstAnteil);
+  return Math.floor(n * soldatenAnteil(z) + 1e-9);      // + 1e-9: 30 × 0,7 ergibt sonst 20,999…
 }
 
-/** Wer kann Rekrut werden? Bevorzugt ein freier Einwohner, sonst ein Arbeiter (der zuletzt Zugezogene). */
+/** Wer kann Rekrut werden? Bevorzugt ein freier Einwohner (der erste), sonst ein Arbeiter (der zuletzt Zugezogene);
+    von Hand fest Eingeteilte (dorf/zuweisung.js) zuletzt. Innerhalb dieser Stufen geht die Stärke „Kämpfer“ vor. */
 function findeRekrut(z) {
-  let arbeiter = null;
+  let wahl = null, best = -1;
   for (const e of z.einwohner) {
     if (e.aktion === 'zieht-weg' || e.fort) continue;      // wer gerade wegzieht, wird kein Soldat mehr
-    if (e.rolle === 'frei') return e;
-    if (e.rolle === 'arbeiter') arbeiter = e;
+    if (e.rolle !== 'frei' && e.rolle !== 'arbeiter') continue;
+    const w = (e.rolle === 'frei' ? 4 : e.fest == null ? 2 : 0) + (e.staerke === 'kaempfer' ? 1 : 0);
+    if (e.rolle === 'frei' ? w > best : w >= best) { best = w; wahl = e; }
   }
-  return arbeiter;
+  return wahl;
 }
 
 /** Nimmt einen Einwohner aus seinem Arbeitsplatz. */
@@ -85,7 +102,7 @@ export function kannAusbilden(z, einheit) {
   if (!findeRekrut(z)) return nein('keine-einwohner');
   const f = fehlt(z, def.kosten);
   for (const ware in f) return nein('zu-teuer', { fehlt: f });
-  return { ok: true, kosten: def.kosten, dauer: def.ausbildung };
+  return { ok: true, kosten: def.kosten, dauer: Math.ceil(def.ausbildung / ausbildungTempo(z)) };
 }
 
 /** Beginnt die Ausbildung: nimmt die Kosten und einen Einwohner (er verlässt sofort seine Arbeit).
@@ -135,11 +152,12 @@ export function soldaten(z) {
   return aus;
 }
 
-/** Warteschlange der Kaserne: [ { einheit, rest, dauer } ] – der Erste wird gerade ausgebildet. */
+/** Warteschlange der Kaserne: [ { einheit, rest, dauer } ] – der Erste wird gerade ausgebildet. In echten Takten (Ausbaustufe eingerechnet). */
 export function ausbildungsListe(z) {
   const k = kaserne(z);
   if (!k || !Array.isArray(k.ausbildung)) return [];
-  return k.ausbildung.map(a => ({ einheit: a.einheit, rest: a.rest, dauer: a.dauer }));
+  const tempo = ausbildungTempo(z);
+  return k.ausbildung.map(a => ({ einheit: a.einheit, rest: Math.ceil(a.rest / tempo), dauer: Math.ceil(a.dauer / tempo) }));
 }
 
 /** Ein Takt: Der Erste in der Warteschlange wird ausgebildet (nur in fertiger Kaserne). */
@@ -149,7 +167,7 @@ export function taktMilitaer(z) {
   if (z.zeit.takt % 50 === 0) raeumeAuf(z, liste);
   if (!liste || liste.length === 0 || k.status !== 'aktiv') return;
   const a = liste[0];
-  a.rest--;
+  a.rest -= ausbildungTempo(z);
   if (a.rest > 0) return;
   liste.shift();
   const e = z.einwohner.find(e => e.id === a.einwohner);

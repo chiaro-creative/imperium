@@ -8,7 +8,7 @@
 import { spiel } from '../kern/aktuell.js';
 import { gebaeudeNachId } from '../kern/zustand.js';
 import { gebaeudeMitte } from '../kern/raster.js';
-import { GEBAEUDE } from '../daten/gebaeude.js';
+import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { FORUM, FORUM_MAX } from '../daten/forum.js';
 import { REGELN } from '../daten/regeln.js';
 import { kapazitaet } from '../dorf/lager.js';
@@ -39,7 +39,7 @@ export function baueKarte(eltern) {
     if (id == null) { blatt.hidden = true; blatt.textContent = ''; teile = []; return; }
     aktualisiere(spiel.z);
     const g = gebaeudeNachId(spiel.z, id);
-    if (g) requestAnimationFrame(() => holeInsBild(g, blatt));
+    void g; void holeInsBild;   // im Querformat steht das Blatt am Rand; die Kamera bleibt, wo sie ist
   }
 
   function aktualisiere(z) {
@@ -64,7 +64,7 @@ export function baueKarte(eltern) {
     name.appendChild(el('h2', 'karte-name', def.name));
     const stufeEl = el('span', 'karte-stufe');
     name.appendChild(stufeEl);
-    const zu = knopf('knopf-zu', '', 'abbruch', () => setzeUi({ auswahl: null }));
+    const zu = knopf('knopf-zu', '', 'abbruch', () => setzeUi({ info: false }));
     zu.setAttribute('aria-label', text('knopf.schliessen'));
     zu.querySelector('.knopf-text').remove();
     kopf.append(bild, name, zu);
@@ -90,9 +90,7 @@ export function baueKarte(eltern) {
     else if (def.rezepte) baueBetrieb(zustand, knoepfe, def);
     else baueSonstiges(zustand, grundEl, knoepfe, def);
 
-    /* Für alle: Versetzen und Abreißen (das Forum lässt sich nur versetzen) */
-    knoepfe.appendChild(aktionsKnopf('versetzen', text('knopf.versetzen'), (z, g) => g.status === 'aktiv' ? { ok: true } : { ok: false, grund: 'im-bau' },
-      (z, g) => setzeUi({ modus: 'versetzen', versetzeId: g.id, auswahl: null, menue: null })));
+    /* Für alle: Abreißen (außer Forum). Versetzt wird durch Ziehen des gewählten Gebäudes (eingabe.js). */
     if (g.typ !== 'forum' && !def.nichtAbreissbar) {
       const abbruch = g.status === 'bau';
       knoepfe.appendChild(aktionsKnopf('abriss', text(abbruch ? 'knopf.bau-abbrechen' : 'knopf.abreissen'), (z, g) => kannAbreissen(z, g.id), frageAbriss, 'knopf-gefahr'));
@@ -291,6 +289,18 @@ export function baueKarte(eltern) {
         teile.push((z, g) => { const p = kannAusbauen(z, g.id); setzeText(grundEl, p.ok ? '' : grundText(p)); });
       }
     }
+    /* Was bringt die nächste Stufe? (Häuser haben oben ihre eigene Zeile, das Forum sein eigenes Fenster) */
+    if (def.stufen && !def.wohnplaetze && g0.typ !== 'forum' && g0.status === 'aktiv') {
+      const nutzen = ausbauNutzen(def, g0.stufe || 1);
+      if (nutzen) {
+        const aus = el('div', 'karte-zeile');
+        aus.append(symbolBild('ausbau', 16), el('span', 'zeile-name', 'Stufe ' + ((g0.stufe || 1) + 1) + ': ' + nutzen));
+        const k = kostenZeile(def.stufen[(g0.stufe || 1) - 1].kosten);
+        aus.appendChild(k.el);
+        zustand.appendChild(aus);
+        teile.push(z => k.aktualisiere(z));
+      }
+    }
     if (def.arbeitsplaetze) arbeiterZeile(zustand);
     if (def.vergnuegen) {
       const zeile = el('div', 'karte-zeile');
@@ -310,7 +320,7 @@ export function baueKarte(eltern) {
       const t = el('span', 'zeile-text');
       zeile.append(symbolBild('lager', 16), t);
       zustand.appendChild(zeile);
-      teile.push(z => setzeText(t, text('karte.lager-platz', { zahl: def.lager }) + ' ' + text('karte.lager-gesamt', { zahl: kapazitaet(z) })));
+      teile.push(z => setzeText(t, text('karte.lager-platz', { zahl: stufenWert(def, g0.stufe || 1, 'lager') }) + ' ' + text('karte.lager-gesamt', { zahl: kapazitaet(z) })));
       knoepfe.appendChild(knopf('knopf-senk knopf-haupt', text('knopf.lager'), 'lager', () => setzeUi({ menue: 'lager', auswahl: null })));
     }
     if (g0.typ === 'auftragstafel') {
@@ -332,7 +342,7 @@ export function baueKarte(eltern) {
     }
     if (def.sicherheit) {
       const zeile = el('div', 'karte-zeile');
-      zeile.append(symbolBild('sicherheit', 16), el('span', 'zeile-text', text('karte.sicherheit', { zahl: def.sicherheit })));
+      zeile.append(symbolBild('sicherheit', 16), el('span', 'zeile-text', text('karte.sicherheit', { zahl: stufenWert(def, g0.stufe || 1, 'sicherheit') })));
       zustand.appendChild(zeile);
     }
     /* Deko: keine Zahl (0,3 sagt dem Spieler nichts) – der Satz oben sagt schon, dass sie das Vergnügen hebt */
@@ -431,9 +441,22 @@ function gesamtDauer(z, g, def) {
   return 0;
 }
 
+/* Ein Satz dazu, was die nächste Ausbaustufe bringt (Felder der Stufen: daten/gebaeude.js). */
+function ausbauNutzen(def, stufe) {
+  const n = def.stufen && def.stufen[stufe - 1];
+  if (!n) return '';
+  const proz = f => Math.round((f - 1) * 100);
+  if (n.lager) return 'Platz je Ware ' + stufenWert(def, stufe, 'lager') + ' → ' + n.lager;
+  if (n.vergnuegen) return 'Vergnügen ' + (stufenWert(def, stufe, 'vergnuegen') || def.vergnuegen).wert + ' → ' + n.vergnuegen.wert + ', reicht weiter';
+  if (n.soldatenAnteil) return 'Soldaten bis ' + Math.round(n.soldatenAnteil * 100) + ' % der Einwohner, Ausbildung ' + proz(n.ausbildungTempo || 1) + ' % schneller';
+  if (n.sicherheit) return 'Sicherheit ' + stufenWert(def, stufe, 'sicherheit') + ' → ' + n.sicherheit + ', schützt weiter';
+  if (n.tempo) return 'arbeitet ' + proz(n.tempo) + ' % schneller als Stufe 1';
+  return '';
+}
+
 /* Wie viele fertige Häuser liegen im Umkreis eines Vergnügungsbaus? */
 function reichweite(z, g, def) {
-  const m = gebaeudeMitte(g), r = def.vergnuegen.radius * 32;
+  const m = gebaeudeMitte(g), r = (stufenWert(def, g.stufe || 1, 'vergnuegen') || def.vergnuegen).radius * 32;
   let zahl = 0, von = 0;
   for (const h of z.gebaeude) {
     if (!GEBAEUDE[h.typ]?.wohnplaetze || h.status === 'bau') continue;

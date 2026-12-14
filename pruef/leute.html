@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prüfseite Leute</title>
+<!-- Prüfseite des Fensters „Leute“ (ui/fenster-leute.js), solange es noch nicht in hud.js eingehängt ist.
+     Baut ein kleines Dorf mit Betrieben und Leuten und öffnet das Fenster wie hud.js (baueRahmen + baue).
+     Aufruf (Querformat iPhone, aus spiel-rom/spiel):
+       node werkzeug/foto.mjs "spiel/pruef/leute.html" bild.png 844 390 2 2500 --mobil
+       node werkzeug/foto.mjs "spiel/pruef/leute.html?betrieb=muehle" bild.png 844 390 2 2500 --mobil
+       node werkzeug/foto.mjs "spiel/pruef/leute.html?wahl=1" bild.png 844 390 2 2500 --mobil
+     betrieb = Typ des Betriebs, für den das Fenster geöffnet wird (ui.leuteFuer); wahl = gleich die Auswahl für den ersten Einwohner. -->
+<link rel="stylesheet" href="../src/ui/stil.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #243f2a; overflow: hidden; }
+  #ui { position: absolute; inset: 0; }
+  #fehler { position: absolute; left: 4px; bottom: 4px; color: #fff; font: 11px monospace; white-space: pre-wrap; z-index: 99; }
+</style>
+</head>
+<body>
+<div id="ui"></div>
+<pre id="fehler"></pre>
+<script type="module">
+  const fehler = document.getElementById('fehler');
+  window.addEventListener('error', e => { fehler.textContent += e.message + '\n'; });
+  try {
+    await import('../src/grafik/sprites/alle.js');          // Gebäudebilder (wie im Spiel)
+    const { neuerZustand, erzeugeGebaeude } = await import('../src/kern/zustand.js');
+    const { setzeZustand, spiel } = await import('../src/kern/aktuell.js');
+    const { spuleVor } = await import('../src/kern/spiel.js');
+    const { ui } = await import('../src/ui/uizustand.js');
+    const { baueRahmen, starteRueckfrage } = await import('../src/ui/fenster.js');
+    const { starteMeldungen } = await import('../src/ui/meldungen.js');
+    const { el } = await import('../src/ui/dom.js');
+    const { LEUTE_FENSTER } = await import('../src/ui/fenster-leute.js');
+    const { weiseZu } = await import('../src/dorf/zuweisung.js');
+
+    const z = neuerZustand(20261214);
+    const betriebe = [['holzfaeller', 17, 17], ['steinbruch', 20, 17], ['weizenfeld', 29, 17], ['muehle', 23, 17], ['baeckerei', 26, 21],
+      ['saegewerk', 17, 21], ['taverne', 32, 21]];
+    for (const [typ, x, y] of betriebe) erzeugeGebaeude(z, typ, x, y, 'aktiv');
+    spuleVor(z, 300);
+    const p = new URLSearchParams(location.search);
+    /* einen fest einteilen, damit die Marke zu sehen ist */
+    const holz = z.gebaeude.find(g => g.typ === 'holzfaeller');
+    const frei = z.einwohner.find(e => e.arbeit !== holz.id);
+    if (frei) weiseZu(z, frei.id, holz.id);
+    setzeZustand(z);
+    const typ = p.get('betrieb');
+    if (typ) ui.leuteFuer = z.gebaeude.find(g => g.typ === typ)?.id ?? null;
+
+    const wurzel = el('div', 'hud');
+    document.getElementById('ui').appendChild(wurzel);
+    starteMeldungen(wurzel);
+    const ebene = el('div', 'fenster-ebene');
+    wurzel.appendChild(ebene);
+    starteRueckfrage(wurzel);
+    wurzel.classList.add('fenster-offen');
+    const rahmen = baueRahmen(ebene, {
+      titel: LEUTE_FENSTER.titel(), symbol: LEUTE_FENSTER.symbol, gross: LEUTE_FENSTER.gross, hoch: LEUTE_FENSTER.hoch,
+      klasse: LEUTE_FENSTER.klasse, schliessen: () => {}
+    });
+    const inhalt = LEUTE_FENSTER.baue(rahmen.inhalt, spiel.z, rahmen);
+    setInterval(() => inhalt.aktualisiere(spiel.z), 250);
+    if (p.has('wahl')) rahmen.inhalt.querySelector('.leute-zeile')?.click();
+  } catch (f) { fehler.textContent += (f && f.stack || f) + '\n'; }
+</script>
+</body>
+</html>

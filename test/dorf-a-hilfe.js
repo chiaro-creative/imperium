@@ -27,6 +27,7 @@ export function besetze(z, g, anzahl = GEBAEUDE[g.typ].arbeitsplaetze || 1) {
   for (let i = 0; i < anzahl; i++) {
     const e = erzeugeEinwohner(z, 800, 800);
     e.rolle = 'arbeiter'; e.arbeit = g.id;
+    e.staerke = null;            // ohne Stärke (daten/staerken.js): kein Bonus, damit die Zeiten hier genau stimmen
     g.arbeiter.push(e.id);
   }
   return g;

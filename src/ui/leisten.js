@@ -1,6 +1,13 @@
-/* Die feste Bedienung am Rand: oben Zeit, Zufriedenheit, Einwohner und die wichtigsten Waren;
-   unten der nächste Auftrag des Senats, Schlafen, Pause, Tempo und die Leiste Bauen · Karte · Armee · Aufträge · Menü.
-   Wird einmal gebaut; aktualisiere(z) ändert nur Texte und Klassen. */
+/* Die feste Bedienung am Rand (Querformat, das Dorf füllt den Bildschirm):
+     oben links   Zufriedenheit und Einwohner (Tipp: Fenster „Volk“)
+     oben Mitte   Jahreszeit, Tag, Uhr, Pause, Tempo
+     oben rechts  die wichtigsten Waren (Tipp: Lager)
+     links        der nächste Auftrag (Senat)
+     unten links  Karte · Aufträge · Menü      unten rechts  der große Knopf „Bauen“
+     unten Mitte  „Schlafen“ (nur nachts)
+   Alles Weitere öffnet sich über die Gebäude (aktionen.js).
+   Wird einmal gebaut; aktualisiere(z) ändert nur Texte und Klassen.
+   Die Fassung fürs Hochformat liegt in spiel-rom/archiv/bedienung-hochformat/. */
 
 import { spiel } from '../kern/aktuell.js';
 import { zeitInfo, uhrzeitText, kannSchlafen } from '../kern/zeit.js';
@@ -48,7 +55,7 @@ export function baueLeisten(eltern) {
   volk.querySelector('.knopf-text').remove();
   volk.append(volkBalken.el, volkZahl, trend);
 
-  const leute = knopf('chip chip-leute', '', 'einwohner', () => oeffne('volk'));
+  const leute = knopf('chip chip-leute', '', 'einwohner', () => { setzeUi({ leuteFuer: null }); oeffne('leute'); });
   leute.querySelector('.knopf-text').remove();
   const leuteText = el('span', 'spalte');
   const leuteZahl = el('span', 'zahl zeile-gross');
@@ -69,11 +76,12 @@ export function baueLeisten(eltern) {
     warenTeile.push({ t, b, n, ware: null });
   }
 
-  const reihe1 = el('div', 'oben-reihe');
-  reihe1.append(zeit, volk);
-  const reihe2 = el('div', 'oben-reihe');
-  reihe2.append(leute, waren);
-  oben.append(reihe1, reihe2);
+  const obenLinks = el('div', 'oben-links');
+  obenLinks.append(volk, leute);
+  const obenMitte = el('div', 'oben-mitte');
+  const obenRechts = el('div', 'oben-rechts');
+  obenRechts.appendChild(waren);
+  oben.append(obenLinks, obenMitte, obenRechts);
 
   /* ---------------- unten ---------------- */
   const unten = el('div', 'unten');
@@ -82,7 +90,6 @@ export function baueLeisten(eltern) {
   const schlafen = knopf('knopf-schlafen', text('knopf.schlafen'), 'schlafen', () => schlafeJetzt());
   schlafReihe.appendChild(schlafen);
 
-  const ueber = el('div', 'unten-ueber');
   const ziel = el('div', 'ziel');
   ziel.addEventListener('click', e => { e.stopPropagation(); oeffne('auftraege'); });
   const zielBild = symbolBild('auftraege', 32);
@@ -104,37 +111,36 @@ export function baueLeisten(eltern) {
   });
   tempo.querySelector('.knopf-text').remove();
   steuer.append(pause, tempo);
-  ueber.append(ziel, steuer);
+  obenMitte.append(zeit, steuer);
 
   const leiste = el('nav', 'leiste');
   const nav = {};
-  const punkt = (id, symbolName, beiTipp) => {
+  const punkt = (id, symbolName, beiTipp, wohin = leiste) => {
     const b = knopf('leiste-knopf', text('leiste.' + id), symbolName, beiTipp);
     b.dataset.id = id;
-    leiste.appendChild(b);
+    wohin.appendChild(b);
     nav[id] = b;
     return b;
   };
-  punkt('bauen', 'bauen', () => oeffne('bau'));
-  punkt('weltkarte', 'weltkarte', () => melde(text('leiste.weltkarte-gesperrt'), 'info', { symbol: 'schloss' }));
-  punkt('armee', 'armee', () => {
-    const k = spiel.z.gebaeude.find(g => g.typ === 'kaserne');
-    if (!k) melde(text('leiste.armee-ohne-kaserne'), 'info', { symbol: 'armee' });
-    else if (k.status === 'bau') melde(text('leiste.armee-kaserne-im-bau'), 'info', { symbol: 'armee' });
-    else oeffne('kaserne');
-  });
+  punkt('weltkarte', 'weltkarte', () => oeffneWeltkarte());
   punkt('auftraege', 'auftraege', () => oeffne('auftraege'));
   punkt('menue', 'menue', () => oeffne('menue'));
-  const schloss = symbolBild('schloss', 16);
-  schloss.classList.add('leiste-schloss');
-  nav.weltkarte.appendChild(schloss);
   const zaehler = el('span', 'zaehler');
   nav.auftraege.appendChild(zaehler);
+  const weltMarke = el('span', 'zaehler zaehler-welt', '!');
+  weltMarke.hidden = true;
+  nav.weltkarte.appendChild(weltMarke);
 
-  unten.append(schlafReihe, ueber, leiste);
+  const bauEcke = el('div', 'bau-ecke');
+  punkt('bauen', 'bauen', () => oeffne('bau'), bauEcke);
+
+  unten.append(leiste, schlafReihe, bauEcke);
+
+  const seite = el('div', 'seite-links');
+  seite.appendChild(ziel);
 
   const abblende = el('div', 'abblende');
-  eltern.append(oben, unten, abblende);
+  eltern.append(oben, seite, unten, abblende);
 
   /* ---------------- Aktionen ---------------- */
 
@@ -240,17 +246,27 @@ export function baueLeisten(eltern) {
     const senatBau = a && a.schritt && a.ziele.some(zl => zl.typ && !zl.erreicht && GEBAEUDE[zl.typ] && !GEBAEUDE[zl.typ].nichtBaubar && !z.gebaeude.some(g => g.typ === zl.typ));
     setzeKlasse(nav.bauen, 'hinweis', !!senatBau);
 
-    const kaserne = z.gebaeude.find(g => g.typ === 'kaserne');
-    setzeKlasse(nav.armee, 'gesperrt', !kaserne || kaserne.status === 'bau');
-    for (const id in nav) setzeKlasse(nav[id], 'offen', ui.menue === ({ bauen: 'bau', armee: 'kaserne' }[id] || id));
+    for (const id in nav) setzeKlasse(nav[id], 'offen', ui.menue === ({ bauen: 'bau' }[id] || id));
     setzeKlasse(unten, 'aus', !modusNormal);
+    setzeKlasse(seite, 'aus', !modusNormal || ui.auswahl != null);
+    setzeVerborgen(weltMarke, !weltHinweis(z));
   }
 
-  return { aktualisiere, oben, unten };
+  return { aktualisiere, oben, unten, nav, ziel };
 }
 
 /** Öffnet ein Fenster (schließt die Gebäudekarte). */
 function oeffne(menue) {
   setzeUi({ menue: ui.menue === menue ? null : menue, auswahl: null });
+}
+
+/* Die Weltkarte hängt sich hier ein, sobald es sie gibt (src/ui/weltkarte-fenster.js). */
+export const weltHaken = { oeffne: null, hinweis: null };
+function oeffneWeltkarte() {
+  if (weltHaken.oeffne) weltHaken.oeffne();
+  else melde(text('leiste.weltkarte-gesperrt'), 'info', { symbol: 'schloss' });
+}
+function weltHinweis(z) {
+  try { return !!(weltHaken.hinweis && weltHaken.hinweis(z)); } catch { return false; }
 }
 

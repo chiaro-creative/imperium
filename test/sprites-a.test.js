@@ -33,7 +33,7 @@ await import('../src/grafik/sprites/gruppe-a.js');
 const { spriteArt } = await import('../src/grafik/sprites/register.js');
 
 const TYPEN = ['forum', 'haus', 'lager', 'auftragstafel', 'taverne', 'marktplatz', 'kaserne'];
-const STUFEN = { forum: [1, 2, 3], haus: [1, 2] };
+const STUFEN = { forum: [1, 2, 3], haus: [1, 2], lager: [1, 2, 3], taverne: [1, 2, 3], kaserne: [1, 2, 3] };
 const FARBEN = new Set(Object.values(PAL));
 
 /* Zeichnet einen Typ in eine Attrappe und gibt sie mit den Maßen zurück. */
@@ -110,6 +110,19 @@ test('das Forum zeigt seine Stufe aus dem Spielstand, auch wenn das Gebäude sel
   assert.equal(new Set(anzahl).size, 3, 'die drei Stufen müssen verschieden aussehen');
 });
 
+test('Lager, Taverne und Kaserne: jede Ausbaustufe ist ein eigenes Bild und zeichnet die Stufe selbst', () => {
+  for (const typ of ['lager', 'taverne', 'kaserne']) {
+    const bilder = [1, 2, 3].map(s => JSON.stringify(zeichne(typ, s).c.rechtecke));
+    assert.equal(new Set(bilder).size, 3, typ + ': die drei Stufen müssen verschieden aussehen');
+    assert.equal(spriteArt(typ).eigeneStufen, true, typ + ': sonst käme zusätzlich der Wimpel aus dem Register');
+    assert.equal(GEBAEUDE[typ].stufen.length, 2, typ + ': Bilder und Daten passen zusammen');
+  }
+  assert.equal(spriteArt('haus').eigeneStufen, true);
+  /* Taverne: Rauch und Laterne wandern mit, das Obergeschoss hat nachts Licht */
+  const t = spriteArt('taverne');
+  assert.ok(t.licht({ id: 1, typ: 'taverne', stufe: 3 }).length > t.licht({ id: 1, typ: 'taverne', stufe: 1 }).length);
+});
+
 test('Haus Stufe 2 ist ein anderes Bild als Stufe 1', () => {
   assert.notEqual(zeichne('haus', 1).c.rechtecke.length, zeichne('haus', 2).c.rechtecke.length);
 });
@@ -159,7 +172,7 @@ test('Bewegung läuft ohne Fehler, bleibt klein und zeichnet nur Palettenfarben'
     const art = spriteArt(typ), def = GEBAEUDE[typ];
     assert.equal(typeof art.animation, 'function', typ + ' soll sich bewegen');
     for (const stufe of STUFEN[typ] || [1]) {
-      const geb = { id: 5, typ, x: 0, y: 0, stufe: 1, status: 'aktiv' };
+      const geb = { id: 5, typ, x: 0, y: 0, stufe: typ === 'forum' ? 1 : stufe, status: 'aktiv' };   // das Forum liest seine Stufe aus z
       const z = { forum: { stufe }, zeit: { takt: 0 } };
       let irgendwas = false;
       for (let t = 0; t < 30; t += 0.37) {

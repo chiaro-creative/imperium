@@ -148,25 +148,29 @@ function maleForm(c, form, x0, yFuss, laenge) {
     const lx = SCHATTEN_X * form.hoehe * laenge, ly = SCHATTEN_Y * form.hoehe * laenge;
     const n = Math.max(1, Math.ceil(Math.hypot(lx, ly) / 4));
     for (let i = 0; i <= n; i++) {
-      c.setTransform(1, 0, 0, 1, (x0 - RAND - lx * i / n) / TEIL, (yFuss - k.tiefe - RAND + ly * i / n) / TEIL);
+      c.setTransform(1, 0, 0, 1, (x0 + SL - RAND - lx * i / n) / TEIL, (yFuss + SO - k.tiefe - RAND + ly * i / n) / TEIL);
       c.drawImage(k.bild, 0, 0);
     }
   }
   /* umgelegter Umriss; abends wird er über eine Scherung länger */
   const schub = -(laenge - 1) * SCHRAEGE;
-  c.setTransform(1, 0, schub, laenge, (x0 - form.links) / TEIL - schub * RAND / TEIL, (yFuss - laenge * RAND) / TEIL);
+  c.setTransform(1, 0, schub, laenge, (x0 + SL - form.links) / TEIL - schub * RAND / TEIL, (yFuss + SO - laenge * RAND) / TEIL);
   c.drawImage(form.bild, 0, 0);
 }
 
-function seite() { return Math.ceil(WELT / TEIL); }
+/* Die Schatten-Leinwand ist etwas größer als die Karte: Bäume am Kartenrand (ab Forum-Stufe 6 steht die Natur dort)
+   werfen ihre Schatten nach links unten über den Rand auf den Außenwald. SL/SO = Rand links/oben, SR = rechts/unten. */
+const SL = 72, SO = 8, SR = 32;
+function breiteS() { return Math.ceil((WELT + SL + SR) / TEIL); }
+function hoeheS() { return Math.ceil((WELT + SO + SR) / TEIL); }
 
 function leere(l) {
   l.c.setTransform(1, 0, 0, 1, 0, 0);
-  l.c.clearRect(0, 0, seite(), seite());
+  l.c.clearRect(0, 0, breiteS(), hoeheS());
 }
 
 function neueSchicht() {
-  const l = leinwand(seite(), seite());
+  const l = leinwand(breiteS(), hoeheS());
   l.c.imageSmoothingEnabled = true;
   return l;
 }
@@ -269,13 +273,13 @@ export function zeichneSchatten(c, z, sicht, t, objekte) {
     }
   }
 
-  const x0 = Math.max(0, Math.floor(sicht.x0 / TEIL) * TEIL), y0 = Math.max(0, Math.floor(sicht.y0 / TEIL) * TEIL);
-  const x1 = Math.min(WELT, Math.ceil(sicht.x1 / TEIL) * TEIL), y1 = Math.min(WELT, Math.ceil(sicht.y1 / TEIL) * TEIL);
+  const x0 = Math.max(-SL, Math.floor(sicht.x0 / TEIL) * TEIL), y0 = Math.max(-SO, Math.floor(sicht.y0 / TEIL) * TEIL);
+  const x1 = Math.min(WELT + SR, Math.ceil(sicht.x1 / TEIL) * TEIL), y1 = Math.min(WELT + SR, Math.ceil(sicht.y1 / TEIL) * TEIL);
   if (x1 <= x0 || y1 <= y0) return;
   c.imageSmoothingEnabled = false;
   c.globalCompositeOperation = 'multiply';
   c.globalAlpha = werte.staerke * SCHATTEN_DECKUNG;
-  c.drawImage(schicht.alles.leinwand, x0 / TEIL, y0 / TEIL, (x1 - x0) / TEIL, (y1 - y0) / TEIL, x0, y0, x1 - x0, y1 - y0);
+  c.drawImage(schicht.alles.leinwand, (x0 + SL) / TEIL, (y0 + SO) / TEIL, (x1 - x0) / TEIL, (y1 - y0) / TEIL, x0, y0, x1 - x0, y1 - y0);
   c.globalAlpha = 1;
   c.globalCompositeOperation = 'source-over';
   c.imageSmoothingEnabled = false;
@@ -339,10 +343,10 @@ export function zeichneLicht(c, z, sicht, t, objekte) {
   /* Wolkenschatten: wenige große, weiche Flecken, die langsam ziehen */
   const ws = wolkenStaerke(hell);
   if (ws > 0.01) {
-    c.globalAlpha = 0.2 * ws;
     for (let nr = 0; nr < WOLKEN_ZAHL; nr++) {
       const w = wolke(nr, t);
-      if (w.x > sicht.x1 || w.x + w.b < sicht.x0 || w.y > sicht.y1 || w.y + w.h < sicht.y0) continue;
+      if (w.deckung <= 0 || w.x > sicht.x1 || w.x + w.b < sicht.x0 || w.y > sicht.y1 || w.y + w.h < sicht.y0) continue;
+      c.globalAlpha = 0.2 * ws * w.deckung;
       c.drawImage(wolkenBild(w.form, w.b, w.h), w.x, w.y, w.b, w.h);
     }
     c.globalAlpha = 1;

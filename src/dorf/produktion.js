@@ -12,7 +12,8 @@
      eines Durchgangs, das Erzeugnis lagert er am Ende ein. Er beginnt nur, wenn die Zutaten da sind UND das
      Erzeugnis gerade ins Lager passen würde (sonst lägen Zutaten nutzlos im Betrieb).
    - Tempo = besetzte ÷ alle Arbeitsplätze, nachts × ZEIT.nachtTempoProduktion, mit Straße × (1 + REGELN.wegBonus),
-     bei Zufriedenheit unter REGELN.unzufriedenAb × REGELN.unzufriedenTempo.
+     bei Zufriedenheit unter REGELN.unzufriedenAb × REGELN.unzufriedenTempo, ausgebaute Betriebe × ihr Stufen-Tempo
+     (daten/gebaeude.js, stufen[].tempo: 1,25 / 1,5).
    - Mehrere Rezepte (Kelterei): Es gilt das erste, das gerade möglich ist. In den Daten steht das fertigere
      Erzeugnis zuerst (Most → Wein), der Anfang der Kette zuletzt (Trauben → Most).
    - Ist eine Zutat knapp, die mehrere Betriebe brauchen (Holz!), kommen zuerst die mit kleinem def.vorrang dran
@@ -20,7 +21,7 @@
    - Felder wachsen nur mit Arbeiter (Tag und Nacht gleich, Straße und Stimmung zählen nicht). Im Winter geht
      alles verloren, was noch auf dem Feld steht. */
 
-import { GEBAEUDE } from '../daten/gebaeude.js';
+import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { REGELN } from '../daten/regeln.js';
 import { ZEIT } from '../daten/zeit.js';
 import { WINTER } from '../kern/konstanten.js';
@@ -29,6 +30,7 @@ import { zeitInfo } from '../kern/zeit.js';
 import { gebaeudeNachId } from '../kern/zustand.js';
 import { menge, kapazitaet, platz, hat, fehlt, nimm, gib } from './lager.js';
 import { hatWegAnschluss, gibArbeiterFrei } from './bauen.js';
+import { passt } from '../daten/staerken.js';
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 
@@ -70,6 +72,24 @@ function besetzt(z, g, plaetze) {
   }
   return n;
 }
+
+/** Arbeiter mit passender Stärke (daten/staerken.js) – gezählt wie besetzt(). Der Betrieb läuft dann um
+    REGELN.staerkeBonus × passende ÷ Arbeitsplätze schneller (Felder: wachsen schneller). */
+function passende(z, g, plaetze) {
+  const a = g.arbeiter;
+  if (!plaetze || !Array.isArray(a) || a.length === 0) return 0;
+  let n = 0, gezaehlt = 0;
+  for (let i = 0; i < a.length && gezaehlt < plaetze; i++) {
+    const id = a[i];
+    if (a.indexOf(id) !== i) continue;
+    const e = einwohnerMitId(z, id);
+    if (!e || e.rolle === 'soldat' || e.rolle === 'rekrut') continue;
+    gezaehlt++;
+    if (passt(e.staerke, g.typ)) n++;
+  }
+  return n;
+}
+const staerkeFaktor = (z, g, plaetze) => 1 + (REGELN.staerkeBonus || 0) * passende(z, g, plaetze) / plaetze;
 
 /** Was gerade für alle Betriebe gilt: Nacht, Stimmung, Winter. */
 function lage(z) {
@@ -141,7 +161,7 @@ export function taktProduktion(z) {
 }
 
 function taktBetrieb(z, g, def, l, kap) {
-  if (g.status !== 'aktiv' || g.an === false) return;
+  if (g.status !== 'aktiv' || g.an === false || g.schaden > 0) return;      // g.schaden: nach einem Überfall beschädigt (welt/welt.js)
   const plaetze = def.arbeitsplaetze || 0;
   const leute = besetzt(z, g, plaetze);
   if (leute === 0) return;
@@ -156,7 +176,8 @@ function taktBetrieb(z, g, def, l, kap) {
     p.rezept = nr;
     if (!(p.fort >= 0)) p.fort = 0;
   }
-  p.fort += (leute / plaetze) * l.nachtFaktor * l.laune * (hatWegAnschluss(z, g) ? 1 + REGELN.wegBonus : 1);
+  p.fort += (leute / plaetze) * l.nachtFaktor * l.laune * (hatWegAnschluss(z, g) ? 1 + REGELN.wegBonus : 1) * staerkeFaktor(z, g, plaetze)
+    * stufenWert(def, g.stufe, 'tempo', 1);                          // Ausbaustufe (daten/gebaeude.js: werkStufen)
   if (p.fort < rezept.takte) return;
 
   /* Durchgang fertig: einlagern – oder warten, bis Platz ist */
@@ -181,13 +202,13 @@ function taktFeld(z, g, def, l) {
     bus.melde('ernte-verloren', { gebaeude: g, anlass: 'winter' });
     return;
   }
-  if (g.status !== 'aktiv' || g.an === false) return;
+  if (g.status !== 'aktiv' || g.an === false || g.schaden > 0) return;
   const reif = def.feld.reifNach;
   if (f.wuchs >= reif) return;
   const plaetze = def.arbeitsplaetze || 0;
   const leute = besetzt(z, g, plaetze);
   if (leute === 0) return;
-  f.wuchs += leute / plaetze;
+  f.wuchs += (leute / plaetze) * staerkeFaktor(z, g, plaetze);       // passender Bauer: wächst schneller
   if (f.wuchs >= reif) {
     f.wuchs = reif;
     f.rest = def.feld.ertrag;
@@ -202,6 +223,7 @@ function istReif(g, def) { return !!(g.feld && g.feld.gesaet && g.feld.wuchs >= 
 /** Grund, warum nicht gesät werden kann – oder null. */
 function saeGrund(z, g, def, jahreszeit) {
   if (g.status !== 'aktiv') return 'im-bau';
+  if (g.schaden > 0) return 'beschaedigt';
   if (g.an === false) return 'pausiert';
   if (g.feld && g.feld.gesaet) return 'schon-gesaet';
   if (!def.feld.saeenIn.includes(jahreszeit)) return 'falsche-jahreszeit';
@@ -293,6 +315,7 @@ export function feldZustand(z, g) {
     } else {
       aus.phase = 'waechst'; aus.wachstum = anteil < 0.5 ? 1 : 2;
       if (g.status !== 'aktiv') aus.grund = 'im-bau';
+      else if (g.schaden > 0) aus.grund = 'beschaedigt';
       else if (g.an === false) aus.grund = 'pausiert';
       else if (besetzt(z, g, def.arbeitsplaetze || 0) === 0) aus.grund = 'keine-arbeiter';
     }
@@ -320,16 +343,17 @@ export function setzeBetrieb(z, id, an) {
 
 /** Zustand eines Betriebs für Anzeige und Grafik.
     → { laeuft, grund, fehlt: [ware, …], fortschritt: 0…1, leistung: 0…1, rezept: { rein, raus, takte } | null,
-        tempo, besetzt, plaetze, weg }
+        tempo, besetzt, plaetze, weg, staerke: { passend, plaetze, bonus } }
     laeuft   true = es wird gearbeitet (Rauch, Mühlrad)
-    grund    null | 'im-bau' | 'pausiert' | 'keine-arbeiter' | 'fehlt-ware' | 'lager-voll' | 'nacht'
+    grund    null | 'im-bau' | 'beschaedigt' | 'pausiert' | 'keine-arbeiter' | 'fehlt-ware' | 'lager-voll' | 'nacht'
              'nacht' ist nur ein Hinweis: der Betrieb läuft dann weiter (laeuft = true), aber langsamer
     fehlt    bei 'fehlt-ware': welche Zutaten fehlen (bei mehreren Rezepten die des Anfangs der Kette)
     leistung Tempo, bei 1 gedeckelt; tempo ist der wahre Faktor (mit Straße bis 1 + REGELN.wegBonus)
     rezept   der laufende Durchgang, sonst das Rezept, das als Nächstes drankommt; null bei Gebäuden ohne Rezept
-    weg      Straße liegt an (Bonus zählt) */
+    weg      Straße liegt an (Bonus zählt)
+    staerke  Arbeiter mit passender Stärke: bonus = REGELN.staerkeBonus × passend ÷ plaetze (steckt schon in tempo) */
 export function betriebZustand(z, g) {
-  const aus = { laeuft: false, grund: null, fehlt: [], fortschritt: 0, leistung: 0, rezept: null, tempo: 0, besetzt: 0, plaetze: 0, weg: false };
+  const aus = { laeuft: false, grund: null, fehlt: [], fortschritt: 0, leistung: 0, rezept: null, tempo: 0, besetzt: 0, plaetze: 0, weg: false, staerke: { passend: 0, plaetze: 0, bonus: 0 } };
   const def = g ? GEBAEUDE[g.typ] : null;
   if (!def) return aus;
   const plaetze = def.arbeitsplaetze || 0;
@@ -337,6 +361,9 @@ export function betriebZustand(z, g) {
   aus.plaetze = plaetze;
   aus.besetzt = besetzt(z, g, plaetze);
   aus.weg = !!rezepte && hatWegAnschluss(z, g);
+  /* Stärken: passende Arbeiter und ihr Bonus aufs Tempo (bei Feldern aufs Wachstum, Taverne: Reichweite) */
+  const passend = passende(z, g, plaetze);
+  aus.staerke = { passend, plaetze, bonus: plaetze ? (REGELN.staerkeBonus || 0) * passend / plaetze : 0 };
 
   const p = g.prod;
   const laufend = (rezepte && p && rezepte[p.rezept]) || null;
@@ -354,12 +381,14 @@ export function betriebZustand(z, g) {
   }
 
   if (g.status !== 'aktiv') { aus.grund = 'im-bau'; return aus; }
+  if (g.schaden > 0) { aus.grund = 'beschaedigt'; return aus; }       // nach einem Überfall, repariert sich in 1 Tag
   if (plaetze && g.an === false) { aus.grund = 'pausiert'; return aus; }
   if (plaetze && aus.besetzt === 0) { aus.grund = 'keine-arbeiter'; return aus; }
 
   const l = lage(z);
   let tempo = plaetze ? aus.besetzt / plaetze : 1;
-  if (rezepte) tempo *= l.nachtFaktor * l.laune * (aus.weg ? 1 + REGELN.wegBonus : 1);
+  if (rezepte) tempo *= l.nachtFaktor * l.laune * (aus.weg ? 1 + REGELN.wegBonus : 1) * stufenWert(def, g.stufe, 'tempo', 1);
+  if (rezepte || def.feld) tempo *= 1 + aus.staerke.bonus;
   aus.tempo = tempo;
   aus.leistung = Math.min(1, tempo);
 

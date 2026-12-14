@@ -201,7 +201,7 @@
   display: flex; flex-direction: column; gap: 8px;
   z-index: 10;
 }
-.hud .unten.aus, .hud.karte-offen .unten, .hud:not([data-modus="normal"]) .unten { display: none; }
+.hud .unten.aus, .hud:not([data-modus="normal"]) .unten { display: none; }
 
 .hud .schlaf-reihe { display: flex; justify-content: center; padding: 0 8px; }
 .hud .knopf-schlafen {
@@ -510,57 +510,351 @@
 .hud .frage-titel { font-size: 18px; font-weight: 400; }
 .hud .frage-text { font-size: 15px; color: var(--text-leise); }
 
-/* ------------------------------------------------------------------ Kleine Bildschirme (iPhone SE) */
+/* ----------------------/* ================================================================== Querformat (seit 14.12.2026 die einzige Lage)
+   Das Dorf füllt den Bildschirm. Am Rand stehen nur kleine Ecken: oben Zustand und Waren, links der Auftrag,
+   unten links Karte · Aufträge · Menü, unten rechts „Bauen“. Alles Weitere öffnet sich über die Gebäude.
+   Die Regeln hier überschreiben die älteren Hochformat-Regeln weiter oben (Fassung fürs Hochformat:
+   spiel-rom/archiv/bedienung-hochformat/). */
 
-@media (max-width: 359px) {
-  .hud { font-size: 14px; }
+.hud {
+  --breite: 560px;
+  /* Ränder: runde Bildschirmecken und Notch des iPhones im Querformat */
+  --r-links: max(8px, calc(env(safe-area-inset-left, 0px) - 10px));
+  --r-rechts: max(8px, calc(env(safe-area-inset-right, 0px) - 10px));
+  --r-unten: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  --voll-links: max(8px, env(safe-area-inset-left, 0px));
+  --voll-rechts: max(8px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------------- oben ---------------- */
+.hud .oben {
+  max-width: none; margin: 0;
+  flex-direction: row; align-items: flex-start; gap: 6px;
+  padding: calc(var(--oben) + 6px) var(--r-rechts) 0 var(--r-links);
+  pointer-events: none;
+}
+.hud .oben-links, .hud .oben-rechts { display: flex; gap: 6px; flex: 1 1 0; min-width: 0; }
+.hud .oben-rechts { justify-content: flex-end; }
+.hud .oben-mitte { display: flex; gap: 6px; flex: none; }
+.hud .chip { min-height: 38px; padding: 2px 8px 2px 3px; gap: 4px; }
+.hud .chip-zeit { flex: none; padding-right: 10px; }
+.hud .zeile-gross { font-size: 14px; line-height: 1.15; }
+.hud .zeile-klein { font-size: 12px; line-height: 1.15; }
+.hud .chip-volk .balken { display: none; }
+.hud .chip-volk { padding-right: 6px; }
+.hud .chip-waren { flex: none; gap: 6px; padding-right: 8px; }
+.hud .ware-oben { font-size: 14px; }
+.hud .steuer { margin: 0; gap: 6px; }
+.hud .knopf-rund { min-width: 38px; min-height: 38px; padding: 2px; }
+
+/* ---------------- Meldungen: oben in der Mitte, höchstens zwei ---------------- */
+.hud .meldungen {
+  left: 50%; right: auto; transform: translateX(-50%);
+  top: calc(var(--oben) + 50px);
+  width: min(340px, 44%); max-width: none; margin: 0; padding: 0;
+}
+.hud .meldung { min-height: 38px; font-size: 14px; }
+.hud .meldung:nth-last-child(n+3) { display: none; }
+.hud.fenster-offen .meldungen { top: calc(var(--oben) + 6px); }
+
+/* ---------------- links: der nächste Auftrag ---------------- */
+.hud .seite-links {
+  position: absolute; left: var(--voll-links); top: calc(var(--oben) + 52px);
+  width: 196px; z-index: 9; pointer-events: none;
+}
+.hud .seite-links.aus { display: none; }
+.hud .ziel {
+  min-height: 0; padding: 4px 6px 5px 4px;
+  grid-template-columns: 16px minmax(0, 1fr); column-gap: 6px;
+}
+.hud .ziel > .sym { width: 16px; height: 16px; grid-row: 1; }
+.hud .ziel-kopf { grid-column: 2; font-size: 12px; }
+.hud .ziel-titel { grid-column: 1 / 3; grid-row: 2; font-size: 14px; white-space: normal; }
+.hud .ziel-stand { grid-column: 1 / 3; grid-row: 3; font-size: 12px; white-space: normal; }
+.hud .ziel .knopf { grid-column: 1 / 3; grid-row: 4; margin-top: 4px; min-height: 36px; justify-self: stretch; }
+.hud .ziel.bereit { border-left-width: 6px; }
+
+/* ---------------- unten: Ecken ---------------- */
+.hud .unten {
+  max-width: none; margin: 0;
+  flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 8px;
+  padding: 0 var(--voll-rechts) var(--r-unten) var(--voll-links);
+  pointer-events: none;
+}
+.hud .leiste { background: none; border: 0; box-shadow: none; padding: 0; gap: 8px; pointer-events: none; }
+.hud .leiste-knopf {
+  flex: none; width: 48px; height: 48px; min-height: 48px; padding: 0;
+  background: var(--perg); border: var(--rand); box-shadow: var(--schatten); color: var(--text);
+}
+.hud .leiste-knopf:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--tief); }
+.hud .leiste-knopf.offen { background: var(--leinen); border-color: var(--umriss); }
+.hud .leiste-knopf .knopf-text {   /* nur für Vorleser */
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.hud .leiste-knopf[data-id="weltkarte"] .sym:first-child { opacity: 1; }
+.hud .zaehler { top: -8px; left: auto; right: -8px; }
+.hud .zaehler-welt { background: var(--gold); color: var(--text); }
+.hud .bau-ecke { display: flex; }
+.hud .bau-ecke .leiste-knopf {
+  width: 76px; height: 64px; gap: 0;
+  background: var(--rot); color: var(--perg-hell);
+}
+.hud .bau-ecke .leiste-knopf .knopf-text {
+  position: static; width: auto; height: auto; clip: auto; overflow: visible;
+  font-size: 14px; color: var(--perg-hell);
+}
+.hud .bau-ecke .leiste-knopf.hinweis { border-color: var(--gold); box-shadow: 0 3px 0 0 var(--gold-dunkel); background: var(--rot); }
+.hud .bau-ecke .leiste-knopf.offen { background: var(--rot-dunkel); }
+.hud .schlaf-reihe { position: absolute; left: 50%; bottom: var(--r-unten); transform: translateX(-50%); padding: 0; }
+.hud .knopf-schlafen { min-height: 48px; font-size: 16px; }
+.hud.auswahl-offen .schlaf-reihe, .hud.auswahl-offen .bau-ecke { display: none; }
+
+/* ---------------- gewähltes Gebäude: Name und Knöpfe unten in der Mitte (aktionen.js) ---------------- */
+.hud .aktionen {
+  position: absolute; left: 50%; bottom: var(--r-unten); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  z-index: 12; pointer-events: none; max-width: calc(100% - 140px);
+}
+.hud .aktionen-titel {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 2px 10px; background: var(--tief); color: var(--perg-hell);
+  border: var(--rand); font-size: 15px; white-space: nowrap;
+}
+.hud .aktionen-stufe { font-size: 13px; color: var(--leinen); }
+.hud .aktionen-lage { font-size: 13px; color: var(--perg-hell); background: var(--rot-dunkel); border: var(--rand); padding: 2px 10px; max-width: 420px; text-align: center; }
+.hud .aktionen-lage:empty { display: none; }
+.hud .aktionen-reihe { display: flex; gap: 8px; }
+.hud .aktionen-reihe:has(.kosten) { margin-top: 24px; }      /* Platz für das Preisschild über „Ausbauen“ */
+.hud .knopf-aktion {
+  position: relative; flex-direction: column; gap: 0;
+  width: 64px; min-width: 64px; height: 56px; min-height: 56px; padding: 2px 0 0;
+  background: var(--perg); font-size: 12px;
+}
+.hud .knopf-aktion.haupt { background: var(--rot); color: var(--perg-hell); }
+.hud .knopf-aktion.haupt .knopf-text { color: var(--perg-hell); }
+.hud .knopf-aktion.gefahr .knopf-text { color: var(--rot-dunkel); }
+.hud .knopf-aktion.aus { background: var(--marmor); }
+.hud .knopf-aktion.aus .knopf-text { color: var(--stein-tief); }
+.hud .knopf-aktion .kosten {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 3px;
+  flex-wrap: nowrap; white-space: nowrap; padding: 1px 6px;
+  background: var(--perg-hell); border: var(--rand); color: var(--text);
+}
+
+/* ---------------- Gebäudekarte („Info“): Blatt am rechten Rand ---------------- */
+.hud .karte {
+  left: auto; right: var(--voll-rechts); bottom: var(--r-unten); top: calc(var(--oben) + 50px);
+  width: min(300px, 46%); max-width: none; max-height: none; margin: 0;
+  border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
+  padding: 6px 10px 10px;
+  z-index: 16;
+}
+.hud .karte-knoepfe { flex-wrap: wrap; }
+.hud .karte-kopf { min-height: 44px; }
+
+/* ---------------- Fenster: Tafel in der Mitte ---------------- */
+.hud .fenster-hinten { justify-content: center; padding: 6px var(--voll-rechts) calc(var(--unten) + 6px) var(--voll-links); }
+.hud .fenster, .hud .fenster-gross, .hud .fenster-hoch {
+  max-width: var(--breite); max-height: 100%;
+  border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
+}
+.hud .fenster-hoch { height: 100%; }
+.hud .fenster-kopf { min-height: 44px; padding: 0 4px 0 10px; }
+.hud .fenster-titel { font-size: 17px; }
+.hud .fenster-inhalt { padding: 10px 10px 14px; }
+@keyframes fenster-rein { from { transform: translateY(12px); } to { transform: none; } }
+
+/* ---------------- Laden („Bauen“): Streifen unten über die ganze Breite, Karten in einer Reihe ---------------- */
+.hud .hinten-laden { justify-content: flex-end; padding: 0; background: rgba(42, 26, 28, .18); }
+.hud .fenster.fenster-laden {
+  max-width: none; width: 100%; height: auto; max-height: 76%;
+  border: 0; border-top: var(--rand); box-shadow: 0 -3px 0 0 var(--tief);
+}
+.hud .fenster-laden .fenster-kopf { padding: 0 var(--voll-rechts) 0 var(--voll-links); gap: 6px; }
+.hud .fenster-laden .fenster-titel { display: none; }
+.hud .fenster-laden .fenster-kopf > .sym { display: none; }
+.hud .fenster-laden .reiter { flex: 1 1 auto; margin: 0; padding: 4px 0; min-width: 0; }
+.hud .fenster-laden .reiter-knopf { min-height: 36px; background: var(--holz-tief); color: var(--perg); border-color: var(--umriss); }
+.hud .fenster-laden .reiter-knopf.aktiv { background: var(--perg); color: var(--text); }
+.hud .fenster-laden .reiter-knopf.senat:not(.aktiv) { background: var(--gold); color: var(--text); }
+.hud .laden-werkzeug { flex: none; min-height: 36px; padding: 2px 10px 2px 6px; font-size: 14px; background: var(--stein-hell); }
+.hud .laden-werkzeug .sym { width: 16px; height: 16px; }
+.hud .fenster-laden .knopf-zu { margin-left: 0; }
+.hud .fenster-laden .fenster-inhalt {
+  padding: 10px var(--voll-rechts) calc(var(--unten) + 12px) var(--voll-links);
+  overflow-x: auto; overflow-y: hidden;
+}
+.hud .fenster-laden .bau-raster { display: flex; gap: 10px; grid-template-columns: none; }
+.hud .fenster-laden .bau-karte { flex: none; width: 132px; padding-bottom: 6px; }
+.hud .fenster-laden .bau-bild { height: 84px; }
+.hud .bau-zeit { display: flex; align-items: center; gap: 3px; padding: 0 8px; font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
+.hud .bau-zeit .sym { width: 16px; height: 16px; }
+
+/* ---------------- Einführung mit Decimus (tutorial.js) ---------------- */
+.hud.tutorial-an .seite-links, .hud.tutorial-an .meldungen { display: none; }
+.hud .tut-dialog {
+  position: absolute; left: var(--voll-links); top: calc(var(--oben) + 50px);
+  width: min(400px, 52%); z-index: 60;
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 6px 10px 6px 6px;
+  background: var(--perg-hell); border: var(--rand); box-shadow: 0 3px 0 0 var(--tief);
+  pointer-events: none;
+}
+.hud .tut-dialog.lesen { pointer-events: auto; cursor: pointer; }
+.hud .tut-bild {
+  flex: none; width: 52px; height: 52px; overflow: hidden; position: relative;
+  background: var(--stein-hell); border: var(--rand);
+}
+.hud .tut-figur { position: absolute; left: -8px; top: -10px; width: 64px; height: 80px; image-rendering: pixelated; }
+.hud .tut-rechts { min-width: 0; flex: 1 1 auto; }
+.hud .tut-name { font-size: 12px; color: var(--rot-dunkel); line-height: 1.2; }
+.hud .tut-text { margin: 1px 0 0; font-size: 15px; line-height: 1.3; color: var(--text); }
+.hud .tut-weiter { margin-top: 2px; font-size: 12px; color: var(--text-leise); text-align: right; }
+.hud .tut-zeichen { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.hud .tut-z { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.hud .tut-zeichenbild { width: 32px; height: 36px; image-rendering: pixelated; }
+.hud .tut-faenger { position: absolute; inset: 0; z-index: 55; pointer-events: auto; background: rgba(42, 26, 28, .28); }
+.hud .tut-dunkel { position: absolute; z-index: 55; pointer-events: auto; background: rgba(42, 26, 28, .45); }
+.hud .tut-rahmen {
+  position: absolute; z-index: 58; pointer-events: none; box-sizing: border-box;
+  border: 3px solid var(--gold); outline: 2px solid var(--umriss);
+  animation: tut-atmet 900ms steps(2, jump-none) infinite alternate;
+}
+.hud .tut-pfeil {
+  position: absolute; z-index: 58; pointer-events: none; width: 0; height: 0;
+  border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 14px solid var(--gold);
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 2px 0 var(--umriss));
+  animation: tut-huepft 700ms steps(3, jump-none) infinite alternate;
+}
+@keyframes tut-atmet { from { opacity: 1; } to { opacity: .55; } }
+@keyframes tut-huepft { from { transform: translate(-50%, -100%); } to { transform: translate(-50%, calc(-100% - 8px)); } }
+[hidden].tut-dialog, .hud [hidden].tut-faenger, .hud [hidden].tut-dunkel, .hud [hidden].tut-rahmen, .hud [hidden].tut-pfeil { display: none; }
+@media (prefers-reduced-motion: reduce) { .hud .tut-rahmen, .hud .tut-pfeil { animation: none; } }
+
+/* ---------------- Weltkarte (weltschirm.js) ---------------- */
+.hud .weltschirm { position: absolute; inset: 0; z-index: 40; background: #2f5f7a; pointer-events: auto; overflow: hidden; }
+.hud .weltschirm[hidden] { display: none; }
+.hud .welt-bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; }
+.hud .welt-namen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hud .welt-name {
+  position: absolute; transform: translateX(-50%); white-space: nowrap;
+  padding: 0 4px; font-size: 12px; line-height: 16px;
+  background: rgba(42, 26, 28, .8); color: var(--perg-hell);
+}
+.hud .welt-name.nebel { background: rgba(42, 26, 28, .5); color: var(--leinen); }
+.hud .welt-name.h-eigen { background: var(--rot); }
+.hud .welt-name.h-tribut { background: var(--rot-dunkel); }
+.hud .welt-kopf {
+  position: absolute; left: var(--voll-links); right: var(--voll-rechts); top: calc(var(--oben) + 6px);
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+}
+.hud .welt-kopf > * { pointer-events: auto; }
+.hud .welt-ziel {
+  margin-right: auto; padding: 0 10px; min-height: 38px; display: flex; align-items: center;
+  background: var(--perg); border: var(--rand); box-shadow: var(--schatten); font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.hud .welt-knopf { min-height: 38px; padding: 2px 10px 2px 6px; font-size: 14px; background: var(--perg); }
+.hud .welt-zu { min-width: 44px; min-height: 44px; background: var(--perg); border: var(--rand); box-shadow: var(--schatten); }
+.hud .welt-tafel {
+  position: absolute; right: var(--voll-rechts); top: calc(var(--oben) + 58px);
+  max-height: calc(100% - var(--oben) - 58px - var(--r-unten)); box-sizing: border-box;
+  width: min(290px, 42%); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 8px 10px 10px; background: var(--perg-hell); border: var(--rand); box-shadow: 0 3px 0 0 var(--tief);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.hud .welt-tafel:empty { display: none; }
+.hud .welt-titel { font-size: 18px; line-height: 1.2; }
+.hud .welt-titel2 { font-size: 14px; color: var(--rot-dunkel); }
+.hud .welt-zeile { margin: 0; font-size: 14px; line-height: 1.3; }
+.hud .welt-zeile.leise { color: var(--text-leise); font-size: 13px; }
+.hud .welt-zeile.zahl { font-variant-numeric: tabular-nums; }
+.hud .welt-zeile.warn { color: var(--rot-dunkel); }
+.hud .welt-zeile.gut { color: var(--gruen-dunkel, #335c30); }
+.hud .welt-zeile.tipp { padding-left: 8px; border-left: 3px solid var(--gold-dunkel); font-size: 13px; }
+.hud .welt-zeile.merkmal { font-size: 13px; }
+.hud .welt-zeile.merkmal b { font-weight: 400; color: var(--rot-dunkel); }
+.hud .welt-marken { display: flex; flex-wrap: wrap; gap: 4px; }
+.hud .welt-marke { padding: 0 6px; font-size: 12px; line-height: 18px; background: var(--stein-hell); border: 1px solid var(--umriss); }
+.hud .welt-marke.h-feindlich { background: var(--tief); color: var(--perg-hell); }
+.hud .welt-marke.h-tribut { background: var(--rot); color: var(--perg-hell); }
+.hud .welt-kasten { padding: 4px 8px; background: var(--perg); border: var(--rand); }
+.hud .welt-kasten.gefahr { border-left: 6px solid var(--rot); }
+.hud .welt-breit { width: 100%; min-height: 44px; }
+.hud .welt-werte { display: flex; gap: 6px; }
+.hud .welt-wert { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; padding: 2px 4px; background: var(--perg); border: var(--rand); }
+.hud .welt-wert-zahl { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.hud .welt-wert-name { font-size: 12px; color: var(--text-leise); }
+.hud .welt-trupp { display: flex; align-items: center; gap: 6px; }
+.hud .welt-trupp-name { flex: 1 1 auto; font-size: 14px; }
+.hud .welt-trupp-zahl { min-width: 52px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.hud .welt-stufe { min-width: 40px; min-height: 40px; padding: 0; font-size: 20px; }
+.hud .welt-formen { display: flex; flex-wrap: wrap; gap: 4px; }
+.hud .welt-form { min-height: 36px; padding: 0 8px; font-size: 13px; background: var(--stein-hell); }
+.hud .welt-form.aktiv { background: var(--tief); color: var(--perg-hell); }
+.hud .welt-form.aktiv .knopf-text { color: var(--perg-hell); }
+.hud .welt-knoepfe { display: flex; gap: 6px; }
+.hud .welt-knoepfe .knopf { flex: 1 1 0; min-height: 44px; }
+.hud .welt-bericht { width: 100%; min-height: 44px; justify-content: space-between; text-align: left; font-size: 14px; background: var(--perg); }
+.hud .welt-bericht.schlecht { border-left: 6px solid var(--rot); }
+.hud .welt-bericht.gut { border-left: 6px solid var(--gruen, #5f9440); }
+.hud .welt-bericht small { font-size: 12px; color: var(--text-leise); }
+.hud .welt-ausgang { font-size: 15px; }
+.hud .welt-ausgang.gut { color: var(--gruen-dunkel, #335c30); }
+.hud .welt-ausgang.schlecht { color: var(--rot-dunkel); }
+.hud .welt-verlauf { display: flex; flex-direction: column; gap: 6px; }
+.hud .welt-schritt-text { font-size: 14px; }
+.hud .welt-balken-zeile { display: grid; grid-template-columns: 52px 1fr 30px; align-items: center; gap: 4px; font-size: 12px; color: var(--text-leise); }
+.hud .welt-balken-zeile span:nth-child(2) { justify-self: start; height: 8px; border: 1px solid var(--umriss); box-sizing: border-box; min-width: 2px; }
+.hud .welt-balken-eigen { background: var(--rot); }
+.hud .welt-balken-gegner { background: var(--stein-tief, #655a50); }
+.hud .welt-balken-zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.hud .welt-berichtfenster { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.hud .fenster .welt-werte { margin: 4px 0 8px; }
+.hud .wirtschaft { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.hud .wirtschaft-zeile { width: 100%; min-height: 44px; display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; align-items: center; text-align: left; padding: 2px 10px; background: var(--perg); font-size: 14px; }
+.hud .wirtschaft-zeile .knopf-text:empty { display: none; }
+.hud .wirtschaft-grund { color: var(--rot-dunkel); }
+.hud .wirtschaft-hin { font-size: 12px; color: var(--text-leise); }
+.hud .wirtschaft-waren { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.hud .wirtschaft-ware { display: grid; grid-template-columns: 24px 1fr 38px 38px 44px; gap: 4px; align-items: center; min-height: 28px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.hud .wirtschaft-zahl { text-align: right; color: var(--text-leise); font-size: 13px; }
+.hud .wirtschaft-saldo { text-align: right; }
+.hud .wirtschaft-ware.minus .wirtschaft-saldo { color: var(--rot-dunkel); }
+.hud .welt-warnung {
+  position: absolute; left: 50%; top: calc(var(--oben) + 50px); transform: translateX(-50%); z-index: 11;
+  min-height: 36px; padding: 2px 12px 2px 6px; font-size: 14px; white-space: nowrap;
+  background: var(--rot); color: var(--perg-hell); font-variant-numeric: tabular-nums;
+}
+.hud .welt-warnung .knopf-text { color: var(--perg-hell); }
+.hud .welt-warnung[hidden] { display: none; }
+.hud.warnung-an .meldungen { top: calc(var(--oben) + 94px); }
+.hud.tutorial-an .welt-warnung { display: none; }
+
+/* ---------------- Bitte drehen (Handy hochkant) ---------------- */
+.dreh-hinweis {
+  display: none; position: absolute; inset: 0; z-index: 200;
+  background: #2a1a1c; color: #ede0c6;
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  font: 18px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px;
+  pointer-events: auto;
+}
+.dreh-hinweis svg { width: 96px; height: 96px; }
+.dreh-hinweis small { font-size: 14px; color: #cdb487; }
+@media (orientation: portrait) and (max-width: 640px) { .dreh-hinweis { display: flex; } }
+
+/* ---------------- schmale Handys (iPhone SE quer: 667 breit) ---------------- */
+@media (max-width: 780px) {
   .hud .chip-waren .ware-oben:nth-child(4) { display: none; }
-  .hud .chip-volk .balken { width: 40px; }
-  .hud .knopf-senk { min-height: 48px; }
-  .hud .knopf-senk .sym.s32 { width: 16px; height: 16px; }
-  .hud .karte-kopf .geb-bild { max-height: 40px; width: auto !important; }
-  .hud .meldungen { top: calc(var(--oben) + 110px); }
-  .hud.fenster-offen .meldungen { top: calc(var(--oben) + 8px); }
-  /* Senats-Ziel: „Abholen“ in eine eigene Zeile unter den Text, damit Kopf, Titel und Stand lesbar bleiben */
-  .hud .ziel-titel { grid-column: 2 / 4; }
-  .hud .ziel-stand { grid-column: 2 / 4; }
-  .hud .ziel .knopf { grid-column: 1 / 4; grid-row: 4; margin-top: 4px; }
+  .hud .chip-leute .zeile-klein { display: none; }
+  .hud .seite-links { width: 168px; }
 }
-@media (max-height: 600px) {
-  .hud .karte { max-height: 42%; }
-  /* große Fenster enden unter der oberen Leiste (zwei Reihen Chips, etwa 112 px), statt sie halb zu verdecken */
-  .hud .fenster, .hud .fenster-gross, .hud .fenster-hoch { max-height: calc(100% - var(--oben) - 116px); }
-  .hud .fenster-hoch { height: calc(100% - var(--oben) - 116px); }
+@media (max-width: 700px) {
+  .hud .chip-waren .ware-oben .sym { width: 16px; height: 16px; }
+  .hud .knopf-aktion { width: 58px; min-width: 58px; }
 }
 
-/* ------------------------------------------------------------------ Querformat (Handy gedreht) */
-/* Wenig Höhe: obere Leiste in eine Reihe, unten Leiste ohne Beschriftung, Ziel, Pause und Tempo daneben. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .hud .oben { max-width: none; flex-direction: row; padding-top: calc(var(--oben) + 6px); }
-  .hud .oben-reihe { flex: 1 1 0; min-width: 0; }
-  .hud .meldungen { top: calc(var(--oben) + 64px); }
-  .hud.fenster-offen .meldungen { top: calc(var(--oben) + 6px); }
-  .hud .meldung:nth-last-child(n+2) { display: none; }
-  .hud .unten {
-    max-width: none; flex-direction: row; align-items: flex-end; gap: 8px;
-    padding: 0 calc(var(--rechts) + 8px) calc(var(--unten) + 6px) calc(var(--links) + 8px);
-  }
-  .hud .leiste { order: 0; flex: none; padding: 0 2px; border: var(--rand); box-shadow: var(--schatten), inset 0 2px 0 0 var(--holz); }
-  .hud .leiste-knopf { flex: none; width: 56px; min-height: 48px; padding: 2px 0; }
-  .hud .leiste-knopf .knopf-text {   /* nur für Vorleser, nicht sichtbar */
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
-  .hud .leiste-schloss { top: 2px; }
-  .hud .unten-ueber { order: 1; flex: 1 1 auto; min-width: 0; padding: 0; }
-  .hud .schlaf-reihe { order: 2; padding: 0; }
-  .hud .knopf-schlafen { min-height: 48px; }
-  .hud .ziel { min-height: 48px; padding-top: 2px; padding-bottom: 2px; }
-  .hud .fenster, .hud .fenster-gross, .hud .fenster-hoch { max-height: calc(100% - var(--oben) - 62px); }
-  .hud .fenster-hoch { height: calc(100% - var(--oben) - 62px); }
-  .hud .karte { max-height: 46%; }
-}
-
-/* Weniger Bewegung, wenn gewünscht */
+ gewünscht */
 @media (prefers-reduced-motion: reduce) {
   .hud .meldung, .hud .fenster { animation: none; }
   .hud .knopf, .hud .abblende { transition: none; }

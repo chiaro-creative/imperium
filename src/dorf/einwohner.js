@@ -36,6 +36,8 @@ import { tuer, kachelVon, gebaeudeMitte, gebaeudeAuf } from '../kern/raster.js';
 import { findeWegFlach, erreichbar, istBegehbar, istStrasse } from './wege.js';
 import { betriebZustand, feldZustand } from './produktion.js';
 import { menge } from './lager.js';
+import { pflegeFeste } from './zuweisung.js';
+import { passt } from '../daten/staerken.js';
 
 const K = KACHEL, H = KACHEL / 2, TPT = TAKTE_PRO_TAG;
 
@@ -331,6 +333,7 @@ function abgleich(z, d, takt) {
   const ew = d.ew;
   ew.clear();
   for (const e of z.einwohner) ew.set(e.id, e);
+  pflegeFeste(z, d.nachId, ew);               // von Hand Eingeteilte (dorf/zuweisung.js) zurück an ihren Platz
 
   /* Gebäude: Wer in der Liste steht, muss dort wirklich arbeiten – und es dürfen nicht zu viele sein. */
   let offene = null;
@@ -406,7 +409,8 @@ function tauscheWohnungen(z, d) {
 }
 
 /* Freie Einwohner besetzen offene Stellen: Essen zuerst, dann Baustoffe, dann der Rest; innerhalb eines Rangs
-   zuerst die Betriebe, die am leersten sind. Es geht jeweils, wer am nächsten wohnt bzw. steht. */
+   zuerst die Betriebe, die am leersten sind. Es geht, wessen Stärke passt (daten/staerken.js); passt keiner,
+   zuerst einer, dessen Stärke auch sonst keine offene Stelle braucht. Bei Gleichstand, wer am nächsten wohnt bzw. steht. */
 function verteileArbeit(d, freie, offene) {
   const R = VOLK.arbeit;
   while (freie.length && offene.length) {
@@ -417,10 +421,12 @@ function verteileArbeit(d, freie, offene) {
       if (w < dringend) { dringend = w; gi = i; }
     }
     const g = offene[gi], m = gebaeudeMitte(g);
-    let ei = 0, nah = Infinity;
+    let ei = 0, nah = Infinity, besser = Infinity;
     for (let i = 0; i < freie.length; i++) {
-      const a = (freie[i].x - m.x) ** 2 + (freie[i].y - m.y) ** 2;
-      if (a < nah) { nah = a; ei = i; }
+      const e = freie[i];
+      const wahl = passt(e.staerke, g.typ) ? 0 : offene.some(o => o !== g && passt(e.staerke, o.typ)) ? 2 : 1;
+      const a = (e.x - m.x) ** 2 + (e.y - m.y) ** 2;
+      if (wahl < besser || (wahl === besser && a < nah)) { besser = wahl; nah = a; ei = i; }
     }
     const e = freie[ei];
     e.rolle = 'arbeiter'; e.arbeit = g.id;
@@ -440,7 +446,7 @@ function zieheVor(z, d, offene) {
   const m = gebaeudeMitte(g);
   let wahl = null, best = null;
   for (const e of z.einwohner) {
-    if (e.rolle !== 'arbeiter' || e.fort) continue;
+    if (e.rolle !== 'arbeiter' || e.fort || (e.fest != null && e.fest === e.arbeit)) continue;   // fest Eingeteilte bleiben
     const alt = d.nachId.get(e.arbeit);
     if (!alt || alt === g || rang(alt) <= rang(g)) continue;
     const w = [rang(alt), alt.arbeiter.length, -((e.x - m.x) ** 2 + (e.y - m.y) ** 2)];
@@ -531,11 +537,11 @@ function zieheZu(z, d, takt) {
 /* Einer zieht weg: zuerst ein Freier, sonst der Arbeiter mit der unwichtigsten Arbeit. Soldaten bleiben. */
 function schickeFort(z, d, takt) {
   const R = VOLK.arbeit;
-  let wer = null, wie = -1;
+  let wer = null, wie = -Infinity;
   for (const e of z.einwohner) {
     if (e.fort || (e.rolle !== 'frei' && e.rolle !== 'arbeiter')) continue;
     const g = e.rolle === 'arbeiter' ? d.nachId.get(e.arbeit) : null;
-    const w = e.rolle === 'frei' ? 100 : (g ? (R.rang[g.typ] || R.rangSonst) : 50);
+    const w = (e.rolle === 'frei' ? 100 : (g ? (R.rang[g.typ] || R.rangSonst) : 50)) - (e.fest != null ? 1000 : 0);   // fest Eingeteilte zuletzt
     if (w >= wie) { wie = w; wer = e; }
   }
   if (!wer) return;

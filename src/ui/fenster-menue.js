@@ -33,6 +33,8 @@ export const MENUE_FENSTER = {
       knopf('', text('knopf.hilfe'), 'hilfe', () => setzeUi({ menue: 'hilfe' })),
       knopf('', text('knopf.geschichte'), 'auftraege', () => spieleVorgeschichte())
     );
+    /* Drei Aufstellungen des Dorfs speichern und laden (fenster-aufstellung.js) */
+    hilfe.append(knopf('', text('aufstellung.titel'), 'versetzen', () => setzeUi({ menue: 'aufstellung' })));
 
     /* Sichern */
     const sichern = el('section', 'abschnitt');
