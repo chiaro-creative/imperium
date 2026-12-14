@@ -15,7 +15,9 @@
 import { spiel } from '../kern/aktuell.js';
 import { bus } from '../kern/bus.js';
 import { VOELKER, SPIELER, volkDef, ortVon, nachbarnVon } from '../daten/voelker.js';
-import { FORMATION_IDS } from '../daten/welt.js';
+import { FORMATION_IDS, FORMATIONEN } from '../daten/welt.js';
+import { soldatenIn, reserveVorschlag } from '../welt/kampf.js';
+import { formationsBild } from '../grafik/kampfszene.js';
 import { EINHEITEN, EINHEITEN_IDS } from '../daten/einheiten.js';
 import { soldaten } from '../dorf/militaer.js';
 import {
@@ -31,6 +33,7 @@ import { weltHaken } from './leisten.js';
 import { aktionenHaken } from './aktionen.js';
 import { tutorialLaeuft } from './tutorial.js';
 import { tutorialHaken, tutorialErlaubt } from './tutorial-haken.js';
+import { kampfschirmOffen } from './kampfschirm.js';
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -46,6 +49,7 @@ let dpr = 1, B = 0, H = 0;
 let gewaehlt = null;                  // Volk-ID oder 'rom'
 let modus = 'volk';                   // 'volk' | 'angriff' | 'berichte' | 'bericht'
 let trupps = {}, formation = 'linie', berichtId = null;
+let reserve = null;                   // Soldaten in der Reserve; null = Vorschlag (ein Drittel)
 let lage = { siedlungen: [], wege: [], marsch: null };
 let tafelSig = '', namenSig = '';
 
@@ -257,8 +261,8 @@ function baueLage(z, info) {
   let marsch = null;
   if (f) {
     const gesamt = Math.max(1, (f.reisetage || 1) * 2400);
-    const hin = f.phase === 'hin';
-    const anteil = Math.max(0, Math.min(1, 1 - f.restTakte / gesamt));
+    const hin = f.phase !== 'zurueck';
+    const anteil = f.phase === 'gefecht' ? 1 : Math.max(0, Math.min(1, 1 - f.restTakte / gesamt));
     marsch = hin ? { von: SPIELER.id, nach: f.ziel, anteil, eigen: true } : { von: f.ziel, nach: SPIELER.id, anteil, eigen: true };
   } else if (u) {
     marsch = { von: u.von, nach: SPIELER.id, anteil: Math.max(0, Math.min(1, 1 - u.restTakte / 2400)), eigen: false };
@@ -343,7 +347,7 @@ function baueTafel(z, info, u) {
   if (f) {
     const k = el('div', 'welt-kasten');
     k.append(el('div', 'welt-titel2', 'Deine Armee: ' + TW('phase.' + f.phase)),
-      zeile('', (f.phase === 'hin' ? 'Ziel: ' : 'Zurück von: ') + f.name + ' · noch ' + uhrText(f.restTakte)));
+      zeile('', f.phase === 'gefecht' ? f.name : (f.phase === 'hin' ? 'Ziel: ' : 'Zurück von: ') + f.name + ' · noch ' + uhrText(f.restTakte)));
     tafel.appendChild(k);
   }
   if (u) {
@@ -433,13 +437,39 @@ function tafelAngriff(z, v, sol) {
       knopf('welt-stufe', '+', null, () => aendere(1)));
     tafel.appendChild(reihe);
   }
+  /* Reserve: wartet am Rand, bis man sie im Kampf nachschickt (einmal). Vorschlag: ein Drittel. */
+  const gesamt = soldatenIn(trupps);
+  const res = Math.max(0, Math.min(gesamt - 1, reserve ?? reserveVorschlag(trupps)));
+  if (gesamt >= 2) {
+    const reihe = el('div', 'welt-trupp welt-reserve');
+    const aendere = d => { reserve = Math.max(0, Math.min(gesamt - 1, res + d)); tafelSig = ''; takt(); };
+    reihe.append(el('span', 'welt-trupp-name', TW('karte.reserve')),
+      knopf('welt-stufe', '−', null, () => aendere(-1)),
+      el('span', 'welt-trupp-zahl', res + ' / ' + gesamt),
+      knopf('welt-stufe', '+', null, () => aendere(1)));
+    tafel.append(reihe, zeile('leise', TW('karte.reserve-satz')));
+  }
+
+  /* Formationen als Bild mit Namen; grüner Rand = passt zu diesem Gegner, roter = passt schlecht */
   tafel.appendChild(el('div', 'welt-titel2', 'Formation'));
   const formen = el('div', 'welt-formen');
+  const passt = id => (v.merkmale || []).reduce((s, m) => s + (FORMATIONEN[id].gegen[m] || 0), 0);
   for (const id of FORMATION_IDS) {
-    const b = knopf('welt-form' + (id === formation ? ' aktiv' : ''), TW('formation.' + id), null, () => { formation = id; tafelSig = ''; takt(); });
+    const wert = passt(id);
+    const b = knopf('welt-form' + (id === formation ? ' aktiv' : '') + (wert > 0.001 ? ' passt' : wert < -0.001 ? ' passt-nicht' : ''), TW('formation.' + id), null,
+      () => { formation = id; tafelSig = ''; takt(); });
+    const bild = el('img', 'welt-form-bild');
+    bild.alt = ''; bild.draggable = false; bild.src = formationsBild(id).toDataURL();
+    b.prepend(bild);
     formen.appendChild(b);
   }
-  tafel.append(formen, zeile('leise', TW('formation.' + formation + '.satz')));
+  tafel.append(formen, zeile('', TW('formation.' + formation + '.satz')));
+  const gegen = FORMATIONEN[formation].gegen;
+  const namen = f => Object.keys(gegen).filter(m => f(gegen[m])).map(m => TW('merkmal.' + m)).join(', ');
+  if (namen(x => x > 0)) tafel.appendChild(zeile('leise', TW('formation.stark', { liste: namen(x => x > 0) })));
+  if (namen(x => x < 0)) tafel.appendChild(zeile('leise', TW('formation.schwach', { liste: namen(x => x < 0) })));
+  const hier = passt(formation);
+  if (Math.abs(hier) > 0.001) tafel.appendChild(zeile(hier > 0 ? 'gut' : 'warn', TW(hier > 0 ? 'formation.passt' : 'formation.passt-nicht', { volk: v.name })));
 
   const p = vorschauAngriff(z, v.id, trupps, formation);
   const werte = el('div', 'welt-werte');
@@ -454,9 +484,9 @@ function tafelAngriff(z, v, sol) {
   if (!p.ok && p.grund) tafel.appendChild(zeile('warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
   const knoepfe = el('div', 'welt-knoepfe');
   const los = knopf('knopf-haupt', 'Losmarschieren', 'armee', () => {
-    const r = schickeArmee(spiel.z, { ziel: v.id, trupps: { ...trupps }, formation });
+    const r = schickeArmee(spiel.z, { ziel: v.id, trupps: { ...trupps }, formation, reserve: res });
     if (!r.ok) { melde(TW('grund.' + r.grund, { abForum: r.abForum ?? 2 }), 'info'); return; }
-    modus = 'volk'; tafelSig = ''; takt();
+    modus = 'volk'; reserve = null; tafelSig = ''; takt();
   });
   los.disabled = !p.ok;
   knoepfe.append(knopf('', 'Zurück', null, () => { modus = 'volk'; tafelSig = ''; takt(); }), los);
@@ -567,6 +597,7 @@ function haengeEreignisseAn() {
   });
   bus.an('feldzug-gestartet', ({ feldzug }) => melde(TW('meldung.feldzug-gestartet', { volk: volkName(feldzug.ziel) }), 'info', { symbol: 'armee' }));
   bus.an('feldzug-kampf', ({ bericht }) => {
+    if (kampfschirmOffen()) return;                 // der Spieler hat zugesehen: das Ergebnis steht dort
     if (!zeigeBericht(bericht)) melde(TW(bericht.sieg ? 'meldung.feldzug-sieg' : 'meldung.feldzug-niederlage', { volk: volkName(bericht.volk) }), bericht.sieg ? 'gut' : 'schlecht', { symbol: 'armee' });
   });
   bus.an('feldzug-heimgekehrt', () => melde(TW('meldung.feldzug-heimgekehrt'), 'gut', { symbol: 'armee' }));

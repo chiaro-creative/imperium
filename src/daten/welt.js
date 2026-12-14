@@ -97,6 +97,13 @@ export const WELT = {
     beuteTribut: 2,            // … und so viele Jahreszeiten seines Tributs
     spanneVon: 0.8,            // ohne Späher sieht man die Stärke nur als Spanne (× Faktor) …
     spanneBis: 1.25,
+    /* Der sichtbare Kampf (welt/kampf.js Gefecht, ui/kampfschirm.js): Reserve und Rückzug, je einmal */
+    reserveAnteil: 0.34,       // Vorschlag: so viel der Armee bleibt als Reserve zurück (abgerundet, einstellbar)
+    reserveFrischJeRunde: 0.45, // die Reserve trifft auf müde Verteidiger: je gekämpfter Runde so viel stärker …
+    reserveFrischHoechstens: 0.9, // … höchstens so viel. Mit diesen Werten gewinnt bei gleicher Stärke: alle sofort 50 %,
+                               // Reserve nach Runde 1 oder 2 gerufen 63 %, erst nach Runde 3 nur noch 29 % (4000 Läufe je Fall)
+    reserveAllein: 1,          // ohne Zuschauer ruft die Armee die Reserve nach so vielen Runden selbst
+    verlustRueckzug: 0.4,      // Anteil der Kampfverluste, der bei einem geordneten Rückzug stirbt (Niederlage: verlustNiederlage)
     chanceGut: 0.95,           // eigene ≥ obere Grenze × chanceGut → 'gut' …
     chanceSchlecht: 1.0        // … eigene < untere Grenze × chanceSchlecht → 'schlecht', sonst 'offen'
   },

@@ -25,6 +25,7 @@ import './grafik/sprites/alle.js';
 import { starteEingabe } from './ui/eingabe.js';
 import { starteBaumodus } from './ui/baumodus.js';
 import { starteHud } from './ui/hud.js';
+import { kampfschirmOffen } from './ui/kampfschirm.js';
 import { sicht } from './ui/kamera.js';
 import { starteEntwickler } from './ui/entwickler.js';
 import { starteTon } from './ton/ton.js';
@@ -110,7 +111,8 @@ function bild(jetzt) {
   passeAn(leinwandEl);
   begrenze(z);
   try { aktualisiereLeben(z, ui.pause ? 0 : dt, sicht()); } catch (fehler) { console.error(fehler); }
-  try { zeichneDorf(c, z, zeit, ui.pause ? 1 : rest, vorher); } catch (fehler) { console.error(fehler); }
+  /* Läuft der Kampf als eigener Bildschirm, wird das Dorf dahinter nicht gezeichnet (Boden und Schatten gehören dann der Szene) */
+  if (!kampfschirmOffen()) { try { zeichneDorf(c, z, zeit, ui.pause ? 1 : rest, vorher); } catch (fehler) { console.error(fehler); } }
   requestAnimationFrame(bild);
 }
 

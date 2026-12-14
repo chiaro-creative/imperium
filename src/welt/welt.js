@@ -29,13 +29,13 @@ import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { ZEIT } from '../daten/zeit.js';
 import { KARTE, KACHEL, WINTER } from '../kern/konstanten.js';
 import { TAKTE_PRO_TAG, zeitInfo } from '../kern/zeit.js';
-import { zufall } from '../kern/zufall.js';
+import { zufall, festerZufall } from '../kern/zufall.js';
 import { bus } from '../kern/bus.js';
 import { geaendert } from '../kern/zustand.js';
 import { gebaeudeMitte } from '../kern/raster.js';
 import { menge, nimm, gib } from '../dorf/lager.js';
 import { soldaten } from '../dorf/militaer.js';
-import { kaempfe, armeeWert, siedlungsWert, soldatenIn } from './kampf.js';
+import { kaempfe, armeeWert, siedlungsWert, soldatenIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis } from './kampf.js';
 
 const TPT = TAKTE_PRO_TAG;
 const TAGE_JAHR = ZEIT.tageProJahreszeit * 4;
@@ -107,7 +107,7 @@ export function richteWeltEin(z) {
   if (w.erster.stand === 'angekuendigt' && !w.ueberfall) w.erster.stand = 'vorbei';
   if (obj(w.feldzug)) {
     const f = w.feldzug;
-    if (!volkDef(f.ziel) || !['hin', 'zurueck'].includes(f.phase) || !Array.isArray(f.leute)) w.feldzug = null;
+    if (!volkDef(f.ziel) || !['hin', 'gefecht', 'zurueck'].includes(f.phase) || !Array.isArray(f.leute)) w.feldzug = null;
     else {
       f.leute = f.leute.filter(e => obj(e) && zahl(e.id));
       if (!obj(f.trupps)) f.trupps = zaehleLeute(f.leute);
@@ -115,6 +115,8 @@ export function richteWeltEin(z) {
       if (!zahl(f.ankunft)) f.ankunft = z.zeit.takt;
       if (f.phase === 'zurueck' && !zahl(f.heimkehr)) f.heimkehr = z.zeit.takt;
       if (!obj(f.proviant)) f.proviant = { bedarf: 0, mit: 0, faktor: 1 };
+      f.reserve = reserveAus(f.trupps, soldatenIn(obj(f.reserve) ? f.reserve : {}));
+      if (f.phase === 'gefecht' && !zahl(f.kampfSaat)) f.kampfSaat = (w.saat ^ z.zeit.takt) | 0;
     }
   } else w.feldzug = null;
   if (!zahl(w.ruheBis)) w.ruheBis = 0;
@@ -375,7 +377,7 @@ export function taktWelt(z) {
   if (w.ueberfall && takt >= w.ueberfall.ankunft) loeseUeberfall(z, w);
   const f = w.feldzug;
   if (f) {
-    if (f.phase === 'hin' && takt >= f.ankunft) feldzugKampf(z, w);
+    if (f.phase === 'hin' && takt >= f.ankunft) kommeAn(z, w);
     else if (f.phase === 'zurueck' && takt >= f.heimkehr) heimkehr(z, w);
   }
   const tag = Math.floor(takt / TPT);
@@ -522,7 +524,7 @@ export function kannAngreifen(z, volkId, trupps) {
 
 /** Schickt eine Armee los. { ziel, trupps: { einheit: anzahl }, formation = 'linie' }
     Nimmt den Proviant (Brot, so viel da ist) und die Soldaten aus dem Dorf. → { ok, feldzug: feldzugInfo } */
-export function schickeArmee(z, { ziel, trupps, formation = 'linie' } = {}) {
+export function schickeArmee(z, { ziel, trupps, formation = 'linie', reserve = 0 } = {}) {
   if (!FORMATIONEN[formation]) return nein('formation-unbekannt');
   const p = kannAngreifen(z, ziel, trupps);
   if (!p.ok) return p;
@@ -536,34 +538,91 @@ export function schickeArmee(z, { ziel, trupps, formation = 'linie' } = {}) {
   for (const id in sauber) leute.push(...holeSoldaten(z, id, sauber[id]));
   w.feldzug = {
     ziel, phase: 'hin', start: takt, ankunft: takt + tage * TPT, heimkehr: null, reisetage: tage,
-    trupps: zaehleLeute(leute), formation, proviant: { bedarf: pr.bedarf, mit: pr.mit, faktor: pr.faktor }, leute, beute: null
+    trupps: zaehleLeute(leute), formation, proviant: { bedarf: pr.bedarf, mit: pr.mit, faktor: pr.faktor }, leute, beute: null,
+    reserve: reserveAus(zaehleLeute(leute), reserve)
   };
   const info = feldzugInfo(z);
   bus.melde('feldzug-gestartet', { feldzug: info });
   return { ok: true, feldzug: info };
 }
 
-function feldzugKampf(z, w) {
-  const F = WELT.feldzug, f = w.feldzug, takt = z.zeit.takt;
-  const v = w.voelker[f.ziel], def = volkDef(f.ziel);
-  const gegner = gegnerWert(w, f.ziel);
-  const eigene = armeeWert(f.trupps, { merkmale: def.merkmale, formation: f.formation, proviant: f.proviant.faktor }).wert;
-  const k = kaempfe({ eigene, gegner, rnd: () => rnd(w), art: 'feldzug', merkmale: def.merkmale, formation: f.formation });
+/* Die Armee steht vor der Siedlung. Wer zusehen will (ui/kampfschirm.js), ruft im Ereignis uebernimm() – dann wartet
+   die Logik, bis die Oberfläche beendeGefecht() meldet. Übernimmt niemand (Tests, Probelauf), kämpft die Armee allein. */
+function kommeAn(z, w) {
+  const f = w.feldzug;
+  f.phase = 'gefecht';
+  f.kampfSaat = Math.floor(rnd(w) * 2147483647);
+  let uebernommen = false;
+  bus.melde('feldzug-angekommen', { volk: f.ziel, uebernimm: () => { uebernommen = true; } });
+  if (!uebernommen && w.feldzug === f && f.phase === 'gefecht') kaempfeAllein(z);
+}
 
-  /* Verluste: ein Teil der Kampfverluste stirbt, der Rest kommt verwundet heim */
-  const anteil = (1 - k.eigeneAnteil) * (k.sieg ? F.verlustSieg : F.verlustNiederlage);
+function vorhut(f) {
+  const aus = {};
+  for (const id in f.trupps) { const n = f.trupps[id] - (f.reserve?.[id] || 0); if (n > 0) aus[id] = n; }
+  return aus;
+}
+
+/** Beginnt den Kampf vor der Siedlung (nur in der Phase 'gefecht'). → Gefecht G (welt/kampf.js) oder null.
+    Dazu G.lage = { volk, name, merkmale, formation, vorhut { einheit: n }, reserve { einheit: n }, eigene, gegner (Stärken) }.
+    Der Zufall hängt an der Ankunft (f.kampfSaat): Neu laden würfelt nicht neu. */
+export function beginneGefecht(z) {
+  const w = welt(z), f = w.feldzug;
+  if (!f || f.phase !== 'gefecht') return null;
+  const def = volkDef(f.ziel);
+  const gesamt = armeeWert(f.trupps, { merkmale: def.merkmale, formation: f.formation, proviant: f.proviant.faktor });
+  const reserve = f.reserve || {};
+  const anteil = gesamt.grund > 0 ? armeeWert(reserve).grund / gesamt.grund : 0;
+  const gegner = gegnerWert(w, f.ziel);
+  const G = neuesGefecht({
+    eigene: gesamt.wert * (1 - anteil), reserve: gesamt.wert * anteil, gegner, rnd: festerZufall(f.kampfSaat),
+    art: 'feldzug', merkmale: def.merkmale, formation: f.formation
+  });
+  G.lage = { volk: f.ziel, name: def.name, merkmale: [...def.merkmale], formation: f.formation, vorhut: vorhut(f), reserve: { ...reserve },
+    eigene: zwei(gesamt.wert), gegner: zwei(gegner) };
+  return G;
+}
+
+/** Wie die Armee kämpft, wenn niemand zusieht: Sie ruft die Reserve nach der ersten Runde und zieht sich nie zurück. */
+export function fuehreAllein(G) {
+  for (;;) {
+    if (G.runde === WELT.feldzug.reserveAllein) sendeReserve(G);
+    if (!gefechtRunde(G)) break;
+  }
+  return G;
+}
+
+function kaempfeAllein(z) { return beendeGefecht(z, fuehreAllein(beginneGefecht(z))); }
+
+/** Schließt den Kampf ab: Verluste, Beute, Haltung des Volks, Bericht, Rückmarsch. Ein noch laufendes Gefecht
+    wird ohne weiteren Eingriff zu Ende gerechnet. → Bericht oder null */
+export function beendeGefecht(z, G) {
+  const w = welt(z), f = w.feldzug;
+  if (!f || f.phase !== 'gefecht' || !G) return null;
+  while (gefechtRunde(G)) { /* zu Ende */ }
+  const F = WELT.feldzug, takt = z.zeit.takt;
+  const v = w.voelker[f.ziel], def = volkDef(f.ziel);
+  const k = gefechtErgebnis(G);
+
+  /* Verluste: ein Teil der Kampfverluste stirbt, der Rest kommt verwundet heim. Beim Rückzug sterben am wenigsten.
+     Eine Reserve, die nicht gekämpft hat, verliert niemanden. */
+  const anteil = (1 - k.eigeneAnteil) * (k.rueckzug ? F.verlustRueckzug : k.sieg ? F.verlustSieg : F.verlustNiederlage);
+  const dabei = k.reserve === 'da' ? f.trupps : vorhut(f);
   const verluste = {};
-  for (const id in f.trupps) {
-    const tote = Math.min(f.trupps[id], Math.round(f.trupps[id] * anteil));
+  for (const id in dabei) {
+    const tote = Math.min(dabei[id], Math.round(dabei[id] * anteil));
     if (tote <= 0) continue;
     verluste[id] = tote;
     let weg = tote;
     for (let i = f.leute.length - 1; i >= 0 && weg > 0; i--) if (f.leute[i].einheit === id) { f.leute.splice(i, 1); weg--; }
   }
+  const reserveZahl = soldatenIn(f.reserve || {});
   f.trupps = zaehleLeute(f.leute);
+  f.reserve = {};
 
   const bericht = { art: 'feldzug', takt, volk: f.ziel, sieg: k.sieg, formation: f.formation, verlauf: k.verlauf, verluste,
-    eigene: zwei(eigene), gegner: zwei(gegner), beute: null, herr: v.herr };
+    eigene: G.lage ? G.lage.eigene : k.eigeneStart, gegner: G.lage ? G.lage.gegner : k.gegnerStart, beute: null, herr: v.herr,
+    rueckzug: k.rueckzug, reserve: k.reserve, reserveZahl, reserveSelbst: k.reserveSelbst };
   if (k.sieg) {
     const beute = { muenzen: Math.round(v.staerke * F.beuteMuenzen) };
     for (const ware in def.tribut) beute[ware] = (beute[ware] || 0) + def.tribut[ware] * F.beuteTribut;
@@ -578,12 +637,13 @@ function feldzugKampf(z, w) {
     v.staerke = zwei(v.staerke * Math.max(0.5, k.gegnerAnteil + (1 - k.gegnerAnteil) * 0.5));
     v.haltung = 'feindlich';
   }
-  neuerBericht(w, bericht);
+  const fertig = neuerBericht(w, bericht);
   f.phase = 'zurueck';
   f.heimkehr = takt + f.reisetage * TPT;
   bus.melde('feldzug-kampf', { bericht });
   if (k.sieg) bus.melde('volk-tributpflichtig', { volk: f.ziel });
   if (f.leute.length === 0) heimkehr(z, w);
+  return fertig || bericht;
 }
 
 function heimkehr(z, w) {
@@ -765,16 +825,17 @@ export function verteidigungInfo(z) {
   };
 }
 
-/** Laufender Feldzug oder null. → { ziel, name, phase: 'hin' | 'zurueck', restTakte, ankunftTakt, heimkehrTakt,
-    reisetage, trupps { einheit: n }, formation, proviant { bedarf, mit, faktor } } */
+/** Laufender Feldzug oder null. → { ziel, name, phase: 'hin' | 'gefecht' | 'zurueck', restTakte, ankunftTakt, heimkehrTakt,
+    reisetage, trupps { einheit: n }, reserve { einheit: n }, formation, proviant { bedarf, mit, faktor } }
+    'gefecht' = die Armee steht vor der Siedlung und der Spieler sieht zu (restTakte 0). */
 export function feldzugInfo(z) {
   const f = welt(z).feldzug;
   if (!f) return null;
-  const bis = f.phase === 'hin' ? f.ankunft : f.heimkehr;
+  const bis = f.phase === 'hin' ? f.ankunft : f.phase === 'gefecht' ? z.zeit.takt : f.heimkehr;
   return {
     ziel: f.ziel, name: volkDef(f.ziel).name, phase: f.phase, restTakte: Math.max(0, bis - z.zeit.takt),
     ankunftTakt: f.ankunft, heimkehrTakt: f.heimkehr, reisetage: f.reisetage, trupps: { ...f.trupps },
-    formation: f.formation, proviant: { ...f.proviant }
+    formation: f.formation, proviant: { ...f.proviant }, reserve: { ...(f.reserve || {}) }
   };
 }
 

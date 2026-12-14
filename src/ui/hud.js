@@ -38,6 +38,7 @@ import { baueKarte } from './karte.js';
 import { baueAktionen } from './aktionen.js';
 import { starteTutorial, beginneTutorial, tutorialLaeuft } from './tutorial.js';
 import { starteWeltschirm, BERICHT_FENSTER, weltschirmOffen } from './weltschirm.js';
+import { starteKampfschirm } from './kampfschirm.js';
 import { tonHaken } from '../ton/ton.js';
 import { WIRTSCHAFT_FENSTER } from './fenster-wirtschaft.js';
 import { LEUTE_FENSTER } from './fenster-leute.js';
@@ -89,6 +90,7 @@ export function starteHud(uiEl) {
   const aktionen = baueAktionen(wurzel);
   starteTutorial(uiEl);
   starteWeltschirm(uiEl);
+  starteKampfschirm(uiEl);
   tonHaken.welt = weltschirmOffen;          // Musik: auf der Karte kommt die Schicht „episch“ dazu
   tonHaken.geschichte = introLaeuft;
   const fensterEbene = el('div', 'fenster-ebene');

@@ -10,7 +10,7 @@
      meldet jede Datei unter src/ und icons/, die hier fehlt.
    - Nur relative Pfade: das Spiel darf in einem Unterordner liegen. pruef/ wird nicht gebraucht. */
 
-const VERSION = 'imperium-7';
+const VERSION = 'imperium-8';
 const WARTEN_MS = 3000;   // so lange wird aufs Netz gewartet, wenn schon etwas im Speicher liegt
 
 const DATEIEN = [
@@ -98,6 +98,8 @@ const DATEIEN = [
   'src/ui/tutorial.js',
   'src/ui/tutorial-haken.js',
   'src/ui/weltschirm.js',
+  'src/ui/kampfschirm.js',
+  'src/grafik/kampfszene.js',
   'src/ui/fenster-wirtschaft.js',
   'src/ui/fenster-leute.js',
   'src/ui/leute.css',

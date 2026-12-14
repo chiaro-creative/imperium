@@ -229,7 +229,10 @@ const AUSSEHEN = [
 const SOLDAT = {
   wache: { kopf: 'kappe', f: { h: 'a', H: 'A', t: '8', T: 'b', g: 'B', b: 'B' } },                    // Bronzehelm, Lederwams, Saum in eigener Farbe
   bogenschuetze: { kopf: 'kappe', f: { h: '7', H: 'J', t: '7', T: 'J', u: '7', U: 'J', g: 'b', b: 'B' } }, // grüne Kappe und Tunika
-  speertraeger: { kopf: 'helm', f: { b: 'B' } }                                                         // Legionär
+  speertraeger: { kopf: 'helm', f: { b: 'B' } },                                                        // Legionär
+  /* Gegner in der Kampfszene (grafik/kampfszene.js): Eisenkappe und blaues Wams, damit man die Seiten sofort unterscheidet */
+  krieger: { kopf: 'kappe', f: { h: 'I', H: 'E', t: 'u', T: 'U', u: 'u', U: 'U', g: 'z', b: 'N' } },
+  schuetze: { kopf: 'kappe', f: { h: 'S', H: 'z', t: '6', T: 'u', u: '6', U: 'u', g: 'N', b: 'N' } }
 };
 
 function farbenFuer(aussehen, soldat, augen) {
@@ -410,7 +413,8 @@ const SCHILD = {
   rot: ['kkkkkk', 'kaaaak', 'kMmmmk', 'kMiimk', 'kMiimk', 'kMmmmk', 'kaaaak', 'kkkkkk'],        // Legionär, Vorderseite
   rotInnen: ['kkkkkk', 'kBbbbk', 'kBbbbk', 'kBzzbk', 'kBbbbk', 'kBbbbk', 'kBbbbk', 'kkkkkk'],
   holz: ['.kkkk.', 'kbeebk', 'kbiibk', 'kbIIbk', 'kBbbbk', '.kkkk.'],                           // Wache
-  holzInnen: ['.kkkk.', 'kBbbbk', 'kBzzbk', 'kBbbbk', 'kBBBBk', '.kkkk.']
+  holzInnen: ['.kkkk.', 'kBbbbk', 'kBzzbk', 'kBbbbk', 'kBBBBk', '.kkkk.'],
+  blau: ['.kkkk.', 'kuqquk', 'kuiiuk', 'kUIIUk', 'kUqqUk', '.kkkk.']                            // Krieger der Gegner
 };
 
 /** Speer: senkrecht, Spitze über dem Kopf. geht = wird beim Gehen leicht angehoben. */
@@ -428,7 +432,7 @@ function bogen(r, x, y, vor) {
 
 /** Waffen und Schild je nach Blickrichtung (0 unten, 1 links, 2 rechts, 3 oben). Schild am linken Arm, Speer rechts. */
 function ausruestung(r, typ, richtung, y, geht) {
-  if (typ === 'bogenschuetze') {
+  if (typ === 'bogenschuetze' || typ === 'schuetze') {
     if (richtung === 0) { bogen(r, 11, y, 1); for (const [x, yy] of [[8, 9], [7, 10], [6, 11], [5, 12]]) setze(r, x, y + yy, 'b'); }
     else if (richtung === 3) { bogen(r, 0, y, -1); karte(r, ['.qm.', 'k88k', 'k8bk', 'kbbk', '.kk.'], 4, y + 8, null); }
     else {
@@ -440,7 +444,7 @@ function ausruestung(r, typ, richtung, y, geht) {
     return;
   }
   const legio = typ === 'speertraeger';
-  const vorn = legio ? SCHILD.rot : SCHILD.holz, innen = legio ? SCHILD.rotInnen : SCHILD.holzInnen;
+  const vorn = legio ? SCHILD.rot : typ === 'krieger' ? SCHILD.blau : SCHILD.holz, innen = legio ? SCHILD.rotInnen : SCHILD.holzInnen;
   const sy = y + (legio ? 8 : 9);
   if (richtung === 0) { speer(r, 0, y, geht); karte(r, vorn, 7, sy, null); }
   else if (richtung === 3) { speer(r, 11, y, geht); karte(r, innen, -1, sy, null); }
@@ -583,7 +587,7 @@ export function figurBau(e, t, z, ziel) {
 }
 
 /* Jedes Bild bekommt eine Kennzahl aus allem, was sein Aussehen bestimmt. */
-const TYP_NR = { volk: 0, wache: 1, bogenschuetze: 2, speertraeger: 3 };
+const TYP_NR = { volk: 0, wache: 1, bogenschuetze: 2, speertraeger: 3, krieger: 4, schuetze: 5 };
 const POSE_NR = { steht: 0, geht: 1, arbeitet: 2, plaudert: 3 };
 const WERKZEUG_NR = { hammer: 1, hacke: 2, axt: 3, spitzhacke: 4, saege: 5 };
 const LAST_NR = {};
