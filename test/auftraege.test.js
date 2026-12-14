@@ -206,7 +206,7 @@ test('Erste Schritte: die Texte nennen die echten Zahlen (Forum-Kosten, Straßen
   }
   const k = FORUM[1].kosten, kostenText = Object.keys(k).map(w => k[w] + ' ' + WAREN[w].name).join(', ');
   assert.ok(texte['es-forum'].includes(kostenText), texte['es-forum']);     // Kosten aus daten/forum.js (die Balance darf sie ändern)
-  assert.ok(texte['es-strasse'].includes('25 %'), texte['es-strasse']);
+  assert.ok(texte['es-strasse'].includes('bis zum Lager oder Forum'), texte['es-strasse']);     // Straßenpflicht statt Bonus
   assert.ok(texte['es-haus'].includes('über 70'), texte['es-haus']);
 });
 

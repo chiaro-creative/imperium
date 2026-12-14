@@ -22,6 +22,11 @@ import {
   kannAusbilden, bildeAus, brichAusbildungAb, entlasse, soldaten, soldatenGrenze, ausbildungsListe, taktMilitaer
 } from '../src/dorf/militaer.js';
 import { dorf, stelle, besetze, takte, arbeite, lausche, kopie } from './dorf-a-hilfe.js';
+import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
+
+/* In dieser Datei geht es nicht um Straßen: Die Betriebe stehen frei auf der Wiese. Die Straßenpflicht selbst
+   (Betrieb arbeitet nur mit Straße zum Lager) prüft test/strassenpflicht.test.js. */
+REGELN_WEG.wegPflicht = false;
 
 const WACHE = EINHEITEN.wache;
 

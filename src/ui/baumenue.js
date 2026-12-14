@@ -12,7 +12,8 @@ import { auftraege } from '../dorf/auftraege.js';
 import { setzeUi } from './uizustand.js';
 import { text } from '../texte.js';
 import { el, knopf, setzeText, setzeKlasse, gebaeudeBildEl, kostenZeile, symbolBild } from './dom.js';
-import { warenText, uhrText } from './format.js';
+import { warenText, uhrText, warenName } from './format.js';
+import { kette } from '../daten/ketten.js';
 import { melde } from './meldungen.js';
 import { tutorialErlaubt } from './tutorial-haken.js';
 
@@ -87,6 +88,16 @@ export const BAUMENUE = {
         schloss.classList.add('bau-schloss');
         karte.dataset.typ = typ;
         karte.append(bildFeld, name, kostenEl, zeit, schild, schloss);
+        /* Warenkette im Bild: was der Betrieb braucht → was er macht */
+        const kt = kette(typ);
+        if (kt.raus.length) {
+          const kEl = el('span', 'bau-kette');
+          for (const w of kt.rein) kEl.appendChild(symbolBild(w, 16));
+          if (kt.rein.length) kEl.appendChild(el('span', 'pfeil', '→'));
+          for (const w of kt.raus) kEl.appendChild(symbolBild(w, 16));
+          kEl.title = (kt.rein.length ? text('bau.kette-braucht', { waren: kt.rein.map(warenName).join(', ') }) + ' ' : '') + text('bau.kette-macht', { waren: kt.raus.map(warenName).join(', ') });
+          karte.appendChild(kEl);
+        }
         raster.appendChild(karte);
         karten.push({ typ, karte, k, schild, schloss });
       }

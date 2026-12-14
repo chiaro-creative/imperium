@@ -16,6 +16,11 @@ import { soldatenGrenze, kannAusbilden, bildeAus, ausbildungsListe, soldaten } f
 import { zufriedenheitInfo } from '../src/dorf/zufriedenheit.js';
 import { verteidigungInfo } from '../src/welt/welt.js';
 import { dorf, stelle, besetze, arbeite, kopie } from './dorf-a-hilfe.js';
+import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
+
+/* In dieser Datei geht es nicht um Straßen: Die Betriebe stehen frei auf der Wiese. Die Straßenpflicht selbst
+   (Betrieb arbeitet nur mit Straße zum Lager) prüft test/strassenpflicht.test.js. */
+REGELN_WEG.wegPflicht = false;
 
 const WERKSTAETTEN = ['holzfaeller', 'steinbruch', 'lehmgrube', 'mine', 'muehle', 'baeckerei', 'saegewerk', 'steinmetz',
   'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner'];

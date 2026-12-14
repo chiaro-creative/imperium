@@ -7,6 +7,7 @@
               kann gesät werden                        → 'saeen'    (Keimling)
               pausiert / keine Arbeiter / Lager voll   → wie bei Betrieben
      Betrieb: pausiert                                 → 'pausiert' (zwei Balken)
+              keine Straße zum Lager                   → 'weg'      (Pflaster mit rotem !)
               keine Arbeiter                           → 'arbeiter' (graue Figur mit rotem !)
               Lager voll                               → 'lager'    (volle Kiste mit rotem !)
               Ware fehlt                               → 'ware'     (leere Kiste mit rotem !)
@@ -74,6 +75,7 @@ function stumm(def) {
 function zeichenZuGrund(grund, mitWare) {
   switch (grund) {
     case 'pausiert': return 'pausiert';
+    case 'ohne-strasse': return 'weg';
     case 'keine-arbeiter': return 'arbeiter';
     case 'lager-voll': return 'lager';
     case 'fehlt-ware': return mitWare ? 'ware' : null;
@@ -181,6 +183,18 @@ export const ZEICHEN_KARTEN = {
     'zzzzzzz.mm',
     'zzzzzzz.mm',
     'zzzzzzz...'
+  ]],
+  weg: [[ // eine gepflasterte Straße, die nach hinten schmaler wird, rotes Ausrufezeichen: Es fehlt die Straße zum Lager (erscheint sofort und auch in der Übersicht)
+    '..zTz...mm',
+    '..zPz...mm',
+    '.zTTPz..mm',
+    '.zPTTz..mm',
+    '.zTPTz..mm',
+    'zTTPTTz...',
+    'zPTTTPz.mm',
+    'zTTPTTz.mm',
+    'zTPTTPz...',
+    'zPTTPTz...'
   ]],
   ware: [[ // blasse, leere Kiste, rotes Ausrufezeichen
     '..........',

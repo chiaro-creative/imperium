@@ -106,7 +106,7 @@ export const ERSTE_SCHRITTE = [
   {
     schluessel: 'es-strasse', art: 'bauen',
     titel: 'Straßen anlegen',
-    text: 'Leg eine Straße bis an einen Betrieb (Bauen → Straße). Betriebe an einer Straße arbeiten {wegBonus} schneller, und deine Leute kommen dort flotter voran.',
+    text: 'Leg ein Stück Straße (Bauen → Straße). Jeder Betrieb braucht eine Straße bis zum Lager oder Forum, sonst steht er still. Auf Straßen kommen deine Leute außerdem flotter voran.',
     ziele: [{ art: 'wegeNeu', soll: 1 }, { art: 'anschluss', soll: 1 }],
     belohnung: { stein: 15 }
   },

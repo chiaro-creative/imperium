@@ -11,6 +11,8 @@ import { neuerZustand } from '../kern/zustand.js';
 import { exportiereText, importiereText, loesche } from '../kern/speicher.js';
 import { gebaeudeMitte } from '../kern/raster.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
+import { WAREN } from '../daten/waren.js';
+import { hauptketten } from '../daten/ketten.js';
 import { FORUM } from '../daten/forum.js';
 import { zeige } from './kamera.js';
 import { setzeUi } from './uizustand.js';
@@ -185,6 +187,30 @@ const HILFE = [
   ['zufriedenheit', 'zufrieden'], ['forum', 'ausbau'], ['auftraege', 'auftraege'], ['kamera', 'versetzen']
 ];
 
+/* Alle Warenketten, aus den Rezepten abgeleitet: Betrieb → Betrieb → fertiges Gut. Was ein Betrieb nebenher
+   braucht (Holz in der Bäckerei), steht als kleines „+ Bild“ hinter seinem Namen. */
+function kettenListe() {
+  const liste = el('div', 'ketten');
+  for (const k of hauptketten()) {
+    const reihe = el('div', 'kette-reihe');
+    for (const g of k.glieder) {
+      const glied = el('span', 'kette-glied', GEBAEUDE[g.typ].name);
+      for (const w of g.dazu) {
+        glied.appendChild(el('span', 'kette-dazu', '+'));
+        const bild = symbolBild(w, 16);
+        bild.title = WAREN[w]?.name || w;
+        glied.appendChild(bild);
+      }
+      reihe.append(glied, el('span', 'pfeil', '→'));
+    }
+    const ziel = el('span', 'kette-ziel');
+    ziel.append(symbolBild(k.ware, 16), el('span', '', WAREN[k.ware]?.name || k.ware));
+    reihe.appendChild(ziel);
+    liste.appendChild(reihe);
+  }
+  return liste;
+}
+
 export const HILFE_FENSTER = {
   titel: () => text('fenster.hilfe'),
   symbol: 'hilfe',
@@ -195,6 +221,7 @@ export const HILFE_FENSTER = {
       abschnitt.appendChild(symbolBild(sym, 32));
       const spalte = el('div', 'spalte');
       spalte.append(el('h3', 'abschnitt-titel', text('hilfe.' + id + '-titel')), el('p', 'abschnitt-text', text('hilfe.' + id)));
+      if (id === 'ketten') spalte.appendChild(kettenListe());
       abschnitt.appendChild(spalte);
       inhalt.appendChild(abschnitt);
     }

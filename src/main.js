@@ -28,6 +28,7 @@ import { starteHud } from './ui/hud.js';
 import { sicht } from './ui/kamera.js';
 import { starteEntwickler } from './ui/entwickler.js';
 import { starteTon } from './ton/ton.js';
+import { schliesseAlleAn } from './dorf/bauen.js';
 
 const param = new URLSearchParams(location.search);
 const PRUEF = param.has('pruef');
@@ -41,6 +42,9 @@ async function start() {
   if (param.get('szene')) {
     const { SZENEN } = await import('../pruef/szenen.js');
     SZENEN[param.get('szene')]?.(z);
+    /* Die Prüf-Dörfer stammen aus der Zeit vor der Straßenpflicht: Betriebe gleich anschließen, damit sie arbeiten.
+       (&altstand lässt sie, wie sie sind – so sieht ein alter Spielstand beim ersten Laden aus.) */
+    if (!param.has('altstand')) schliesseAlleAn(z);
   }
   setzeZustand(z);
   if (param.get('takte')) spuleVor(spiel.z, Number(param.get('takte')));

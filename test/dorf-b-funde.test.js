@@ -15,6 +15,11 @@ import { zufriedenheitInfo } from '../src/dorf/zufriedenheit.js';
 import { taktAuftraege, auftraege, erfuelle, lehneAb } from '../src/dorf/auftraege.js';
 import { kapazitaet } from '../src/dorf/lager.js';
 import { stelle, stelleUhr, lausche, unstimmig, falschStehende, kleinesDorf, grossesDorf, kopie } from './dorf-b-hilfe.js';
+import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
+
+/* In dieser Datei geht es nicht um Straßen: Die Betriebe stehen frei auf der Wiese. Die Straßenpflicht selbst
+   (Betrieb arbeitet nur mit Straße zum Lager) prüft test/strassenpflicht.test.js. */
+REGELN_WEG.wegPflicht = false;
 
 const K = KACHEL;
 const nurEinwohner = (z, n) => { for (let i = 0; i < n; i++) { z.zeit.takt++; taktEinwohner(z); } };

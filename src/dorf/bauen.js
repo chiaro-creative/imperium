@@ -263,6 +263,122 @@ export function hatWegAnschluss(z, g) {
   return hat;
 }
 
+/* ------------------------------------------------------------------ Straßenpflicht */
+
+/** Braucht dieses Gebäude eine Straße zum Lager, um zu arbeiten? Alle Betriebe mit Rezept (Holzfäller, Mühle,
+    Sägewerk …). Felder nicht – sie werden von Hand bestellt und geerntet –, Häuser und alles andere auch nicht. */
+export function brauchtWeg(typ) {
+  const def = GEBAEUDE[typ];
+  return !!(REGELN.wegPflicht && def && Array.isArray(def.rezepte) && def.rezepte.length);
+}
+
+function jedeRandKachel(g, def, fn) {
+  for (let dx = 0; dx < def.b; dx++) { fn(g.x + dx, g.y - 1); fn(g.x + dx, g.y + def.t); }
+  for (let dy = 0; dy < def.t; dy++) { fn(g.x - 1, g.y + dy); fn(g.x + def.b, g.y + dy); }
+}
+
+/* Alle Straßenkacheln, die mit einem Lager oder dem Forum verbunden sind (gemerkt, bis sich z.rev ändert).
+   Tore, der Marktplatz und Beete leiten weiter: Unter begehbaren Gebäuden liegt keine Straße, man läuft hindurch. */
+const netzMerker = new WeakMap();
+function lagerNetz(z) {
+  let m = netzMerker.get(z);
+  if (m && m.rev === z.rev) return m;
+  const netz = new Set(), offen = [], durchgang = new Set();
+  for (const g of z.gebaeude) {
+    const def = GEBAEUDE[g.typ];
+    if (!def || !def.begehbar) continue;
+    for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) durchgang.add((g.x + dx) + ',' + (g.y + dy));
+  }
+  const nimmAuf = (x, y) => {
+    const k = x + ',' + y;
+    if (netz.has(k) || !(z.wege[k] || durchgang.has(k))) return;
+    netz.add(k);
+    offen.push(x, y);
+  };
+  for (const g of z.gebaeude) {
+    if (g.typ !== 'lager' && g.typ !== 'forum') continue;
+    jedeRandKachel(g, GEBAEUDE[g.typ], nimmAuf);
+  }
+  while (offen.length) {
+    const y = offen.pop(), x = offen.pop();
+    nimmAuf(x + 1, y); nimmAuf(x - 1, y); nimmAuf(x, y + 1); nimmAuf(x, y - 1);
+  }
+  m = { rev: z.rev, netz, nachId: new Map() };
+  netzMerker.set(z, m);
+  return m;
+}
+
+/** Führt von diesem Gebäude eine Straße bis zu einem Lager oder zum Forum? (Die Straße muss an einer Seite
+    der Grundfläche anliegen; Ecken zählen nicht.) */
+export function hatLagerAnschluss(z, g) {
+  const m = lagerNetz(z);
+  let hat = m.nachId.get(g.id);
+  if (hat === undefined) {
+    hat = false;
+    const def = GEBAEUDE[g.typ];
+    if (def) jedeRandKachel(g, def, (x, y) => { if (m.netz.has(x + ',' + y)) hat = true; });
+    m.nachId.set(g.id, hat);
+  }
+  return hat;
+}
+
+/** Liegt auf dieser Kachel eine Straße (oder ein Durchgang), die mit einem Lager oder dem Forum verbunden ist? */
+export function amLagerNetz(z, x, y) { return lagerNetz(z).netz.has(x + ',' + y); }
+
+/** Die kürzeste Straße von einem Gebäude bis zu einem Lager oder zum Forum: die Kacheln, die dafür noch fehlen.
+    → [[x, y], …] vom Gebäude aus, [] wenn schon verbunden, null wenn kein Weg frei ist. */
+export function wegZumLager(z, g) {
+  if (hatLagerAnschluss(z, g)) return [];
+  const def = GEBAEUDE[g.typ];
+  if (!def) return null;
+  const NACHBARN = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const durchgang = (x, y) => { const n = gebaeudeAuf(z, x, y); return !!n && !!GEBAEUDE[n.typ].begehbar; };
+  const frei = (x, y) => hatWeg(z, x, y) || durchgang(x, y) || kannWegLegen(z, x, y).ok;
+  const anLager = (x, y) => NACHBARN.some(([dx, dy]) => { const n = gebaeudeAuf(z, x + dx, y + dy); return !!n && (n.typ === 'lager' || n.typ === 'forum'); });
+  const von = new Map(), offen = [];
+  const merke = (x, y, vorher) => { const k = x + ',' + y; if (!von.has(k) && frei(x, y)) { von.set(k, vorher); offen.push([x, y]); } };
+  jedeRandKachel(g, def, (x, y) => merke(x, y, null));
+  for (let i = 0; i < offen.length; i++) {
+    const [x, y] = offen[i];
+    if (amLagerNetz(z, x, y) || (!durchgang(x, y) && anLager(x, y))) {
+      const aus = [];
+      for (let k = x + ',' + y; k; k = von.get(k)) {
+        const [wx, wy] = k.split(',').map(Number);
+        if (!hatWeg(z, wx, wy) && !durchgang(wx, wy)) aus.unshift([wx, wy]);
+      }
+      return aus;
+    }
+    for (const [dx, dy] of NACHBARN) merke(x + dx, y + dy, x + ',' + y);
+  }
+  return null;
+}
+
+/** Legt diese kürzeste Straße (für alte Spielstände aus der Zeit vor der Straßenpflicht und für die Probespieler
+    in den Tests – im Spiel zieht man die Straße selbst).
+    → Zahl der neu gelegten Kacheln, 0 wenn schon verbunden, -1 wenn kein Weg frei ist. */
+export function schliesseAn(z, g) {
+  const kacheln = wegZumLager(z, g);
+  if (!kacheln) return -1;
+  let n = 0;
+  for (const [x, y] of kacheln) if (legeWeg(z, x, y).ok) n++;
+  return n;
+}
+
+/** Schließt alle fertigen Betriebe an, die noch keine Straße zum Lager haben. → { betriebe, kacheln, ohne }
+    (ohne = Betriebe, zu denen kein Weg frei war). */
+export function schliesseAlleAn(z) {
+  const aus = { betriebe: 0, kacheln: 0, ohne: 0 };
+  for (const g of z.gebaeude) {
+    if (!brauchtWeg(g.typ) || hatLagerAnschluss(z, g)) continue;
+    const n = schliesseAn(z, g);
+    if (n < 0) aus.ohne++; else { aus.betriebe++; aus.kacheln += n; }
+  }
+  return aus;
+}
+
+/** Darf dieser Betrieb arbeiten, was die Straße angeht? Ohne Straßenpflicht immer. */
+export function wegReicht(z, g) { return !brauchtWeg(g.typ) || hatLagerAnschluss(z, g); }
+
 /* ------------------------------------------------------------------ Ausbau */
 
 /** Kann das Gebäude auf die nächste Stufe? Für das Forum gilt kannForumAusbauen. → { ok, kosten, bauzeit, stufe } */

@@ -3,7 +3,7 @@
 import { neuerZustand, erzeugeGebaeude, erzeugeEinwohner } from '../src/kern/zustand.js';
 import { taktZeit, TAKTE_PRO_TAG } from '../src/kern/zeit.js';
 import { bus } from '../src/kern/bus.js';
-import { taktBauen } from '../src/dorf/bauen.js';
+import { taktBauen, schliesseAn } from '../src/dorf/bauen.js';
 import { taktProduktion } from '../src/dorf/produktion.js';
 import { taktMilitaer } from '../src/dorf/militaer.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
@@ -20,6 +20,10 @@ export function stelleUhr(z, tag, tageszeit = 0.25) { z.zeit.takt = Math.round((
 
 /** Fertiges Gebäude ohne Kosten hinstellen. */
 export function stelle(z, typ, x, y) { return erzeugeGebaeude(z, typ, x, y, 'aktiv'); }
+
+/** Legt die kürzeste Straße von einem Gebäude bis zum Lager oder Forum (Straßenpflicht, dorf/bauen.js: schliesseAn).
+    → Zahl der neu gelegten Kacheln, 0 wenn schon verbunden, -1 wenn kein Weg frei ist. */
+export function strasseZumLager(z, g) { return schliesseAn(z, g); }
 
 /** Besetzt alle Arbeitsplätze eines Gebäudes mit neuen Einwohnern (so, wie Dorf B es eintragen würde). */
 export function besetze(z, g, anzahl = GEBAEUDE[g.typ].arbeitsplaetze || 1) {

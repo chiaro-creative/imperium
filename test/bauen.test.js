@@ -19,7 +19,7 @@ import {
   kannAusbauen, baueAus, kannForumAusbauen, baueForumAus, hatWegAnschluss, taktBauen, gibArbeiterFrei
 } from '../src/dorf/bauen.js';
 import { saee } from '../src/dorf/produktion.js';
-import { dorf, stelle, besetze, takte, arbeite, lausche, kopie } from './dorf-a-hilfe.js';
+import { dorf, stelle, besetze, takte, arbeite, lausche, kopie, strasseZumLager } from './dorf-a-hilfe.js';
 
 const forumVon = z => z.gebaeude.find(g => g.typ === 'forum');
 
@@ -120,6 +120,8 @@ test('baue: der Holzfäller kostet nichts – auch mit leerem Lager kommt man wi
   const g = baue(z, 'holzfaeller', 16, 16).gebaeude;
   assert.deepEqual(z.lager, vorher);
   besetze(z, g);
+  assert.ok(strasseZumLager(z, g) > 0, 'die Straße zum Lager kostet auch nichts');
+  assert.deepEqual(z.lager, vorher);
   arbeite(z, GEBAEUDE.holzfaeller.bauzeit + GEBAEUDE.holzfaeller.rezepte[0].takte);
   assert.ok(menge(z, 'holz') > 0);
   assert.deepEqual(reisseAb(z, g.id).zurueck, {}, 'für nichts gibt es nichts zurück');
@@ -390,6 +392,7 @@ test('reisseAb: ein ausgebautes Haus gibt auch die Hälfte der Ausbaukosten zur�
 test('reisseAb: ein angefangener Durchgang gibt seine Zutaten zurück', () => {
   const z = dorf();
   const muehle = besetze(z, stelle(z, 'muehle', 16, 16));
+  strasseZumLager(z, muehle);
   const weizen = menge(z, 'weizen');
   arbeite(z, 10);
   assert.equal(menge(z, 'weizen'), weizen - 2);
@@ -410,7 +413,7 @@ test('Kein Gewinn durch Bauen und Abreißen: Die Rückgabe ist nie größer als 
 
 /* ------------------------------------------------------------------ Wege */
 
-test('kannWegLegen: ausserhalb, belegt (auch Begehbares), schon-weg, zu-teuer', () => {
+test('kannWegLegen: ausserhalb, belegt (auch Begehbares), schon-weg – und Straßen kosten nichts', () => {
   const z = dorf(), f = baufeld(z);
   assert.equal(kannWegLegen(z, f.x0 - 1, f.y0).grund, 'ausserhalb');
   assert.equal(kannWegLegen(z, 16.2, 16).grund, 'ausserhalb');
@@ -420,11 +423,10 @@ test('kannWegLegen: ausserhalb, belegt (auch Begehbares), schon-weg, zu-teuer', 
   assert.equal(kannWegLegen(z, 16, 16).grund, 'belegt');
   assert.equal(kannWegLegen(z, 17, 28).grund, 'schon-weg');
   z.lager.stein = 0;
-  const p = kannWegLegen(z, 16, 18);
-  assert.equal(p.grund, 'zu-teuer');
-  assert.deepEqual(p.fehlt, REGELN.wegKosten);
-  assert.equal(legeWeg(z, 16, 18).ok, false);
-  assert.equal(hatWeg(z, 16, 18), false);
+  assert.deepEqual(REGELN.wegKosten, {}, 'mit Straßenpflicht darf eine Straße nie am Stein scheitern');
+  assert.deepEqual(kannWegLegen(z, 16, 18), { ok: true, kosten: {} });
+  assert.equal(legeWeg(z, 16, 18).ok, true);
+  assert.equal(hatWeg(z, 16, 18), true);
 });
 
 test('legeWeg und entferneWeg: Kosten, Ereignis, Raster merkt es', () => {
@@ -433,7 +435,7 @@ test('legeWeg und entferneWeg: Kosten, Ereignis, Raster merkt es', () => {
   const gehoert = lausche(['weg-geaendert'], () => {
     assert.deepEqual(legeWeg(z, 16, 18), { ok: true });
     assert.equal(hatWeg(z, 16, 18), true);
-    assert.equal(menge(z, 'stein'), stein - REGELN.wegKosten.stein);
+    assert.equal(menge(z, 'stein'), stein);
     assert.ok(z.rev > rev);
     assert.equal(legeWeg(z, 16, 18).grund, 'schon-weg');
     assert.deepEqual(kannWegEntfernen(z, 16, 18), { ok: true });
@@ -441,7 +443,7 @@ test('legeWeg und entferneWeg: Kosten, Ereignis, Raster merkt es', () => {
     assert.equal(hatWeg(z, 16, 18), false);
   });
   assert.deepEqual(gehoert, [{ name: 'weg-geaendert', daten: { x: 16, y: 18 } }, { name: 'weg-geaendert', daten: { x: 16, y: 18 } }]);
-  assert.equal(menge(z, 'stein'), stein - REGELN.wegKosten.stein, 'Entfernen gibt nichts zurück');
+  assert.equal(menge(z, 'stein'), stein, 'Legen kostet nichts, Entfernen gibt nichts zurück');
   assert.equal(kannWegEntfernen(z, 16, 18).grund, 'kein-weg');
   assert.equal(entferneWeg(z, 16, 18).grund, 'kein-weg');
   assert.equal(entferneWeg(z, 'x', null).grund, 'kein-weg');

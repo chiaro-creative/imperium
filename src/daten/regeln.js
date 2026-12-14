@@ -9,8 +9,13 @@ export const REGELN = {
   umzugTakte: 0,
   umzugMauerTakte: 0,
   umzugDekoTakte: 0,
-  wegKosten: { stein: 1 },   // je Kachel Straße
-  wegBonus: 0.25,            // Betriebe mit Straße an einer Seite arbeiten so viel schneller
+  /* Straßenpflicht (Runde 2 nach Fabrices Spieltest, 15.12.2026): Ein Betrieb arbeitet nur, wenn eine Straße von ihm
+     bis zu einem Lager oder zum Forum führt (dorf/bauen.js: hatLagerAnschluss). Felder brauchen keine.
+     Dafür kosten Straßen nichts mehr – sonst könnte man sich festfahren (kein Stein, Steinbruch ohne Straße) –
+     und der frühere Tempo-Bonus für Straßen entfällt. */
+  wegPflicht: true,
+  wegKosten: {},             // je Kachel Straße: nichts
+  wegBonus: 0,               // früher 0,25: Betriebe an einer Straße arbeiteten schneller
   wegTempo: 1.6,             // Figuren laufen auf Straßen so viel schneller
   unzufriedenAb: 30,         // Zufriedenheit darunter: Betriebe arbeiten langsamer …
   unzufriedenTempo: 0.75,    // … nämlich mit diesem Anteil

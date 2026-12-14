@@ -58,7 +58,7 @@ test('Linie planen: Straße legen überspringt vorhandene Straße, Entfernen mar
   const legen = planeLinie(z, 'weg', linieKacheln(34, 26, 34, 30));
   assert.equal(legen.schonDa, 1);                       // 34,28 hat schon Straße
   assert.equal(legen.anzahl, 4);
-  assert.deepEqual(legen.kosten, { stein: 4 });
+  assert.deepEqual(legen.kosten, {});                   // Straßen kosten nichts (Straßenpflicht)
   const weg = planeLinie(z, 'weg', linieKacheln(15, 28, 19, 28), true);
   assert.deepEqual(weg.stuecke, [[17, 28], [18, 28], [19, 28]]);
   assert.ok(weg.teile.every(t => t.ok === false && t.typ === null));   // rot = verschwindet

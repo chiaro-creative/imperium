@@ -29,7 +29,7 @@ import { bus } from '../kern/bus.js';
 import { zeitInfo } from '../kern/zeit.js';
 import { gebaeudeNachId } from '../kern/zustand.js';
 import { menge, kapazitaet, platz, hat, fehlt, nimm, gib } from './lager.js';
-import { hatWegAnschluss, gibArbeiterFrei } from './bauen.js';
+import { hatWegAnschluss, gibArbeiterFrei, wegReicht, brauchtWeg, hatLagerAnschluss } from './bauen.js';
 import { passt } from '../daten/staerken.js';
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
@@ -162,6 +162,7 @@ export function taktProduktion(z) {
 
 function taktBetrieb(z, g, def, l, kap) {
   if (g.status !== 'aktiv' || g.an === false || g.schaden > 0) return;      // g.schaden: nach einem Überfall beschädigt (welt/welt.js)
+  if (!wegReicht(z, g)) return;                                              // Straßenpflicht: ohne Straße zum Lager steht der Betrieb
   const plaetze = def.arbeitsplaetze || 0;
   const leute = besetzt(z, g, plaetze);
   if (leute === 0) return;
@@ -345,12 +346,12 @@ export function setzeBetrieb(z, id, an) {
     → { laeuft, grund, fehlt: [ware, …], fortschritt: 0…1, leistung: 0…1, rezept: { rein, raus, takte } | null,
         tempo, besetzt, plaetze, weg, staerke: { passend, plaetze, bonus } }
     laeuft   true = es wird gearbeitet (Rauch, Mühlrad)
-    grund    null | 'im-bau' | 'beschaedigt' | 'pausiert' | 'keine-arbeiter' | 'fehlt-ware' | 'lager-voll' | 'nacht'
+    grund    null | 'im-bau' | 'beschaedigt' | 'pausiert' | 'ohne-strasse' | 'keine-arbeiter' | 'fehlt-ware' | 'lager-voll' | 'nacht'
              'nacht' ist nur ein Hinweis: der Betrieb läuft dann weiter (laeuft = true), aber langsamer
     fehlt    bei 'fehlt-ware': welche Zutaten fehlen (bei mehreren Rezepten die des Anfangs der Kette)
     leistung Tempo, bei 1 gedeckelt; tempo ist der wahre Faktor (mit Straße bis 1 + REGELN.wegBonus)
     rezept   der laufende Durchgang, sonst das Rezept, das als Nächstes drankommt; null bei Gebäuden ohne Rezept
-    weg      Straße liegt an (Bonus zählt)
+    weg      Straße führt bis zum Lager oder Forum (ohne sie steht der Betrieb: grund 'ohne-strasse')
     staerke  Arbeiter mit passender Stärke: bonus = REGELN.staerkeBonus × passend ÷ plaetze (steckt schon in tempo) */
 export function betriebZustand(z, g) {
   const aus = { laeuft: false, grund: null, fehlt: [], fortschritt: 0, leistung: 0, rezept: null, tempo: 0, besetzt: 0, plaetze: 0, weg: false, staerke: { passend: 0, plaetze: 0, bonus: 0 } };
@@ -360,7 +361,7 @@ export function betriebZustand(z, g) {
   const rezepte = def.rezepte || null;
   aus.plaetze = plaetze;
   aus.besetzt = besetzt(z, g, plaetze);
-  aus.weg = !!rezepte && hatWegAnschluss(z, g);
+  aus.weg = !!rezepte && (brauchtWeg(g.typ) ? hatLagerAnschluss(z, g) : hatWegAnschluss(z, g));
   /* Stärken: passende Arbeiter und ihr Bonus aufs Tempo (bei Feldern aufs Wachstum, Taverne: Reichweite) */
   const passend = passende(z, g, plaetze);
   aus.staerke = { passend, plaetze, bonus: plaetze ? (REGELN.staerkeBonus || 0) * passend / plaetze : 0 };
@@ -383,6 +384,7 @@ export function betriebZustand(z, g) {
   if (g.status !== 'aktiv') { aus.grund = 'im-bau'; return aus; }
   if (g.schaden > 0) { aus.grund = 'beschaedigt'; return aus; }       // nach einem Überfall, repariert sich in 1 Tag
   if (plaetze && g.an === false) { aus.grund = 'pausiert'; return aus; }
+  if (rezepte && !wegReicht(z, g)) { aus.grund = 'ohne-strasse'; return aus; }     // Straßenpflicht
   if (plaetze && aus.besetzt === 0) { aus.grund = 'keine-arbeiter'; return aus; }
 
   const l = lage(z);

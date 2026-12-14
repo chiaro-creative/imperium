@@ -694,6 +694,17 @@
 .hud .fenster-laden .bau-bild .geb-bild { max-height: 56px; width: auto; }
 .hud .fenster-laden .bau-zeit { position: absolute; top: 3px; left: 3px; padding: 0 4px 0 2px; background: var(--perg-hell); border: 1px solid var(--perg-schatten); }
 .hud .fenster-laden .fenster-inhalt { padding-top: 6px; padding-bottom: calc(var(--unten) + 8px); }
+/* Warenkette auf der Baukarte (unten im Bild) und in der Hilfe */
+.hud .bau-kette { position: absolute; top: 41px; left: 3px; display: flex; align-items: center; gap: 1px; padding: 0 3px; background: var(--perg-hell); border: 1px solid var(--perg-schatten); }
+.hud .bau-kette .sym { width: 16px; height: 16px; }
+.hud .bau-kette .pfeil { font-size: 12px; line-height: 16px; padding: 0 1px; }
+.hud .bau-karte.gesperrt .bau-kette { opacity: .5; }
+.hud .ketten { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.hud .kette-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 14px; }
+.hud .kette-glied, .hud .kette-ziel { display: inline-flex; align-items: center; gap: 3px; }
+.hud .kette-ziel { color: var(--text); }
+.hud .kette-dazu { color: var(--text-leise); margin-left: 2px; }
+.hud .kette-reihe .sym { width: 16px; height: 16px; }
 .hud .bau-zeit { display: flex; align-items: center; gap: 3px; padding: 0 8px; font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 .hud .bau-zeit .sym { width: 16px; height: 16px; }
 

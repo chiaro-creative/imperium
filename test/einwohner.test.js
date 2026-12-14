@@ -20,6 +20,11 @@ import { reisseAb, versetze } from '../src/dorf/bauen.js';
 import { setzeBetrieb } from '../src/dorf/produktion.js';
 import { bildeAus } from '../src/dorf/militaer.js';
 import { stelle, strasse, einwohnerAuf, stelleUhr, kopie, lausche, unstimmig, falschStehende, kleinesDorf, grossesDorf } from './dorf-b-hilfe.js';
+import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
+
+/* In dieser Datei geht es nicht um Straßen: Die Betriebe stehen frei auf der Wiese. Die Straßenpflicht selbst
+   (Betrieb arbeitet nur mit Straße zum Lager) prüft test/strassenpflicht.test.js. */
+REGELN_WEG.wegPflicht = false;
 
 const typ = (z, name) => z.gebaeude.find(g => g.typ === name);
 const nurEinwohner = (z, n) => { for (let i = 0; i < n; i++) { z.zeit.takt++; taktEinwohner(z); } };

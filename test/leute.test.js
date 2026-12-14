@@ -21,6 +21,11 @@ import {
   leuteListe, kannZuweisen, weiseZu, loeseZuweisung, besteFuer, holeBeste, betriebeFuer, staerkeVon
 } from '../src/dorf/zuweisung.js';
 import { arbeite, kopie } from './dorf-a-hilfe.js';
+import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
+
+/* In dieser Datei geht es nicht um Straßen: Die Betriebe stehen frei auf der Wiese. Die Straßenpflicht selbst
+   (Betrieb arbeitet nur mit Straße zum Lager) prüft test/strassenpflicht.test.js. */
+REGELN_WEG.wegPflicht = false;
 
 /* ------------------------------------------------------------------ Helfer */
 

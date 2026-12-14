@@ -1,7 +1,9 @@
 /* Kleine Helfer, die Zahlen und Absagen in Worte fassen. Ohne Browser (läuft auch in den Tests). */
 
 import { WAREN } from '../daten/waren.js';
-import { GRUPPEN } from '../daten/gebaeude.js';
+import { GRUPPEN, GEBAEUDE } from '../daten/gebaeude.js';
+import { EINHEITEN } from '../daten/einheiten.js';
+import { kette, hersteller, verwendung } from '../daten/ketten.js';
 import { TAKTE_PRO_TAG } from '../kern/zeit.js';
 import { TAKTE_PRO_SEKUNDE } from '../kern/konstanten.js';
 import { text, hatText } from '../texte.js';
@@ -69,4 +71,28 @@ export function gruppeName(id) { return GRUPPEN.find(g => g.id === id)?.name || 
 export function tafelText(n) {
   if (!(n > 0)) return text('karte.tafel-offen-0');
   return n === 1 ? text('karte.tafel-offen-1') : text('karte.tafel-offen', { zahl: n });
+}
+
+/* ------------------------------------------------------------------ Warenketten (daten/ketten.js) */
+
+/** „Woher: Holz ← Holzfäller, Mehl ← Mühle“ – leer, wenn das Gebäude nichts braucht. */
+export function woherText(typ) {
+  const teile = kette(typ).rein.map(w => warenName(w) + ' ← ' + (hersteller(w).map(t => GEBAEUDE[t].name).join(', ') || '?'));
+  return teile.length ? text('kette.woher', { liste: teile.join(', ') }) : '';
+}
+
+/** „Wohin: Bretter → Wache, Bauten“ – wofür das Erzeugnis gut ist (höchstens vier Ziele, dann „+2“). */
+export function wohinText(typ) {
+  const teile = [];
+  for (const w of kette(typ).raus) {
+    const v = verwendung(w), ziele = [];
+    if (v.volk) ziele.push(text('kette.' + v.volk));
+    for (const id of v.einheiten) ziele.push(EINHEITEN[id].name);
+    if (v.bau) ziele.push(text('kette.bau'));
+    for (const t of v.betriebe) ziele.push(GEBAEUDE[t].name);
+    if (!ziele.length) ziele.push(text('kette.handel'));
+    const mehr = ziele.length > 4 ? ziele.length - 4 : 0;
+    teile.push(warenName(w) + ' → ' + ziele.slice(0, 4).join(', ') + (mehr ? ' +' + mehr : ''));
+  }
+  return teile.length ? text('kette.wohin', { liste: teile.join(' · ') }) : '';
 }

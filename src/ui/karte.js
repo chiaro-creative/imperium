@@ -21,7 +21,7 @@ import { setzeUi } from './uizustand.js';
 import { kamera, weltZuSchirm } from './kamera.js';
 import { text } from '../texte.js';
 import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, gebaeudeBildEl, kostenZeile, warenZeile, balken } from './dom.js';
-import { warenName, warenText, warenNamenText, grundText, dauerText, gruppeName, tafelText } from './format.js';
+import { warenName, warenText, warenNamenText, grundText, dauerText, gruppeName, tafelText, woherText, wohinText } from './format.js';
 import { melde } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
 
@@ -170,8 +170,11 @@ export function baueKarte(eltern) {
     const b = balken('balken-arbeit');
     zeile.append(rezept, b.el);
     const status = el('p', 'karte-status');
-    const weg = el('p', 'karte-klein');
-    zustand.append(zeile, status, weg);
+    /* Warenkette: woher die Zutat kommt, wohin das Erzeugnis geht (daten/ketten.js) */
+    const typ = Object.keys(GEBAEUDE).find(t => GEBAEUDE[t] === def);
+    const kettenText = [woherText(typ), wohinText(typ)].filter(Boolean);
+    zustand.append(zeile, status);
+    for (const t of kettenText) zustand.appendChild(el('p', 'karte-klein', t));
     let rezeptSig = '';
     teile.push((z, g) => {
       const bz = betriebZustand(z, g);
@@ -190,7 +193,6 @@ export function baueKarte(eltern) {
       else t = text('betrieb.laeuft') + ' · ' + Math.round(bz.tempo * 100) + ' %' + (bz.grund === 'nacht' ? ' · ' + text('betrieb.nacht') : '');
       setzeText(status, t);
       setzeKlasse(status, 'schlecht', schlecht);
-      setzeText(weg, text(bz.weg ? 'betrieb.weg-da' : 'betrieb.weg-fehlt', { bonus: Math.round(REGELN.wegBonus * 100) + ' %' }));
     });
     pauseKnopf(knoepfe);
   }
@@ -203,6 +205,8 @@ export function baueKarte(eltern) {
     const b = balken('balken-feld');
     zeile.append(symbolBild(def.feld.ware, 16), t);
     zustand.append(zeile, b.el);
+    const feldTyp = Object.keys(GEBAEUDE).find(k => GEBAEUDE[k] === def);
+    if (wohinText(feldTyp)) zustand.appendChild(el('p', 'karte-klein', wohinText(feldTyp)));
 
     const saeen = aktionsKnopf('saeen', text('knopf.saeen'), (z, g) => kannSaeen(z, g.id), (z, g) => {
       const r = saee(z, g.id);

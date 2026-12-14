@@ -17,6 +17,7 @@ import { setzeUi } from './uizustand.js';
 import { zeige } from './kamera.js';
 
 const GRUND = {
+  'ohne-strasse': 'keine Straße zum Lager',
   'keine-arbeiter': 'kein Arbeiter',
   'lager-voll': 'Lager voll',
   pausiert: 'pausiert',

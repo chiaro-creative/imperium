@@ -23,10 +23,11 @@ import { VOLK } from '../src/daten/volk.js';
 import { ERSTE_SCHRITTE } from '../src/daten/auftraege.js';
 import { menge, hat, nimm, gibAlle } from '../src/dorf/lager.js';
 import {
-  baue, legeWeg, kannAusbauen, baueAus, kannForumAusbauen, baueForumAus, hatWegAnschluss, taktBauen
+  baue, kannAusbauen, baueAus, kannForumAusbauen, baueForumAus, taktBauen, brauchtWeg, hatWegAnschluss, legeWeg
 } from '../src/dorf/bauen.js';
 import { taktProduktion, saee, ernte, feldZustand, betriebZustand, setzeBetrieb } from '../src/dorf/produktion.js';
 import { taktMilitaer, kannAusbilden, bildeAus } from '../src/dorf/militaer.js';
+import { strasseZumLager } from './dorf-a-hilfe.js';
 
 /* ------------------------------------------------------------------ Spielweisen */
 
@@ -244,10 +245,8 @@ function baueWoPlatzIst(z, typ, stil, log) {
   const b = baue(z, typ, platz.x, platz.y);
   if (!b.ok) return false;
   log('Bau: ' + GEBAEUDE[typ].name + ' (' + anzahl(z, typ) + ')');
-  if (stil.strasse && GEBAEUDE[typ].rezepte && !hatWegAnschluss(z, b.gebaeude)) {
-    const t = tuer(b.gebaeude);
-    legeWeg(z, t.kx, t.ky);
-  }
+  /* Straßenpflicht: Jeder Betrieb braucht eine Straße bis zum Lager – auch der gemütliche Spieler legt sie */
+  if (brauchtWeg(typ) && strasseZumLager(z, b.gebaeude) < 0) log('KEINE STRASSE möglich für ' + typ);
   return true;
 }
 

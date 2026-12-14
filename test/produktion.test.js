@@ -21,6 +21,11 @@ import {
   taktProduktion, saee, ernte, kannSaeen, kannErnten, setzeBetrieb, feldZustand, betriebZustand
 } from '../src/dorf/produktion.js';
 import { dorf, stelleUhr, stelle, besetze, sichereArbeiter, takte, arbeite, lausche, kopie } from './dorf-a-hilfe.js';
+import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
+
+/* In dieser Datei geht es nicht um Straßen: Die Betriebe stehen frei auf der Wiese. Die Straßenpflicht selbst
+   (Betrieb arbeitet nur mit Straße zum Lager) prüft test/strassenpflicht.test.js. */
+REGELN_WEG.wegPflicht = false;
 
 const HOLZ = GEBAEUDE.holzfaeller.rezepte[0];       // { rein: {}, raus: { holz: n }, takte }
 const MEHL = GEBAEUDE.muehle.rezepte[0];
@@ -161,7 +166,7 @@ test('Tempo: nachts halbe Kraft, grund nacht ist nur ein Hinweis (laeuft bleibt 
   assert.equal(betriebZustand(z, g).grund, null);
 });
 
-test('Tempo: mit Straße an einer Seite schneller (wegBonus); leistung bleibt bei 1 gedeckelt', () => {
+test('Tempo: eine Straße macht nicht mehr schneller (wegBonus ist 0, seit Straßen Pflicht sind)', () => {
   const z = dorf(), g = besetze(z, stelle(z, 'holzfaeller', 16, 16)), holz = menge(z, 'holz');
   assert.equal(legeWeg(z, 16, 18).ok, true);
   const dauer = Math.ceil(HOLZ.takte / (1 + REGELN.wegBonus));
@@ -190,8 +195,7 @@ test('Angebrochene Arbeit zählt für den nächsten Durchgang: über lange Zeit 
   const z = dorf(), g = besetze(z, stelle(z, 'holzfaeller', 16, 16));
   z.lager.holz = 0;
   z.zufriedenheit.wert = 10;                                   // Tempo 0,75 → ein Durchgang dauert 266,67 Takte
-  legeWeg(z, 16, 18);                                          // × 1,25 → Tempo 0,9375
-  arbeite(z, 6400);                                            // 6400 × 0,9375 = 6000 Arbeit = 30 Durchgänge
+  arbeite(z, 8000);                                            // 8000 × 0,75 = 6000 Arbeit = 30 Durchgänge
   assert.equal(menge(z, 'holz'), 30 * HOLZ.raus.holz);
   assert.ok(g.prod.fort >= 0 && g.prod.fort < 1);
 });

@@ -26,7 +26,7 @@ import { GEBAEUDE } from '../daten/gebaeude.js';
 import { EINHEITEN } from '../daten/einheiten.js';
 import { saee } from '../dorf/produktion.js';
 import { bildeAus } from '../dorf/militaer.js';
-import { kannAbreissen } from '../dorf/bauen.js';
+import { kannAbreissen, schliesseAlleAn } from '../dorf/bauen.js';
 import { ui, setzeUi } from './uizustand.js';
 import { text } from '../texte.js';
 import { el, PRUEF } from './dom.js';
@@ -144,7 +144,7 @@ export function starteHud(uiEl) {
   const name = g => GEBAEUDE[g?.typ]?.name || '';
 
   bus.an('ui-geaendert', pruefeUi);
-  bus.an('spiel-geladen', () => { karteId = null; karte.zeige(null); pruefeUi(); begruesse(); });
+  bus.an('spiel-geladen', () => { karteId = null; karte.zeige(null); pruefeUi(); ruesteStrassenNach(); begruesse(); });
 
   bus.an('meldung', ({ code, werte = {}, art = 'info' }) => {
     if (!code) return;
@@ -193,6 +193,21 @@ export function starteHud(uiEl) {
   });
   bus.an('geschlafen', () => melde(text('meldung.morgen', { tag: zeitInfo(spiel.z).tag }), 'info', { schluessel: 'morgen', symbol: 'sonne' }));
 
+  /* ---------------- Straßenpflicht: alte Spielstände ---------------- */
+  /* Seit Runde 2 arbeitet ein Betrieb nur mit Straße zum Lager (dorf/bauen.js). Ein Dorf, das davor gebaut wurde,
+     stünde beim Laden plötzlich still: Einmal je Spielstand werden deshalb alle Betriebe angeschlossen
+     (Straßen kosten nichts), dazu eine Meldung. Danach gilt die Regel wie für alle. */
+  function ruesteStrassenNach() {
+    const z = spiel.z;
+    if (!z) return;
+    const s = bedienStand(z);
+    if (s.strassen) return;
+    s.strassen = 1;
+    const r = schliesseAlleAn(z);
+    if (r.betriebe > 0 && r.kacheln > 0) melde(text('meldung.strassen-nachgeruestet', { zahl: r.betriebe }), 'info', { schluessel: 'strassen-neu', symbol: 'weg' });
+    else if (r.ohne > 0) melde(text('meldung.strassen-fehlen', { zahl: r.ohne }), 'schlecht', { schluessel: 'strassen-neu', symbol: 'weg' });
+  }
+
   /* ---------------- Vorgeschichte und Begrüßung beim ersten Start ---------------- */
   let introImPruefen = false;
   function begruesse() {
@@ -218,6 +233,8 @@ export function starteHud(uiEl) {
     beginneTutorial();
   }
 
+  /* Der erste Spielstand ist schon da, bevor die Bedienung startet (main.js): hier nachrüsten, nicht erst bei 'spiel-geladen' */
+  ruesteStrassenNach();
   pruefeUi();
   /* main.js setzt Menü und Auswahl aus der Adresse gleich nach starteHud – erst danach begrüßen */
   setTimeout(begruesse, 0);

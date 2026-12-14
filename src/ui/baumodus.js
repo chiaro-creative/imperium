@@ -76,7 +76,7 @@ const ERSATZ = {
   'bauleiste.umschalter': 'Straße legen oder entfernen',
   'bauleiste.abriss-titel': 'Abreißen',
   'bauleiste.passt': 'Passt hierhin.',
-  'bauleiste.passt-strasse': 'Passt. Tipp: Mit Straße daneben arbeitet es schneller.',
+  'bauleiste.passt-strasse': 'Passt. Braucht dann noch eine Straße bis zum Lager.',
   'bauleiste.strasse-weg': 'Passt – aber die Straße darunter verschwindet.',
   'bauleiste.ziehe-geist': 'Ziehe den Bau an seinen Platz oder tippe auf eine Stelle.',
   'bauleiste.ziehe-linie': 'Ziehe mit dem Finger eine gerade Linie. Verschieben mit zwei Fingern.',
@@ -576,7 +576,7 @@ function planeGeist(z) {
     ok: p.ok, knopf: wort('bauleiste.bauen'), knopfSymbol: 'ok'
   };
   if (p.ok) {
-    const betrieb = def.rezepte || def.feld;
+    const betrieb = def.rezepte;      // Felder brauchen keine Straße
     plan.lage = { art: 'gut', text: betrieb && !strasseDaneben(z, x, y, def.b, def.t) ? wort('bauleiste.passt-strasse') : wort('bauleiste.passt') };
     if (!zu.bewegt && !zu.gebaut) plan.lage = { art: 'gut', text: wort('bauleiste.passt') + ' ' + wort('bauleiste.ziehe-geist') };
     /* Straße unter dem Geist verschwindet beim Bauen: das muss man vorher lesen (geht vor jedem anderen Hinweis) */

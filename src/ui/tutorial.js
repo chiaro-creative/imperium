@@ -34,7 +34,7 @@ import { spiel } from '../kern/aktuell.js';
 import { bus } from '../kern/bus.js';
 import { baufeld } from '../kern/raster.js';
 import { GEBAEUDE, GRUPPEN } from '../daten/gebaeude.js';
-import { kannBauen } from '../dorf/bauen.js';
+import { kannBauen, brauchtWeg, hatLagerAnschluss, wegZumLager } from '../dorf/bauen.js';
 import { feldZustand } from '../dorf/produktion.js';
 import { auftraege, kannErfuellen, erfuelle } from '../dorf/auftraege.js';
 import { zeichneFigurBau } from '../grafik/figuren.js';
@@ -57,7 +57,7 @@ import { spiele } from '../ton/ton.js';
 
 const SCHRITTE = [
   { art: 'lesen', zeilen: ['tut.hallo-1', 'tut.hallo-2', 'tut.hallo-3'] },
-  { art: 'bauen', typ: 'holzfaeller', lage: 'aussen-links', vorher: ['tut.holz-1', 'tut.holz-2'], platz: 'tut.holz-platz' },
+  { art: 'bauen', typ: 'holzfaeller', lage: 'aussen-links', vorher: ['tut.holz-1', 'tut.holz-2'], platz: 'tut.holz-platz', strasse: ['tut.strasse-1', 'tut.strasse-2'] },
   { art: 'bauen', typ: 'weizenfeld', lage: 'aussen-rechts', vorher: ['tut.feld-1'], platz: 'tut.feld-platz' },
   { art: 'saeen', typ: 'weizenfeld' },
   { art: 'bauen', typ: 'muehle', lage: 'innen', vorher: ['tut.muehle-1', 'tut.muehle-2'], platz: 'tut.muehle-platz' },
@@ -357,7 +357,12 @@ function bestimmePhase(z) {
     }
 
     if (s.art === 'bauen') {
-      if (zahl(z, s.typ) > 0) { weiter(z); continue; }
+      if (zahl(z, s.typ) > 0) {
+        /* Straßenpflicht: Ein Betrieb ist erst fertig eingerichtet, wenn seine Straße bis zum Lager führt */
+        const p = phaseStrasse(z, s);
+        if (p) return p;
+        weiter(z); continue;
+      }
       if (zeile < zeilen.length) return { art: 'lesen', schluessel: zeilen[zeile] };
       if (!ort || ort.typ !== s.typ) { ort = sucheOrt(z, s.typ, s.lage); ort.typ = s.typ; }
       const name = GEBAEUDE[s.typ].name;
@@ -389,6 +394,32 @@ function bestimmePhase(z) {
     }
     weiter(z);
   }
+}
+
+/* Straße vom neuen Betrieb zum Lager: erst erklärt Decimus, dann Bauen → Straße → Linie ziehen → Haken.
+   Fertig ist das, sobald die Straße wirklich bis zum Lager oder Forum führt (egal, wie man sie gezogen hat). */
+function phaseStrasse(z, s) {
+  const g = z.gebaeude.find(x => x.typ === s.typ && brauchtWeg(x.typ) && !hatLagerAnschluss(z, x));
+  if (!g) return null;
+  const zeilen = s.strasse || [], name = 'strasse-' + nr, i = lese[name] || 0;
+  if (i < zeilen.length) return { art: 'lesen', schluessel: zeilen[i], zaehler: name, sieh: g };
+  if (ui.modus === 'weg') {
+    /* Liegt der kürzeste Weg auf einer geraden Linie, wird er markiert */
+    const k = wegZumLager(z, g);
+    let feld = null;
+    if (k && k.length) {
+      const xs = k.map(p => p[0]), ys = k.map(p => p[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), b = Math.max(...xs) - x0 + 1, t = Math.max(...ys) - y0 + 1;
+      if (b === 1 || t === 1) feld = { x: x0, y: y0, b, t };
+    }
+    return { art: 'strasse', schluessel: feld ? 'tut.strasse-ziehe' : 'tut.strasse-ziehe-frei', werte: { name: GEBAEUDE[g.typ].name },
+      feld, sieh: g, durch: ['.bl-schwebe .bl-ja'] };
+  }
+  if (ui.modus !== 'normal') return { art: 'platzieren', typ: s.typ, schluessel: 'tut.falscher-modus', durch: ['.bl-schwebe .bl-nein'] };
+  if (ui.menue === 'bau') {
+    return { art: 'werkzeug', schluessel: 'tut.waehle-strasse', durch: ['.fenster-laden [data-werkzeug="weg"]'], zeigeAuf: '.fenster-laden [data-werkzeug="weg"]' };
+  }
+  return { art: 'knopf', schluessel: 'tut.tippe-bauen-strasse', durch: ['.bau-ecke .leiste-knopf'], zeigeAuf: '.bau-ecke .leiste-knopf', dunkel: true };
 }
 
 /** Nächster Schritt. Was der Senat für den erledigten Schritt versprochen hat, kommt gleich ins Lager. */
@@ -452,11 +483,17 @@ function pruefe() {
         const s = weltZuSchirm(mx + zurMitte * 6 * KACHEL, my + 0.5 * KACHEL);
         bauGeste.tippe(s.x, s.y);
       }
+      else if (neu.art === 'strasse' && neu.feld) {
+        /* Die markierte Strecke gehört in den freien Streifen: rechts neben dem Dialog, über der Bauleiste */
+        const mx = (neu.feld.x + neu.feld.b / 2) * KACHEL, my = (neu.feld.y + neu.feld.t / 2) * KACHEL;
+        zeige(mx - 5 * KACHEL, my - 1.3 * KACHEL);          // so weit rechts wie möglich, Betrieb und Strecke unter dem Dialog
+        begrenze(z);
+      }
       else if (neu.art === 'volk') weltStand()?.zeige(neu.volk);
       else if (neu.sieh) { const d = GEBAEUDE[neu.sieh.typ]; zeige((neu.sieh.x + d.b / 2) * KACHEL, (neu.sieh.y + d.t / 2 - 2.5) * KACHEL); begrenze(z); }
       /* Baumodus und Fenster, die nicht zur Phase gehören, gehen zu */
-      if (neu.art !== 'platzieren' && ui.modus !== 'normal') beendeModus();
-      if (neu.art !== 'waehlen' && ui.menue) setzeUi({ menue: null });
+      if (neu.art !== 'platzieren' && neu.art !== 'strasse' && ui.modus !== 'normal') beendeModus();
+      if (neu.art !== 'waehlen' && neu.art !== 'werkzeug' && ui.menue) setzeUi({ menue: null });
       if (!neu.welt && weltStand()?.offen) weltStand().schliesse();
     }
     zeichne();
@@ -475,7 +512,7 @@ function zeichne() {
   faenger.hidden = p.art !== 'lesen';
   dialog.classList.toggle('lesen', p.art === 'lesen');
   if (p.zeichen && !zeichenEl.firstChild) {
-    for (const [name, schluessel] of [['arbeiter', 'tut.z-arbeiter'], ['ware', 'tut.z-ware'], ['lager', 'tut.z-lager']]) {
+    for (const [name, schluessel] of [['weg', 'tut.z-weg'], ['arbeiter', 'tut.z-arbeiter'], ['ware', 'tut.z-ware'], ['lager', 'tut.z-lager']]) {
       const eintrag = el('span', 'tut-z');
       eintrag.append(zeichenBild(name), el('span', '', text(schluessel)));
       zeichenEl.appendChild(eintrag);
