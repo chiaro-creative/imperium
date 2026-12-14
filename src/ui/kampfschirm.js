@@ -77,7 +77,7 @@ export function starteKampfschirm(uiEl) {
     window.kampf = {
       stand: () => K ? { phase: K.phase, runde: K.G.runde, fertig: K.G.fertig, sieg: K.G.sieg, reserve: K.G.reserveStand, szene: szeneStand(K.S), e: K.G.e, g: K.G.g } : null,
       angriff: beginneAngriff, reserve: tippeReserve, rueckzug: () => { sicherBis = Infinity; tippeRueckzug(); },
-      ereignis: code => K && szeneEreignis(K.S, code)
+      ereignis: code => K && szeneEreignis(K.S, code), szene: () => K && K.S
     };
     if (param.has('kampf')) setTimeout(() => pruefKampf(param), 200);
   }

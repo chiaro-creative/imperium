@@ -261,6 +261,15 @@ function geheZu(u, x, y, dt, tempo) {
 /* Sucht einen Gegner aus der Liste: nah, und möglichst einen, an dem noch wenige hängen. Wer einen hat, bleibt bei ihm.
    last = Map(Gegner-ID → wie viele ihn schon angreifen); u.platz = der wievielte man an diesem Gegner ist. */
 function naechster(u, liste, last) {
+  /* Wer mich angreift, den nehme ich: So stehen sich zwei gegenüber, statt dass jeder einem Dritten nachläuft
+     (sonst wandert das ganze Handgemenge quer übers Feld). */
+  let gegenueber = null, gd = 1e9;
+  for (const v of liste) {
+    if (v.zielId !== u.id) continue;
+    const d = Math.abs(v.x - u.x) + Math.abs(v.y - u.y);
+    if (d < gd) { gd = d; gegenueber = v; }
+  }
+  if (gegenueber) { if (u.zielId !== gegenueber.id) { u.zielId = gegenueber.id; u.platz = 0; } return gegenueber; }
   let best = null, bw = 1e9;
   for (const v of liste) {
     if (v.id === u.zielId) return v;                             // schon mitgezählt
@@ -323,7 +332,9 @@ export function szeneSchritt(S, dt) {
     if (ziel) {
       /* Gegner halten ihre Linie, bis die Angreifer heran sind */
       if (!eigen && Math.abs(ziel.x - u.x) > 4.2 * K) { u.aktion = 'steht'; u.richtung = 1; continue; }
-      const tx = ziel.x + (eigen ? -13 : 13), ty = ziel.y + [0, 8, -8, 14, -14][(u.platz || 0) % 5];
+      /* Wer sich gegenseitig zum Ziel hat, steht sich gerade gegenüber; nur ein Dritter weicht nach oben oder unten aus
+         (sonst jagen sich zwei mit ihrem Versatz quer übers Feld) */
+      const tx = ziel.x + (eigen ? -13 : 13), ty = ziel.y + (ziel.zielId === u.id ? 0 : [0, 8, -8, 14, -14][(u.platz || 0) % 5]);
       if (Math.abs(u.x - tx) < 4 && Math.abs(u.y - ty) < 5) { u.kontakt = true; u.aktion = 'steht'; u.richtung = eigen ? 2 : 1; }
       else geheZu(u, tx, ty, dt, tempo);
     } else if (eigen) {
