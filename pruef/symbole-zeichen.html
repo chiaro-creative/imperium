@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hinweiszeichen-Prüfblatt</title>
+<style>
+  body { margin: 0; background: #8c8070; font: 12px/1.3 system-ui, sans-serif; color: #fbf6e6; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0; padding: 10px 12px 4px; }
+  #blatt { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 12px 12px; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; }
+  #szenen { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 12px 12px; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="inhalt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt für die Hinweiszeichen über Gebäuden.
+     ohne Zusatz     alle Blasen groß (jedes Bild der Bewegung) auf Wiese, Dach und Nacht, darunter in 1×, 2×, 3×
+     ?szene          ein kleines Dorf mit künstlichen Zuständen: jedes Zeichen einmal über einem echten Gebäude,
+                     dazu Gebäude, die KEIN Zeichen haben dürfen (läuft, Nacht, Baustelle, Mauer, Deko)
+       &zoom=3&dpr=3   Zoom und Gerätedichte nachstellen (iPhone: dpr 3, Zoom 1…6) – die Blasen passen ihre Größe an
+       &t=0,1,2        Zeitpunkte in Sekunden (je einer ein Bild, zeigt das Wippen)
+       &x=25.5&y=25    Bildmitte in Kacheln · &b=520&h=470  Bildgröße in Punkten
+       &modus=bauen    Baumodus: alle Zeichen müssen verschwinden */
+  import '../src/grafik/sprites/alle.js';
+  import { KACHEL } from '../src/kern/konstanten.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { neuerZustand, erzeugeGebaeude, geaendert } from '../src/kern/zustand.js';
+  import { kamera } from '../src/ui/kamera.js';
+  import { ui } from '../src/ui/uizustand.js';
+  import { zeichneDorf } from '../src/grafik/render-dorf.js';
+  import { zeichneBlase, blasenMassstab, zeichenQuelle, zeichenFuer, ZEICHEN_NAMEN, ZEICHEN_KARTEN } from '../src/grafik/zeichen.js';
+
+  const p = new URLSearchParams(location.search);
+  const inhalt = document.getElementById('inhalt');
+
+  function leinwand(b, h) {
+    const l = document.createElement('canvas');
+    l.width = b; l.height = h;
+    const c = l.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    return { l, c };
+  }
+
+  if (p.has('szene')) {
+    const zoom = Number(p.get('zoom') || 4), dpr = Number(p.get('dpr') || 2);
+    const zeiten = (p.get('t') || '0').split(',').map(Number);
+
+    /* Dorf aufbauen: [Typ, Kachel x, y, gewünschter Zustand] */
+    const z = neuerZustand();
+    z.gebaeude.length = 0; z.einwohner.length = 0;
+    z.forum.stufe = 3;
+    const plan = [
+      ['weizenfeld', 17, 17, 'ernten'], ['weizenfeld', 22, 17, 'saeen'], ['weinberg', 27, 17, 'ernten'],
+      ['olivenhain', 17, 30, 'ernten'], ['weinberg', 22, 30, 'waechst'],
+      ['baeckerei', 17, 22, 'ware'], ['muehle', 20, 22, 'arbeiter'], ['saegewerk', 23, 22, 'lager'],
+      ['holzfaeller', 26, 22, 'pausiert'], ['steinbruch', 29, 22, 'laeuft'],
+      ['haus', 17, 26, 'ausbau'], ['auftragstafel', 21, 28, 'auftrag'], ['taverne', 23, 27, 'nacht'],
+      ['haus', 26, 26, 'bau'], ['palisade', 30, 28, 'nichts'], ['brunnen', 31, 26, 'nichts']
+    ];
+    const wunsch = new Map();
+    for (const [typ, x, y, was] of plan) {
+      const g = erzeugeGebaeude(z, typ, x, y, was === 'bau' ? 'bau' : was === 'ausbau' ? 'ausbau' : 'aktiv');
+      if (was === 'pausiert') g.an = false;
+      wunsch.set(g.id, was);
+    }
+    geaendert(z);
+
+    /* künstliche Zustände statt der echten Spiellogik */
+    const feld = { phase: 'leer', wachstum: 0, fortschritt: 0, kannSaeen: false, kannErnten: false, grund: null };
+    const betrieb = { laeuft: true, grund: null, fehlt: [], fortschritt: 0.4, leistung: 1, rezept: null };
+    zeichenQuelle.feldZustand = (zz, g) => {
+      const w = wunsch.get(g.id);
+      if (w === 'ernten') return { ...feld, phase: 'reif', wachstum: 3, fortschritt: 1, kannErnten: true };
+      if (w === 'saeen') return { ...feld, kannSaeen: true };
+      return { ...feld, phase: 'waechst', wachstum: 2, fortschritt: 0.6, grund: 'nicht-reif' };
+    };
+    zeichenQuelle.betriebZustand = (zz, g) => {
+      const w = wunsch.get(g.id);
+      if (w === 'ware') return { ...betrieb, laeuft: false, grund: 'fehlt-ware', fehlt: ['mehl'] };
+      if (w === 'arbeiter') return { ...betrieb, laeuft: false, grund: 'keine-arbeiter' };
+      if (w === 'lager') return { ...betrieb, laeuft: false, grund: 'lager-voll' };
+      if (w === 'pausiert') return { ...betrieb, laeuft: false, grund: 'pausiert' };
+      if (w === 'nacht') return { ...betrieb, grund: 'nacht' };
+      return betrieb;
+    };
+    zeichenQuelle.auftraege = () => [{ id: 1, erfuellbar: true }];
+    if (p.get('modus')) ui.modus = p.get('modus');
+
+    const h2 = document.createElement('h2');
+    inhalt.append(h2);
+    const szenen = document.createElement('div');
+    szenen.id = 'szenen';
+    inhalt.append(szenen);
+    const bCss = Number(p.get('b') || 520), hCss = Number(p.get('h') || 470);
+    for (const t of zeiten) {
+      const { l, c } = leinwand(bCss * dpr, hCss * dpr);
+      l.style.width = bCss + 'px'; l.style.height = hCss + 'px';
+      Object.assign(kamera, { breite: l.width, hoehe: l.height, dpr, zoom, x: Number(p.get('x') || 25.5) * KACHEL, y: Number(p.get('y') || 25) * KACHEL });
+      zeichneDorf(c, z, t, 1, null);
+      const f = document.createElement('figure');
+      const u = document.createElement('figcaption');
+      u.textContent = 't = ' + t + ' s';
+      f.append(l, u);
+      szenen.append(f);
+    }
+    h2.textContent = 'Zoom ' + zoom + ', Gerätedichte ' + dpr + ' → Blasen ' + blasenMassstab(zoom, dpr) + '-fach · Zeichen: '
+      + z.gebaeude.map(g => g.typ + '=' + (zeichenFuer(z, g) || '–')).join(', ');
+  } else {
+    const gruende = [['Wiese', PAL.g], ['Dach', PAL.r], ['Putz', PAL.p], ['Nacht', PAL.X]];
+    for (const [titel, grund] of gruende) {
+      const h2 = document.createElement('h2');
+      h2.textContent = 'auf ' + titel;
+      const blatt = document.createElement('div');
+      blatt.id = 'blatt';
+      for (const name of ZEICHEN_NAMEN) {
+        ZEICHEN_KARTEN[name].forEach((_, nr) => {
+          const k = 6;
+          const { l, c } = leinwand(18 * k + 116, 20 * k);
+          c.fillStyle = grund;
+          c.fillRect(0, 0, l.width, l.height);
+          kamera.zoom = 1; kamera.dpr = 1;
+          /* t so wählen, dass das Wippen ruht und das gewünschte Bild der Bewegung dran ist */
+          const t = nr / 1.6 + 0.01;
+          c.save();
+          c.scale(k, k);
+          zeichneBlase(c, name, 9, 18 + wippenAus(t), t, 0, 1);
+          c.restore();
+          let x = 18 * k + 6;
+          for (const m of [1, 2, 3]) { zeichneBlase(c, name, x + 7 * m, 20 * k - 8 + wippenAus(t), t, 0, m); x += 14 * m + 6; }
+          const f = document.createElement('figure');
+          const u = document.createElement('figcaption');
+          u.textContent = name + (ZEICHEN_KARTEN[name].length > 1 ? ' ' + (nr + 1) : '');
+          f.append(l, u);
+          blatt.append(f);
+        });
+      }
+      inhalt.append(h2, blatt);
+    }
+  }
+
+  /* gleicht das Wippen aus, damit die Blasen im Blatt auf einer Linie stehen */
+  function wippenAus(t) { return Math.round(Math.sin(t * 1.7) * 1.5); }
+</script>
+</body>
+</html>

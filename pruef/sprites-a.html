@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Sprites A (Forum, Haus, Lager, Auftragstafel, Taverne, Marktplatz, Kaserne)</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  #blatt { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 3px; }
+  figcaption { text-shadow: 0 1px 0 #243f2a; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="blatt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt der Gruppe A: zeigt die Sprites mit ihrer Bewegung, mit Figuren als Maßstab und mit den Nachtlichtern.
+     ?typ=forum,haus          nur diese Typen (ohne Angabe: alle der Gruppe A)
+     &stufe=1,2,3             Stufen (ohne Angabe: alle Stufen des Typs)
+     &t=0,1.5,3               Zeitpunkte der Bewegung in Sekunden (ohne Angabe: festes Bild ohne Bewegung)
+     &id=0,1,2                Nummern der Gebäude (Häuser sehen je nach Nummer verschieden aus; Standard 0)
+     &zoom=4                  Vergrößerung (Standard 4)
+     &figur=1                 Maßstab-Figuren: eine vor der Tür; beim Marktplatz auf jeder Kachelmitte
+     &licht=1                 Nachtlichter als Kreise einzeichnen
+     &nacht=1                 Bild abdunkeln und die Lichter als helle Flecken zeigen (grobe Vorschau der Nacht)
+     &raster=1                Grundfläche als Rahmen einzeichnen
+     &ausschnitt=100,60,40,30 nur diesen Teil zeigen (x, y, Breite, Höhe in Weltpixeln ab der Ecke der Grundfläche)
+     &grund=g                 Hintergrund als Palettenzeichen oder Hex ohne # */
+  import '../src/grafik/sprites/gruppe-a.js';
+  import { holeSprite, spriteArt } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { spr } from '../src/grafik/pixel.js';
+
+  const ALLE = ['forum', 'haus', 'lager', 'auftragstafel', 'taverne', 'marktplatz', 'kaserne'];
+  const STUFEN = { forum: [1, 2, 3], haus: [1, 2] };
+  const FIGUR = [
+    '..kkkkkkkk..', '.knnnnnnnnk.', '.knnnnnnffk.', '.knnnfffffk.', '.knnffffkfk.', '.knnffffkfk.', '.knfffffffk.',
+    '.kkFfffffFk.', '..kkkkkkkk..', '..kttttttk..', '..kttTTttk..', '..kttTTttk..', '..kbbffbbk..', '..ktttttTk..',
+    '.kffk.kffk..', '.kbbk.kbbk..', '.kkkk.kkkk..'
+  ];
+  const KLEIDER = [null, { t: 'u', T: 'U', n: 'y', N: 'Y' }, { t: 'm', T: 'M', n: 'N', N: 'k' }, { t: '7', T: 'j' }];
+
+  const q = new URLSearchParams(location.search);
+  const zoom = Number(q.get('zoom') || 4);
+  const grund = q.get('grund');
+  if (grund) document.body.style.background = PAL[grund] || '#' + grund;
+  if (q.get('nacht')) document.body.style.background = '#1f3526';
+  const typen = q.get('typ') ? q.get('typ').split(',') : ALLE;
+  const zeiten = q.get('t') ? q.get('t').split(',').map(Number) : [null];
+  const ids = q.get('id') ? q.get('id').split(',').map(Number) : [0];
+  const blatt = document.getElementById('blatt');
+
+  for (const typ of typen) {
+    const def = GEBAEUDE[typ], art = spriteArt(typ);
+    const stufen = q.get('stufe') ? q.get('stufe').split(',').map(Number) : (STUFEN[typ] || [1]);
+    for (const stufe of stufen) for (const id of ids) for (const t of zeiten) {
+      /* so tun, als stünde das Gebäude im Spiel: das Forum liest seine Stufe aus dem Spielstand */
+      const z = { forum: { stufe: typ === 'forum' ? stufe : 3 }, zeit: { takt: 0 } };
+      const geb = { id, typ, x: 0, y: 0, stufe, status: 'aktiv' };
+      const variante = art.variante ? String(art.variante(geb, z) ?? '') : '';
+      const s = holeSprite(typ, stufe, variante);
+      const oben = 34;                                         // Platz für Rauch und Ähnliches über dem Bild
+      const l = document.createElement('canvas');
+      l.width = s.bild.width * zoom; l.height = (s.bild.height + oben) * zoom;
+      const c = l.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.setTransform(zoom, 0, 0, zoom, 0, 0);
+      c.drawImage(s.bild, 0, oben);
+      c.translate(s.ox, s.oy + oben);                          // ab hier: Ursprung = linke obere Ecke der Grundfläche
+      if (t !== null && art.animation) art.animation(c, geb, t, z);
+      const breite = def.b * 32, tiefe = def.t * 32;
+      if (q.get('figur')) {
+        if (typ === 'marktplatz') {
+          let n = 0;
+          for (let ky = 0; ky < 3; ky++) for (let kx = 0; kx < 3; kx++) spr(c, FIGUR, kx * 32 + 10, ky * 32 - 1, { ersetze: KLEIDER[n++ % 4] });
+        } else {
+          spr(c, FIGUR, breite / 2 - 6, tiefe + 6 - 17);       // Fußpunkt wie tuer(g): Mitte der Unterkante, 6 davor
+          spr(c, FIGUR, breite / 2 + 14, tiefe + 10 - 17, { ersetze: KLEIDER[1], spiegeln: true });
+        }
+      }
+      if (q.get('raster')) {
+        c.fillStyle = 'rgba(255,255,255,0.7)';
+        c.fillRect(0, 0, breite, 1); c.fillRect(0, tiefe - 1, breite, 1); c.fillRect(0, 0, 1, tiefe); c.fillRect(breite - 1, 0, 1, tiefe);
+      }
+      const lichter = typeof art.licht === 'function' ? art.licht(geb, z) : (art.licht || []);
+      if (q.get('nacht')) {
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = 'rgba(27,34,56,0.72)';
+        c.fillRect(-s.ox, -s.oy - oben, s.bild.width, s.bild.height + oben);
+        c.globalCompositeOperation = 'lighter';
+        for (const li of lichter) {
+          const v = c.createRadialGradient(li.x, li.y, 0, li.x, li.y, li.r);
+          v.addColorStop(0, 'rgba(255,190,90,0.55)'); v.addColorStop(1, 'rgba(255,190,90,0)');
+          c.fillStyle = v; c.fillRect(li.x - li.r, li.y - li.r, li.r * 2, li.r * 2);
+        }
+        c.globalCompositeOperation = 'source-over';
+      }
+      if (q.get('licht')) {
+        c.strokeStyle = '#ff0'; c.lineWidth = 1 / zoom;
+        for (const li of lichter) {
+          c.beginPath(); c.arc(li.x, li.y, li.r, 0, Math.PI * 2); c.stroke();
+          c.fillStyle = '#ff0'; c.fillRect(li.x - 0.5, li.y - 0.5, 1, 1);
+        }
+      }
+      let zeige = l;
+      if (q.get('ausschnitt')) {
+        const [ax, ay, ab, ah] = q.get('ausschnitt').split(',').map(Number);
+        zeige = document.createElement('canvas');
+        zeige.width = ab * zoom; zeige.height = ah * zoom;
+        zeige.getContext('2d').drawImage(l, -(ax + s.ox) * zoom, -(ay + s.oy + oben) * zoom);
+      }
+      const f = document.createElement('figure');
+      f.append(zeige);
+      const u = document.createElement('figcaption');
+      u.textContent = typ + (STUFEN[typ] ? ' · Stufe ' + stufe : '') + (ids.length > 1 ? ' · Nr. ' + id : '') + (t !== null ? ' · t=' + t : '');
+      f.append(u);
+      blatt.append(f);
+    }
+  }
+</script>
+</body>
+</html>

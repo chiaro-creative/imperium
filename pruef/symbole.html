@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Symbol-Prüfblatt</title>
+<style>
+  body { margin: 0; background: #8c8070; font: 12px/1.3 system-ui, sans-serif; color: #2a1a1c; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0; padding: 10px 12px 4px; color: #fbf6e6; }
+  #blatt { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 6px; padding: 6px 12px 12px; }
+  .karte { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #3b2424; }
+  .karte .hell, .karte .dunkel { display: flex; align-items: flex-end; justify-content: center; gap: 5px; padding: 6px 2px; }
+  .hell { background: #ede0c6; }
+  .dunkel { background: #3b2424; }
+  .karte .name { grid-column: 1 / 3; background: #fbf6e6; padding: 2px 5px; border-top: 2px solid #3b2424; white-space: nowrap; overflow: hidden; }
+  .karte .name small { color: #8c8070; }
+  canvas, img { image-rendering: pixelated; display: block; }
+  #gross { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
+  #gross figure { margin: 0; text-align: center; color: #fbf6e6; }
+  #gross .feld { padding: 8px; }
+  #gebaeude { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 12px 12px; align-items: flex-end; }
+  #gebaeude figure { margin: 0; background: #ede0c6; border: 2px solid #3b2424; padding: 6px; text-align: center; }
+  #gebaeude img { margin: 0 auto 4px; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="inhalt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt für alle Symbole.
+     ohne Zusatz        jedes Symbol in 1×, 2×, 3× auf hellem und dunklem Grund, mit Namen
+     ?gross             alle Symbole 8-fach (zum genauen Hinsehen) · &zoom=10 andere Vergrößerung
+     &nur=brot,mehl     nur diese Symbole · &teil=1 oder 2  erste oder zweite Hälfte
+     &grund=p           Hintergrund im Großblatt als Palettenzeichen
+     ?gebaeude          die Gebäudebilder aus gebaeudeUrl (für das Baumenü) */
+  import '../src/grafik/sprites/alle.js';
+  import { WAREN } from '../src/daten/waren.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { symbol, symbolUrl, gebaeudeBild, hatSymbol, SYMBOL_NAMEN, BEDIEN_SYMBOLE } from '../src/grafik/symbole.js';
+
+  const p = new URLSearchParams(location.search);
+  const inhalt = document.getElementById('inhalt');
+  const waren = Object.keys(WAREN);
+  const uebrige = SYMBOL_NAMEN.filter(n => !waren.includes(n) && !BEDIEN_SYMBOLE.includes(n));
+  let gruppen = [['Waren', waren], ['Bedienung', BEDIEN_SYMBOLE], ['Weitere', uebrige], ['Ersatz für unbekannte Namen', ['gibt-es-nicht']]];
+  if (p.get('nur')) gruppen = [['Auswahl', p.get('nur').split(',')]];
+
+  function vergroessert(name, faktor) {
+    const l = document.createElement('canvas');
+    l.width = l.height = 16 * faktor;
+    const c = l.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.drawImage(symbol(name), 0, 0, l.width, l.height);
+    return l;
+  }
+
+  if (p.has('gross')) {
+    /* Großblatt: zum genauen Ansehen einzelner Pixel */
+    const zoom = Number(p.get('zoom') || 8);
+    let namen = gruppen.flatMap(g => g[1]);
+    const teil = Number(p.get('teil') || 0), mitte = Math.ceil(namen.length / 2);
+    if (teil === 1) namen = namen.slice(0, mitte);
+    if (teil === 2) namen = namen.slice(mitte);
+    const blatt = document.createElement('div');
+    blatt.id = 'gross';
+    for (const name of namen) {
+      const f = document.createElement('figure');
+      const feld = document.createElement('div');
+      feld.className = 'feld';
+      feld.style.background = PAL[p.get('grund') || 'p'];
+      feld.append(vergroessert(name, zoom));
+      const u = document.createElement('figcaption');
+      u.textContent = name;
+      f.append(feld, u);
+      blatt.append(f);
+    }
+    inhalt.append(blatt);
+  } else if (p.has('gebaeude')) {
+    /* Gebäudebilder, wie sie das Baumenü bekommt (doppelt vergrößert) */
+    const blatt = document.createElement('div');
+    blatt.id = 'gebaeude';
+    for (const typ of Object.keys(GEBAEUDE)) {
+      const stufen = [1, ...(GEBAEUDE[typ].stufen || []).map((_, i) => i + 2), ...(typ === 'forum' ? [2, 3] : [])];
+      for (const stufe of stufen) {
+        const b = gebaeudeBild(typ, stufe);
+        const f = document.createElement('figure');
+        const bild = document.createElement('img');
+        bild.src = b.url; bild.width = b.breite * 2; bild.height = b.hoehe * 2;
+        const u = document.createElement('figcaption');
+        u.textContent = typ + (stufen.length > 1 ? ' ' + stufe : '') + ' · ' + b.breite + '×' + b.hoehe;
+        f.append(bild, u);
+        blatt.append(f);
+      }
+    }
+    inhalt.append(blatt);
+  } else {
+    for (const [titel, namen] of gruppen) {
+      if (!namen.length) continue;
+      const h = document.createElement('h2');
+      h.textContent = titel + ' (' + namen.length + ')';
+      const blatt = document.createElement('div');
+      blatt.id = 'blatt';
+      for (const name of namen) {
+        const karte = document.createElement('div');
+        karte.className = 'karte';
+        for (const klasse of ['hell', 'dunkel']) {
+          const feld = document.createElement('div');
+          feld.className = klasse;
+          /* 1× als <img> aus symbolUrl (prüft die Bild-Adresse), 2× und 3× als Leinwand */
+          const bild = document.createElement('img');
+          bild.src = symbolUrl(name); bild.width = bild.height = 16;
+          feld.append(bild, vergroessert(name, 2), vergroessert(name, 3));
+          karte.append(feld);
+        }
+        const u = document.createElement('div');
+        u.className = 'name';
+        u.innerHTML = (WAREN[name]?.name || name) + (WAREN[name] ? ' <small>' + name + '</small>' : '') + (hatSymbol(name) ? '' : ' <small>(Ersatz)</small>');
+        karte.append(u);
+        blatt.append(karte);
+      }
+      inhalt.append(h, blatt);
+    }
+  }
+</script>
+</body>
+</html>

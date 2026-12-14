@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Figuren und Leben</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px system-ui, sans-serif; color: #fff; }
+  canvas { image-rendering: pixelated; display: block; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<canvas id="blatt"></canvas>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt für Figuren (grafik/figuren.js) und Tiere (grafik/leben.js).
+     ?ansicht=aussehen   alle 8 Aussehen, 4 Blickrichtungen, stehend und gehend (Standard)
+             =gehen      die 4 Schrittbilder einzeln, Tunika und Kleid, alle Richtungen
+             =tragen     alle Trage-Arten und alle Waren
+             =arbeit     Arbeiten (4 Werkzeuge), Plaudern, Wegziehen, Unzufriedene
+             =soldaten   die drei Soldatenarten
+             =haus       Figuren und Tiere neben Gebäuden im richtigen Größenverhältnis
+             =tiere      alle Tierbilder einzeln (&gruppe=huhn,katze,hund,vogel,falter,blatt)
+             =dorf       ein kleines Dorf, in dem das Leben eine Weile gelaufen ist (&vor=60 Sekunden, &jz=0…3, &nacht)
+     &t=1.3              fester Zeitpunkt in Sekunden (ohne Angabe läuft die Zeit)
+     &zoom=6             Vergrößerung
+     &zeilen=2-5         nur diese Zeilen des Blatts zeigen (zählt ab 0)
+     &typ=haus,taverne   Gebäude für ansicht=haus */
+  import { PAL } from '../src/grafik/palette.js';
+  import { zeichneFigur, zeichneFigurBau, AUSSEHEN_NAMEN, trageArt } from '../src/grafik/figuren.js';
+  import * as leben from '../src/grafik/leben.js';
+  import '../src/grafik/sprites/alle.js';
+  import { holeSprite } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { WAREN_IDS } from '../src/daten/waren.js';
+  import { neuerZustand, erzeugeGebaeude, geaendert } from '../src/kern/zustand.js';
+  import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
+
+  const p = new URLSearchParams(location.search);
+  const ansicht = p.get('ansicht') || 'aussehen';
+  const festT = p.get('t') !== null ? Number(p.get('t')) : null;
+  const zoom = Number(p.get('zoom') || (ansicht === 'haus' || ansicht === 'dorf' ? 4 : 6));
+  const blatt = document.getElementById('blatt');
+  const c = blatt.getContext('2d');
+  const RICHTUNG = ['vorn', 'links', 'rechts', 'hinten'];
+  let naechsteId = 1;
+
+  function einwohner(mehr) {
+    return { id: naechsteId++, x: 0, y: 0, richtung: 0, aktion: 'steht', traegt: null, rolle: 'frei', einheit: null, arbeit: null, heim: null, aussehen: 0, sichtbar: true, ...mehr };
+  }
+
+  /* Ein Blatt ist eine Liste von Zeilen; jede Zeile hat einen Titel und Zellen { text, zeichne(c, x, y, t) }.
+     x, y = Fußpunkt der Zelle in Weltpixeln. */
+  const ZB = 30, ZH = 34;      // Zellgröße in Weltpixeln
+  function baueBlatt(zeilen, breiteZellen) {
+    const titelBreite = 150;
+    if (p.get('zeilen')) { const [von, bis] = p.get('zeilen').split('-').map(Number); zeilen = zeilen.slice(von, (bis ?? von) + 1); }
+    blatt.width = titelBreite + breiteZellen * ZB * zoom + 8;
+    blatt.height = zeilen.length * ZH * zoom + 8;
+    return t => {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.imageSmoothingEnabled = false;
+      for (let j = 0; j < zeilen.length; j++) {
+        const y0 = j * ZH * zoom;
+        /* Untergrund: abwechselnd Gras und Pflaster, damit man die Figuren auf beidem sieht */
+        c.fillStyle = j % 2 ? PAL.s : PAL.g;
+        c.fillRect(0, y0, blatt.width, ZH * zoom);
+        c.fillStyle = j % 2 ? PAL.k : '#fff';
+        c.font = '12px system-ui, sans-serif';
+        const teile = String(zeilen[j].titel).split('\n');
+        teile.forEach((txt, i) => c.fillText(txt, 6, y0 + 20 + i * 15));
+        zeilen[j].zellen.forEach((zelle, i) => {
+          const x = titelBreite + i * ZB * zoom;
+          if (zelle.text) { c.font = '10px system-ui, sans-serif'; c.fillText(zelle.text, x + 2, y0 + 11); }
+          c.save();
+          c.translate(x, y0);
+          c.scale(zoom, zoom);
+          zelle.zeichne(c, ZB / 2, ZH - 6, t);
+          c.restore();
+        });
+      }
+    };
+  }
+
+  const fig = mehr => { const e = einwohner(mehr); return (c, x, y, t) => zeichneFigur(c, e, x, y, t, zFuer(mehr)); };
+  const zGut = { zufriedenheit: { wert: 60 }, gebaeude: [], rev: 1 };
+  const zSchlecht = { zufriedenheit: { wert: 10 }, gebaeude: [], rev: 1 };
+  const zArbeit = { zufriedenheit: { wert: 60 }, rev: 1, gebaeude: [{ id: 901, typ: 'weizenfeld' }, { id: 902, typ: 'holzfaeller' }, { id: 903, typ: 'steinbruch' }, { id: 904, typ: 'schmied' }] };
+  function zFuer(mehr) { return mehr && mehr.traurig ? zSchlecht : mehr && mehr.arbeit ? zArbeit : zGut; }
+
+  const ansichten = {
+    aussehen() {
+      const zeilen = [];
+      for (let a = 0; a < 8; a++) {
+        const zellen = [];
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'steht ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r }) });
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'geht ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r, aktion: 'geht' }) });
+        zeilen.push({ titel: a + ' · ' + AUSSEHEN_NAMEN[a].replace(', ', '\n'), zellen });
+      }
+      return baueBlatt(zeilen, 8);
+    },
+    gehen() {
+      const zeilen = [];
+      for (const a of [0, 1, 4]) for (let r = 0; r < 4; r++) {
+        const zellen = [];
+        for (let b = 0; b < 4; b++) zellen.push({ text: 'Bild ' + b, zeichne: (c, x, y) => zeichneFigurBau(c, { aussehen: a, richtung: r, pose: 'geht', bild: b }, x, y) });
+        for (let b = 0; b < 2; b++) zellen.push({ text: 'steht ' + b, zeichne: (c, x, y) => zeichneFigurBau(c, { aussehen: a, richtung: r, pose: 'steht', bild: b }, x, y) });
+        zellen.push({ text: 'blinzelt', zeichne: (c, x, y) => zeichneFigurBau(c, { aussehen: a, richtung: r, pose: 'steht', bild: 0, augenZu: true }, x, y) });
+        zellen.push({ text: 'läuft', zeichne: fig({ aussehen: a, richtung: r, aktion: 'geht' }) });
+        zeilen.push({ titel: 'Aussehen ' + a + '\n' + RICHTUNG[r], zellen });
+      }
+      return baueBlatt(zeilen, 8);
+    },
+    tragen() {
+      const zeilen = [];
+      const arten = {};
+      for (const w of WAREN_IDS) { const art = trageArt(w); const k = art.art + (art.karte ? ' ' + art.karte : ''); (arten[k] ||= []).push(w); }
+      let a = 0;
+      for (const k in arten) {
+        const zellen = [];
+        const w = arten[k][0];
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'geht ' + RICHTUNG[r], zeichne: fig({ aussehen: a % 8, richtung: r, aktion: 'traegt', traegt: w }) });
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'steht ' + RICHTUNG[r], zeichne: fig({ aussehen: (a + 1) % 8, richtung: r, aktion: 'steht', traegt: w }) });
+        zeilen.push({ titel: k + '\n' + arten[k].join(', ').replace(/(.{22,}?), /g, '$1,\n'), zellen });
+        a += 2;
+      }
+      /* alle Waren von vorn und von der Seite */
+      for (let i = 0; i < WAREN_IDS.length; i += 4) {
+        const zellen = [];
+        for (const w of WAREN_IDS.slice(i, i + 4)) {
+          zellen.push({ text: w, zeichne: fig({ aussehen: i % 8, richtung: 0, aktion: 'traegt', traegt: w }) });
+          zellen.push({ text: '', zeichne: fig({ aussehen: (i + 3) % 8, richtung: 2, aktion: 'traegt', traegt: w }) });
+        }
+        zeilen.push({ titel: 'Waren ' + (i + 1) + '–' + Math.min(WAREN_IDS.length, i + 4), zellen });
+      }
+      return baueBlatt(zeilen, 8);
+    },
+    arbeit() {
+      const zeilen = [];
+      const werkzeuge = [['hacke', 901], ['axt', 902], ['spitzhacke', 903], ['hammer', 904]];
+      werkzeuge.forEach(([name, arbeit], i) => {
+        const zellen = [];
+        for (let r = 0; r < 4; r++) for (let b = 0; b < 2; b++) zellen.push({ text: RICHTUNG[r] + (b ? ' schlägt' : ' holt aus'), zeichne: (c, x, y) => zeichneFigurBau(c, { aussehen: (i * 2) % 8, richtung: r, pose: 'arbeitet', bild: b, werkzeug: name }, x, y) });
+        zeilen.push({ titel: 'arbeitet: ' + name, zellen });
+      });
+      {
+        const zellen = [];
+        werkzeuge.forEach(([name, arbeit], i) => { for (const r of [0, 2]) zellen.push({ text: name + ' läuft', zeichne: fig({ aussehen: i + 1, richtung: r, aktion: 'arbeitet', arbeit }) }); });
+        zeilen.push({ titel: 'arbeitet (läuft,\nWerkzeug nach Betrieb)', zellen });
+      }
+      for (const a of [1, 2]) {
+        const zellen = [];
+        for (const r of [0, 2, 3]) for (let b = 1; b < 4; b++) zellen.push({ text: RICHTUNG[r] + ' ' + ['', 'nickt', 'Hand', 'Hand 2'][b], zeichne: (c, x, y) => zeichneFigurBau(c, { aussehen: a, richtung: r, pose: 'plaudert', bild: b }, x, y) });
+        zeilen.push({ titel: 'plaudert\nAussehen ' + a, zellen });
+      }
+      {
+        const zellen = [];
+        zellen.push({ text: 'läuft →', zeichne: fig({ aussehen: 3, richtung: 2, aktion: 'plaudert' }) });
+        zellen.push({ text: '← läuft', zeichne: fig({ aussehen: 6, richtung: 1, aktion: 'plaudert' }) });
+        zellen.push({ text: 'läuft vorn', zeichne: fig({ aussehen: 5, richtung: 0, aktion: 'plaudert' }) });
+        zellen.push({ text: 'läuft hinten', zeichne: fig({ aussehen: 7, richtung: 3, aktion: 'plaudert' }) });
+        zeilen.push({ titel: 'plaudert (läuft)', zellen });
+      }
+      for (const a of [0, 3]) {
+        const zellen = [];
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'zieht weg ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r, aktion: 'zieht-weg' }) });
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'bedrückt ' + RICHTUNG[r], zeichne: fig({ aussehen: a + 2, richtung: r, aktion: r % 2 ? 'geht' : 'steht', traurig: true }) });
+        zeilen.push({ titel: 'zieht weg · unzufrieden', zellen });
+      }
+      return baueBlatt(zeilen, 9);
+    },
+    soldaten() {
+      const zeilen = [];
+      for (const einheit of ['wache', 'bogenschuetze', 'speertraeger']) for (const a of [0, 2]) {
+        const zellen = [];
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'steht ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r, rolle: 'soldat', einheit }) });
+        for (let r = 0; r < 4; r++) zellen.push({ text: 'geht ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r, rolle: 'soldat', einheit, aktion: 'geht' }) });
+        zeilen.push({ titel: einheit + '\nAussehen ' + a, zellen });
+      }
+      return baueBlatt(zeilen, 8);
+    },
+
+    /* Figuren und Tiere vor Gebäuden, alles im Maßstab des Spiels */
+    haus() {
+      const typen = (p.get('typ') || 'haus,taverne,wachturm').split(',').filter(t => GEBAEUDE[t]);
+      const B = 330, H = 190;
+      blatt.width = B * zoom; blatt.height = H * zoom;
+      const leute = [
+        [24, 150, { aussehen: 0, richtung: 2, aktion: 'geht' }], [50, 150, { aussehen: 1, richtung: 1, aktion: 'plaudert' }], [38, 150, { aussehen: 6, richtung: 2, aktion: 'plaudert' }],
+        [72, 142, { aussehen: 3, richtung: 0 }], [100, 160, { aussehen: 2, richtung: 2, aktion: 'traegt', traegt: 'mehl' }], [124, 160, { aussehen: 5, richtung: 1, aktion: 'traegt', traegt: 'brot' }],
+        [150, 146, { aussehen: 4, richtung: 0 }], [176, 160, { aussehen: 7, richtung: 3, aktion: 'geht' }], [200, 150, { aussehen: 0, richtung: 2, aktion: 'traegt', traegt: 'bretter' }],
+        [228, 160, { aussehen: 2, richtung: 0, rolle: 'soldat', einheit: 'wache' }], [250, 160, { aussehen: 6, richtung: 0, rolle: 'soldat', einheit: 'speertraeger' }], [272, 160, { aussehen: 0, richtung: 1, rolle: 'soldat', einheit: 'bogenschuetze' }],
+        [296, 150, { aussehen: 3, richtung: 1, aktion: 'zieht-weg' }], [60, 176, { aussehen: 1, richtung: 2, aktion: 'traegt', traegt: 'wein' }], [140, 178, { aussehen: 6, richtung: 0, aktion: 'arbeitet' }]
+      ].map(([x, y, mehr]) => ({ x, y, e: einwohner(mehr) }));
+      const tiere = leben.pruefBilder ? leben.pruefBilder() : [];
+      return t => {
+        c.setTransform(zoom, 0, 0, zoom, 0, 0);
+        c.imageSmoothingEnabled = false;
+        c.fillStyle = PAL.g; c.fillRect(0, 0, B, H);
+        c.fillStyle = PAL.s; c.fillRect(0, 148, B, 22);
+        let x = 8;
+        for (const typ of typen) {
+          const def = GEBAEUDE[typ], s = holeSprite(typ, 1, '');
+          c.drawImage(s.bild, x - s.ox, 136 - def.t * 32 - s.oy);
+          x += def.b * 32 + 14;
+        }
+        for (const f of leute) zeichneFigur(c, f.e, f.x, f.y, t, zGut);
+        let tx = 12;
+        for (const b of tiere.filter(b => b.inSzene)) { b.zeichne(c, tx, 184, t); tx += b.breite + 10; }
+      };
+    },
+
+    /* alle Tierbilder einzeln */
+    tiere() {
+      const bilder = leben.pruefBilder ? leben.pruefBilder() : [];
+      const zeilen = [];
+      const gruppen = {};
+      for (const b of bilder) if (!p.get('gruppe') || p.get('gruppe').split(',').includes(b.gruppe)) (gruppen[b.gruppe] ||= []).push(b);
+      for (const g in gruppen) for (let i = 0; i < gruppen[g].length; i += 10) {
+        zeilen.push({ titel: g, zellen: gruppen[g].slice(i, i + 10).map(b => ({ text: b.name, zeichne: (c, x, y, t) => b.zeichne(c, x, y - 6, t) })) });
+      }
+      return baueBlatt(zeilen, Math.max(1, ...zeilen.map(z => z.zellen.length)));
+    },
+
+    /* kleines Dorf: das Leben läuft eine Weile vor, dann Standbild */
+    dorf() {
+      const z = neuerZustand(7);
+      const jz = Number(p.get('jz') || 0);
+      z.zeit.takt = jz * 6 * TAKTE_PRO_TAG + Math.round((p.has('nacht') ? 0.85 : 0.3) * TAKTE_PRO_TAG);
+      for (const [typ, x, y] of [['haus', 18, 20], ['taverne', 31, 21], ['weizenfeld', 28, 31], ['blumenbeet', 23, 22], ['blumenbeet', 24, 22], ['busch', 22, 23], ['zypresse', 29, 22], ['bank', 23, 30]]) {
+        try { erzeugeGebaeude(z, typ, x, y, 'aktiv'); } catch (fehler) { console.error(fehler); }
+      }
+      geaendert(z);
+      z.einwohner.forEach((e, i) => { e.aussehen = i; e.richtung = [0, 2, 1, 0, 3, 2][i % 6]; e.aktion = i % 3 === 1 ? 'geht' : i % 3 === 2 ? 'plaudert' : 'steht'; });
+      const mx = Number(p.get('x') || 25.5) * 32, my = Number(p.get('y') || 26) * 32;
+      const B = Math.round(innerWidth / zoom), H = Math.round(innerHeight / zoom);
+      blatt.width = B * zoom; blatt.height = H * zoom;
+      const sicht = { x0: mx - B / 2, y0: my - H / 2, x1: mx + B / 2, y1: my + H / 2 };
+      const vor = Number(p.get('vor') || 60);
+      for (let i = 0; i < vor * 20; i++) leben.aktualisiereLeben(z, 0.05, sicht);
+      let letzte = null;
+      return t => {
+        if (festT === null) { if (letzte !== null) leben.aktualisiereLeben(z, Math.min(0.1, t - letzte), sicht); letzte = t; }
+        c.setTransform(zoom, 0, 0, zoom, -sicht.x0 * zoom, -sicht.y0 * zoom);
+        c.imageSmoothingEnabled = false;
+        c.fillStyle = PAL[['g', 'g', 'O', 'G'][jz]] || PAL.g; c.fillRect(sicht.x0, sicht.y0, B, H);
+        c.fillStyle = PAL.s;
+        for (const k in z.wege) { const [x, y] = k.split(',').map(Number); c.fillRect(x * 32, y * 32, 32, 32); }
+        const liste = [];
+        for (const g of z.gebaeude) {
+          const def = GEBAEUDE[g.typ], s = holeSprite(g.typ, 1, '');
+          const o = { y: def.flach ? -1e9 : (g.y + def.t) * 32, zeichne: c => c.drawImage(s.bild, g.x * 32 - s.ox, g.y * 32 - s.oy) };
+          liste.push(o);
+        }
+        for (const e of z.einwohner) liste.push({ y: e.y, zeichne: (c, t) => zeichneFigur(c, e, e.x, e.y, t, z) });
+        for (const o of leben.lebenObjekte(z, sicht)) liste.push(o);
+        liste.sort((a, b) => a.y - b.y);
+        for (const o of liste) o.zeichne(c, t + vor);
+        leben.zeichneLuft(c, z, sicht, t + vor);
+        if (leben.lebenZahlen) {
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          c.fillStyle = PAL.k; c.fillRect(0, 0, blatt.width, 18);
+          c.fillStyle = '#fff'; c.font = '11px system-ui, sans-serif';
+          c.fillText(JSON.stringify(leben.lebenZahlen(z)), 4, 13);
+        }
+      };
+    }
+  };
+
+  const male = (ansichten[ansicht] || ansichten.aussehen)();
+  if (festT !== null) male(festT);
+  else { const los = performance.now(); const schleife = jetzt => { male((jetzt - los) / 1000); requestAnimationFrame(schleife); }; requestAnimationFrame(schleife); }
+</script>
+</body>
+</html>

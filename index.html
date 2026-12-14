@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Imperium">
+<meta name="theme-color" content="#243f2a">
+<title>Imperium</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #243f2a; overscroll-behavior: none; }
+  body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #welt { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; }
+  #ui { position: absolute; inset: 0; pointer-events: none; }
+  #fehler { display: none; position: absolute; left: 0; right: 0; bottom: 0; max-height: 40%; overflow: auto; margin: 0; padding: 8px;
+            background: rgba(120, 0, 0, .9); color: #fff; font: 11px/1.4 monospace; white-space: pre-wrap; z-index: 99; }
+  html.pruef #fehler:not(:empty) { display: block; }
+</style>
+<link rel="stylesheet" href="src/ui/stil.css">
+<link rel="stylesheet" href="src/ui/bau.css">
+<link rel="stylesheet" href="src/intro/intro.css">
+<link rel="stylesheet" href="src/ui/entwickler.css">
+</head>
+<body>
+<canvas id="welt"></canvas>
+<div id="ui"></div>
+<pre id="fehler"></pre>
+<script>
+  /* Fehler sammeln, damit Prüfläufe sie sehen (mit ?pruef auch auf dem Bildschirm). */
+  (function () {
+    var el = document.getElementById('fehler');
+    function zeige(text) { el.textContent += text + '\n'; }
+    window.addEventListener('error', function (e) { zeige('FEHLER: ' + (e.message || e.error) + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
+    window.addEventListener('unhandledrejection', function (e) { zeige('FEHLER (Promise): ' + (e.reason && e.reason.stack || e.reason)); });
+    var alt = console.error;
+    console.error = function () { zeige('console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ')); alt.apply(console, arguments); };
+    if (/[?&]pruef\b/.test(location.search)) document.documentElement.classList.add('pruef');
+  })();
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

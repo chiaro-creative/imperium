@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>App-Icon</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b8302c; }
+  canvas { display: block; image-rendering: pixelated; }
+  #fehler { position: absolute; left: 0; top: 0; background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<canvas id="icon"></canvas>
+<pre id="fehler"></pre>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+</script>
+<script type="module">
+  /* Das App-Icon: Tempelfront des Forums (Marmor, Gold, rotes Banner) auf römischem Rot.
+     Die Seite zeichnet es randlos in Fenstergröße. So entstehen die drei Dateien (im Ordner spiel-rom/spiel):
+       node werkzeug/foto.mjs "spiel/pruef/icon.html" icons/icon-512.png 512 512 1
+       node werkzeug/foto.mjs "spiel/pruef/icon.html?g=192" icons/icon-192.png 192 192 1
+       node werkzeug/foto.mjs "spiel/pruef/icon.html?g=180" icons/icon-180.png 180 180 1
+     (?g=… legt die Größe der Leinwand fest. Das braucht es bei den kleinen Bildern, weil das unsichtbare
+     Edge-Fenster nicht schmaler als etwa 500 Pixel wird und das Standbild nur die linke obere Ecke zeigt.)
+     Das Bild ist 32×32 Pixel groß und wird ganzzahlig vergrößert (512 → 16-fach, 192 → 6-fach, 180 → 5-fach;
+     was übrig bleibt, füllt der Hintergrund). Keine Schrift, kein Rand: Die runden Ecken schneidet das iPhone selbst.
+     ?probe zeigt das Icon in mehreren Größen mit runden Ecken nebeneinander (nur zum Ansehen). */
+  import { PAL } from '../src/grafik/palette.js';
+
+  const N = 32;
+  const BODEN = 28;   // ab dieser Zeile beginnt der dunklere Boden
+
+  /* Das Bild als Raster aus Palettenzeichen. '' = leer (dort scheint der Hintergrund durch). */
+  function maleRaster() {
+    const r = Array.from({ length: N }, () => Array(N).fill(''));
+    const P = (x, y, b, h, f) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + b; xx++) if (r[yy] && xx >= 0 && xx < N) r[yy][xx] = f; };
+
+    /* Giebel: Dreieck, links im Schatten, rechts im Licht */
+    for (let i = 0; i < 7; i++) {
+      const y = 4 + i, x0 = 15 - i * 2, x1 = 16 + i * 2;
+      P(x0, y, x1 - x0 + 1, 1, 'q');
+      P(x0, y, Math.min(2, 1 + i), 1, '4');
+      P(x1 - Math.min(1, i), y, Math.min(2, 1 + i), 1, 'W');
+    }
+    P(11, 8, 10, 1, '4'); P(9, 9, 14, 1, '4');             // Giebelfeld liegt etwas zurück
+    P(13, 7, 6, 1, '4');
+    P(14, 7, 4, 3, 'a'); P(15, 8, 2, 1, '5'); P(16, 7, 2, 1, 'Z'); P(14, 9, 2, 1, 'A');   // goldener Kranz im Giebel
+    P(3, 10, 26, 1, 'W'); P(3, 10, 2, 1, 'q');             // Gesims
+    P(15, 2, 2, 1, 'a'); P(14, 3, 4, 1, 'a'); P(16, 2, 1, 1, 'Z'); P(14, 3, 1, 1, 'A');   // goldene Spitze
+
+    /* Gebälk mit goldenem Fries */
+    P(4, 11, 24, 1, 'q'); P(4, 12, 24, 1, '4');
+    for (let x = 5; x < 27; x += 3) P(x, 12, 1, 1, 'a');
+
+    /* dunkles Inneres hinter den Säulen */
+    P(5, 13, 22, 12, 'x');
+
+    /* vier Säulen: goldenes Kapitell, Schaft mit Licht von rechts, Fuß */
+    for (const x of [5, 10, 19, 24]) {
+      P(x, 13, 3, 1, 'a'); P(x + 2, 13, 1, 1, 'Z');
+      P(x, 14, 1, 10, '4'); P(x + 1, 14, 1, 10, 'q'); P(x + 2, 14, 1, 10, 'W');
+      P(x, 24, 3, 1, 's'); P(x + 2, 24, 1, 1, 'q');
+    }
+
+    /* rotes Banner mit goldenem Zeichen im Eingang */
+    P(14, 13, 4, 1, 'A');
+    P(14, 14, 4, 8, 'm'); P(14, 14, 1, 8, 'M');
+    P(15, 16, 2, 2, 'a'); P(16, 16, 1, 1, 'Z');
+    P(15, 19, 2, 1, 'a');
+    P(14, 22, 1, 1, 'M'); P(17, 22, 1, 1, 'm');             // Schwalbenschwanz
+
+    /* drei Stufen */
+    P(4, 25, 24, 1, 'W'); P(4, 25, 3, 1, 'q');
+    P(3, 26, 26, 1, 'q'); P(3, 26, 3, 1, '4');
+    P(2, 27, 28, 1, '4'); P(2, 27, 3, 1, '5');
+
+    /* dunkler Umriss um alles */
+    const voll = (x, y) => x >= 0 && y >= 0 && x < N && y < N && r[y][x] !== '' && r[y][x] !== 'k';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (r[y][x] === '' && (voll(x - 1, y) || voll(x + 1, y) || voll(x, y - 1) || voll(x, y + 1))) r[y][x] = 'k';
+    }
+    return r;
+  }
+
+  /** Zeichnet das Icon randlos in eine Leinwand beliebiger Größe. */
+  function zeichneIcon(l) {
+    const c = l.getContext('2d');
+    const b = l.width, h = l.height;
+    const k = Math.max(1, Math.floor(Math.min(b, h) / N));     // ganzzahlige Vergrößerung
+    const ox = Math.floor((b - N * k) / 2), oy = Math.floor((h - N * k) / 2);
+    c.fillStyle = PAL.m;
+    c.fillRect(0, 0, b, h);
+    c.fillStyle = PAL.M;
+    c.fillRect(0, oy + BODEN * k, b, h);
+    const r = maleRaster();
+    /* Schatten des Tempels auf dem Boden: fällt nach links unten (Licht von oben rechts) */
+    c.fillStyle = PAL.k;
+    c.fillRect(ox + 0 * k, oy + BODEN * k, 29 * k, k);
+    c.fillRect(ox - 1 * k, oy + (BODEN + 1) * k, 22 * k, k);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (r[y][x] === '') continue;
+      c.fillStyle = PAL[r[y][x]];
+      c.fillRect(ox + x * k, oy + y * k, k, k);
+    }
+  }
+
+  const p = new URLSearchParams(location.search);
+  const haupt = document.getElementById('icon');
+  if (p.has('probe')) {
+    /* Probe: so sieht es auf dem Home-Bildschirm aus (runde Ecken wie beim iPhone), groß und klein */
+    document.body.style.background = '#243f2a';
+    document.body.style.overflow = 'auto';
+    haupt.remove();
+    const reihe = document.createElement('div');
+    reihe.style.cssText = 'display:flex;gap:24px;align-items:flex-end;padding:24px;flex-wrap:wrap';
+    for (const [pixel, anzeige] of [[512, 256], [192, 96], [180, 60], [180, 40], [192, 32]]) {
+      const l = document.createElement('canvas');
+      l.width = l.height = pixel;
+      zeichneIcon(l);
+      l.style.cssText = 'width:' + anzeige + 'px;height:' + anzeige + 'px;border-radius:22.5%;image-rendering:auto';
+      reihe.append(l);
+    }
+    document.body.append(reihe);
+  } else {
+    /* Das Fenster bekommt seine Größe manchmal erst kurz nach dem Laden: bei jeder Änderung neu zeichnen */
+    const neu = () => {
+      const fest = Number(p.get('g')) || 0;
+      const b = fest || document.documentElement.clientWidth, h = fest || document.documentElement.clientHeight;
+      if (haupt.width === b && haupt.height === h) return;
+      haupt.width = b;
+      haupt.height = h;
+      zeichneIcon(haupt);
+    };
+    neu();
+    addEventListener('resize', neu);
+    setInterval(neu, 100);
+  }
+</script>
+</body>
+</html>

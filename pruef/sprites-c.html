@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Sprites C</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  #blatt { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 3px; }
+  figcaption { text-shadow: 0 1px 0 #243f2a; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="blatt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt der Gruppe C (Handwerksbetriebe): zeigt die Sprites mit einer Figur als Maßstab und mit ihrer Bewegung.
+     ?typ=muehle,schmied      nur diese Typen (ohne Angabe: alle zehn)
+     &t=0,3,6                 Zeitpunkte der Bewegung in Sekunden – der Betrieb „läuft“ dann (ohne Angabe: ruhendes Bild)
+     &zoom=4                  Vergrößerung (Standard 4)
+     &grund=g                 Hintergrund als Palettenzeichen oder Hex ohne #
+     &figur=0                 Maßstab-Figur weglassen
+     &raster=1                Grundfläche und erlaubten Zeichenbereich als Rahmen einzeichnen
+     &licht=1                 die Lichtpunkte für die Nacht als Kreise einzeichnen */
+  import '../src/grafik/sprites/gruppe-c.js';
+  import { holeSprite, spriteArt } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { spr } from '../src/grafik/pixel.js';
+
+  const ALLE = ['muehle', 'baeckerei', 'saegewerk', 'steinmetz', 'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner'];
+  const FIGUR = [
+    '..kkkkkkkk..', '.knnnnnnnnk.', '.knnnnnnffk.', '.knnnfffffk.', '.knnffffkfk.', '.knnffffkfk.', '.knfffffffk.',
+    '.kkFfffffFk.', '..kkkkkkkk..', '..kttttttk..', '..kttTTttk..', '..kttTTttk..', '..kbbffbbk..', '..ktttttTk..',
+    '.kffk.kffk..', '.kbbk.kbbk..', '.kkkk.kkkk..'
+  ];
+
+  const q = new URLSearchParams(location.search);
+  const zoom = Number(q.get('zoom') || 4);
+  const grund = q.get('grund');
+  if (grund) document.body.style.background = PAL[grund] || '#' + grund;
+  const typen = q.get('typ') ? q.get('typ').split(',') : ALLE;
+  const zeiten = q.get('t') ? q.get('t').split(',').map(Number) : [null];
+  const blatt = document.getElementById('blatt');
+
+  for (const typ of typen) {
+    const def = GEBAEUDE[typ];
+    const art = spriteArt(typ);
+    for (const t of zeiten) {
+      const geb = { id: 1, typ, stufe: 1, status: 'aktiv' };
+      /* z = null heißt für die Gruppe C: Der Betrieb läuft (Rauch, Glut, Bewegung). */
+      const variante = t !== null && art?.variante ? String(art.variante(geb, null)) : '';
+      const s = holeSprite(typ, 1, variante);
+      const luft = 22, seite = 4, unten = 12;                 // Luft oben für den Rauch
+      const l = document.createElement('canvas');
+      l.width = (s.bild.width + seite * 2) * zoom; l.height = (s.bild.height + luft + unten) * zoom;
+      const c = l.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.scale(zoom, zoom);
+      c.translate(seite + s.ox, luft + s.oy);                 // Ursprung = linke obere Ecke der Grundfläche
+      c.drawImage(s.bild, -s.ox, -s.oy);
+      if (q.get('raster')) {
+        c.fillStyle = 'rgba(255,255,255,0.5)';
+        c.fillRect(0, 0, def.b * 32, 1); c.fillRect(0, def.t * 32 - 1, def.b * 32, 1); c.fillRect(0, 0, 1, def.t * 32); c.fillRect(def.b * 32 - 1, 0, 1, def.t * 32);
+        c.fillStyle = 'rgba(255,60,60,0.6)';
+        const B = s.bild.width, H = s.bild.height;
+        c.fillRect(-s.ox, -s.oy, B, 1); c.fillRect(-s.ox, H - s.oy - 1, B, 1); c.fillRect(-s.ox, -s.oy, 1, H); c.fillRect(B - s.ox - 1, -s.oy, 1, H);
+      }
+      if (t !== null && art?.animation) art.animation(c, geb, t, null);
+      if (q.get('licht')) {
+        const lichter = typeof art?.licht === 'function' ? art.licht(geb, null) : art?.licht || [];
+        c.strokeStyle = 'rgba(255,240,120,0.9)'; c.lineWidth = 0.5;
+        for (const li of lichter) { c.beginPath(); c.arc(li.x, li.y, li.r, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.fillRect(li.x, li.y, 1, 1); }
+      }
+      if (q.get('figur') !== '0') spr(c, FIGUR, def.b * 32 + s.ox - 10, def.t * 32 - 26);   // steht rechts daneben
+      const f = document.createElement('figure');
+      f.append(l);
+      const u = document.createElement('figcaption');
+      u.textContent = typ + (t !== null ? ' · läuft · t=' + t : ' · ruht');
+      f.append(u);
+      blatt.append(f);
+    }
+  }
+</script>
+</body>
+</html>

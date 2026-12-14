@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Boden, Schatten, Licht</title>
+<style>
+  body { margin: 0; background: #243f2a; font: 13px/1.5 monospace; color: #fff; }
+  #bericht { white-space: pre-wrap; margin: 0; padding: 8px 12px; background: rgba(0, 0, 0, .55); }
+  canvas { image-rendering: pixelated; display: block; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<pre id="bericht"></pre>
+<canvas id="bild"></canvas>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt des Welt-Teams. Prüft selbst und schreibt das Ergebnis oben hin (Abweichungen zusätzlich ins rote Fehlerfeld):
+       1. Kacheln tauschen: Nach Wegebau, Abriss und neuen Gebäuden muss der Boden genau so aussehen wie frisch gemalt.
+       2. Schatten liegen unter den Gebäuden: Über dem Bild eines Gebäudes darf der Schatten nichts verändern.
+       3. Zeiten: wie lange der Grund braucht und was Boden, Natur, Schatten und Licht je Bild kosten.
+     Zusätze:  ?zoom=2   Vergrößerung des Bildes unten · &takte=2000   Tageszeit · &x=26&y=28   Bildmitte (Kachel)
+               &szene=voll|mauer|wegmauer   Prüfszene (wegmauer: Straße an Steinmauer) ·&ohne   nur das Bild, keine Prüfungen */
+  import { KACHEL, KARTE } from '../src/kern/konstanten.js';
+  import { neuerZustand, erzeugeGebaeude, geaendert } from '../src/kern/zustand.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { kamera } from '../src/ui/kamera.js';
+  import '../src/grafik/sprites/alle.js';
+  import { holeSpriteFuer } from '../src/grafik/sprites/register.js';
+  import { zeichneBoden, naturObjekte } from '../src/grafik/boden.js';
+  import { zeichneSchatten, zeichneLicht } from '../src/grafik/licht.js';
+  import { SZENEN } from './szenen.js';
+
+  const p = new URLSearchParams(location.search);
+  const zoom = Number(p.get('zoom') || 2);
+  const bericht = document.getElementById('bericht');
+  const sag = text => { bericht.textContent += text + '\n'; };
+  const WELT = KARTE * KACHEL;
+
+  /* eigene Szene: Straße direkt an Steinmauer, Turm und Tor (Pflaster und Quader müssen klar verschieden sein) */
+  const EIGENE_SZENEN = {
+    wegmauer(z) {
+      z.forum.stufe = 3;
+      for (let x = 15; x <= 25; x++) if (x !== 20) erzeugeGebaeude(z, 'steinmauer', x, 34, 'aktiv');
+      erzeugeGebaeude(z, 'tor', 20, 34, 'aktiv');
+      erzeugeGebaeude(z, 'wachturm', 26, 33, 'aktiv');
+      for (let x = 14; x <= 27; x++) z.wege[x + ',35'] = 1;
+      for (let x = 14; x <= 25; x++) z.wege[x + ',33'] = 1;
+      for (let y = 29; y <= 32; y++) z.wege['20,' + y] = 1;
+      for (let y = 36; y <= 38; y++) z.wege['20,' + y] = 1;
+      geaendert(z);
+    }
+  };
+  const z = neuerZustand();
+  if (p.get('szene')) (EIGENE_SZENEN[p.get('szene')] || SZENEN[p.get('szene')])?.(z);
+  z.zeit.takt += Number(p.get('takte') || 300);
+
+  /* ganze Karte in eine Leinwand zeichnen und als Zahlenfeld zurückgeben */
+  const ganz = document.createElement('canvas');
+  ganz.width = ganz.height = WELT;
+  const gc = ganz.getContext('2d', { willReadFrequently: true });
+  const alles = { x0: 0, y0: 0, x1: WELT, y1: WELT };
+  function bodenBild() {
+    gc.setTransform(1, 0, 0, 1, 0, 0);
+    zeichneBoden(gc, z, alles, 0);
+    return new Uint32Array(gc.getImageData(0, 0, WELT, WELT).data.buffer.slice(0));
+  }
+  function unterschiede(a, b) { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; }
+  function frisch() { const s = z.forum.stufe; z.forum.stufe = s === 1 ? 2 : 1; bodenBild(); z.forum.stufe = s; return bodenBild(); }
+
+  if (!p.has('ohne')) {
+    /* ---- 1. Kacheln tauschen ---- */
+    let t0 = performance.now();
+    const start = bodenBild();
+    sag('Grund malen (Start): ' + Math.round(performance.now() - t0) + ' ms');
+    const schritte = [
+      ['Weg legen (Reihe)', () => { for (let x = 18; x <= 24; x++) z.wege[x + ',31'] = 1; }],
+      ['Weg legen (Kreuzung, Ecke)', () => { for (let y = 29; y <= 34; y++) z.wege['20,' + y] = 1; z.wege['21,34'] = 1; }],
+      ['Weg entfernen', () => { delete z.wege['22,31']; delete z.wege['26,30']; }],
+      ['Haus bauen (Trampelpfad)', () => { erzeugeGebaeude(z, 'haus', 30, 31, 'aktiv'); }],
+      ['Tor in Mauer mit Weg', () => { for (let x = 17; x <= 23; x++) if (x !== 20) erzeugeGebaeude(z, 'palisade', x, 35, 'aktiv'); erzeugeGebaeude(z, 'tor', 20, 35, 'aktiv'); }],
+      ['Gebäude abreißen', () => { z.gebaeude = z.gebaeude.filter(g => g.typ !== 'lager'); }]
+    ];
+    let vorher = start;
+    for (const [name, tu] of schritte) {
+      tu(); geaendert(z);
+      t0 = performance.now();
+      const getauscht = bodenBild();
+      const dauer = performance.now() - t0;
+      const neu = frisch();
+      const falsch = unterschiede(getauscht, neu), anders = unterschiede(getauscht, vorher);
+      sag((falsch ? 'FALSCH ' : 'gut    ') + name + ': ' + anders + ' Pixel geändert, ' + falsch + ' weichen vom frischen Bild ab (' + Math.round(dauer) + ' ms mit Auslesen)');
+      if (falsch) console.error('Kacheltausch weicht ab: ' + name + ' (' + falsch + ' Pixel)');
+      if (!anders && !p.get('szene')) console.error('Kacheltausch ohne Wirkung: ' + name);   // in Szenen kann der Weg schon liegen
+      vorher = neu;
+    }
+
+    /* ---- 2. Schatten nur auf dem Boden ---- */
+    {
+      const boden = bodenBild();
+      gc.setTransform(1, 0, 0, 1, 0, 0);
+      const hoch = [];
+      for (const geb of z.gebaeude) {
+        const def = GEBAEUDE[geb.typ];
+        if (def.flach) continue;
+        hoch.push({ geb, def, sprite: holeSpriteFuer(geb, z), x: geb.x * KACHEL, y: geb.y * KACHEL, fuss: (geb.y + def.t) * KACHEL });
+      }
+      zeichneSchatten(gc, z, alles, 0, hoch);
+      gc.setTransform(1, 0, 0, 1, 0, 0); gc.globalAlpha = 1; gc.globalCompositeOperation = 'source-over'; gc.imageSmoothingEnabled = false;
+      const mitSchatten = new Uint32Array(gc.getImageData(0, 0, WELT, WELT).data.buffer.slice(0));
+      hoch.sort((a, b) => a.fuss - b.fuss);
+      for (const o of hoch) gc.drawImage(o.sprite.bild, o.x - o.sprite.ox, o.y - o.sprite.oy);
+      const fertig = new Uint32Array(gc.getImageData(0, 0, WELT, WELT).data.buffer.slice(0));
+      /* Vergleich: dieselben Gebäude auf dem Boden OHNE Schatten. Wo ein Gebäude deckend gemalt ist, muss beides gleich sein. */
+      gc.putImageData(new ImageData(new Uint8ClampedArray(boden.buffer.slice(0)), WELT, WELT), 0, 0);
+      for (const o of hoch) gc.drawImage(o.sprite.bild, o.x - o.sprite.ox, o.y - o.sprite.oy);
+      const ohne = new Uint32Array(gc.getImageData(0, 0, WELT, WELT).data.buffer.slice(0));
+      let schattenPixel = 0, aufGebaeude = 0, gebaeudePixel = 0;
+      const maske = document.createElement('canvas'); maske.width = maske.height = WELT;
+      const mc = maske.getContext('2d', { willReadFrequently: true });
+      for (const o of hoch) mc.drawImage(o.sprite.bild, o.x - o.sprite.ox, o.y - o.sprite.oy);
+      const deckend = mc.getImageData(0, 0, WELT, WELT).data;
+      for (let i = 0; i < boden.length; i++) {
+        if (mitSchatten[i] !== boden[i]) schattenPixel++;
+        if (deckend[i * 4 + 3] === 255) { gebaeudePixel++; if (fertig[i] !== ohne[i]) aufGebaeude++; }
+      }
+      sag((aufGebaeude ? 'FALSCH ' : 'gut    ') + 'Schatten: ' + schattenPixel + ' Bodenpixel im Schatten, ' + aufGebaeude + ' von ' + gebaeudePixel + ' Gebäudepixeln verändert (muss 0 sein)');
+      if (aufGebaeude) console.error('Schatten liegt auf Gebäuden: ' + aufGebaeude + ' Pixel');
+      if (!schattenPixel) console.error('Es wurde gar kein Schatten gezeichnet');
+    }
+
+    /* ---- 3. Zeiten je Bild (iPhone-Größe 1170×2532, ohne Grafikkarte gemessen – am Gerät schneller) ---- */
+    {
+      const probe = document.createElement('canvas'); probe.width = 1170; probe.height = 2532;
+      const c = probe.getContext('2d', { alpha: false });
+      for (const zo of [2, 3]) {
+        kamera.zoom = zo;
+        const mx = 26 * KACHEL, my = 30 * KACHEL, hb = probe.width / 2 / zo, hh = probe.height / 2 / zo;
+        const sicht = { x0: mx - hb, y0: my - hh, x1: mx + hb, y1: my + hh };
+        const setze = () => { c.setTransform(zo, 0, 0, zo, Math.round(probe.width / 2 - mx * zo), Math.round(probe.height / 2 - my * zo)); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false; };
+        const hoch = z.gebaeude.filter(g => !GEBAEUDE[g.typ].flach).map(geb => ({ geb, def: GEBAEUDE[geb.typ], sprite: holeSpriteFuer(geb, z), x: geb.x * KACHEL, y: geb.y * KACHEL }));
+        const miss = (fn, n = 40) => { setze(); fn(0); const t = performance.now(); for (let i = 0; i < n; i++) { setze(); fn(i); } c.getImageData(0, 0, 1, 1); return ((performance.now() - t) / n).toFixed(2); };
+        const takt = z.zeit.takt;
+        const boden = miss(i => zeichneBoden(c, z, sicht, i / 60));
+        let zahl = 0;
+        const natur = miss(i => { const l = naturObjekte(z, sicht); zahl = l.length; for (const o of l) o.zeichne(c, i / 60); });
+        const schatten = miss(i => zeichneSchatten(c, z, sicht, i / 60, hoch));
+        const lichtTag = miss(i => zeichneLicht(c, z, sicht, i * 3, hoch));
+        z.zeit.takt = takt - (takt % 2400) + 2100;
+        const lichtNacht = miss(i => zeichneLicht(c, z, sicht, i * 3, hoch));
+        /* Schatten neu backen: nach einer Änderung (nur Gebäude) und in der Dämmerung (auch die Natur, weil die Schatten länger werden) */
+        z.zeit.takt = takt;
+        const backGeb = miss(() => { geaendert(z); zeichneSchatten(c, z, sicht, 0, hoch); }, 8);
+        let schritt = 0;
+        const backAlles = miss(() => { z.zeit.takt = takt - (takt % 2400) + 1640 + (schritt++ % 2) * 40; zeichneSchatten(c, z, sicht, 0, hoch); }, 8);
+        z.zeit.takt = takt;
+        sag('Zoom ' + zo + ' je Bild: Boden ' + boden + ' ms · Natur ' + natur + ' ms (' + zahl + ' Dinge) · Schatten ' + schatten + ' ms · Licht am Tag ' + lichtTag + ' ms · Licht in der Nacht ' + lichtNacht + ' ms · Schatten neu backen: Gebäude ' + backGeb + ' ms, Dämmerung ' + backAlles + ' ms');
+      }
+    }
+    sag('fertig');
+  }
+
+  /* ---- Bild zum Ansehen: Boden, Schatten, Gebäude und Natur nach Tiefe, Licht ---- */
+  {
+    const l = document.getElementById('bild');
+    l.width = innerWidth; l.height = Math.max(300, innerHeight - bericht.offsetHeight);
+    const c = l.getContext('2d', { alpha: false });
+    kamera.zoom = zoom;
+    const mx = (Number(p.get('x') || 26) + 0.5) * KACHEL, my = (Number(p.get('y') || 29) + 0.5) * KACHEL;
+    const hb = l.width / 2 / zoom, hh = l.height / 2 / zoom;
+    const sicht = { x0: mx - hb, y0: my - hh, x1: mx + hb, y1: my + hh };
+    const setze = () => { c.setTransform(zoom, 0, 0, zoom, Math.round(l.width / 2 - mx * zoom), Math.round(l.height / 2 - my * zoom)); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false; };
+    const flach = [], hoch = [];
+    for (const geb of z.gebaeude) {
+      const def = GEBAEUDE[geb.typ];
+      (def.flach ? flach : hoch).push({ geb, def, sprite: holeSpriteFuer(geb, z), x: geb.x * KACHEL, y: geb.y * KACHEL, fuss: (geb.y + def.t) * KACHEL });
+    }
+    setze(); zeichneBoden(c, z, sicht, 0);
+    for (const o of flach) c.drawImage(o.sprite.bild, o.x - o.sprite.ox, o.y - o.sprite.oy);
+    setze(); zeichneSchatten(c, z, sicht, 0, hoch);
+    setze();
+    const liste = hoch.map(o => ({ y: o.fuss, zeichne: cc => cc.drawImage(o.sprite.bild, o.x - o.sprite.ox, o.y - o.sprite.oy) })).concat(naturObjekte(z, sicht));
+    liste.sort((a, b) => a.y - b.y);
+    for (const o of liste) o.zeichne(c, 0);
+    setze(); zeichneLicht(c, z, sicht, Number(p.get('t') || 0), hoch.concat(flach));
+  }
+</script>
+</body>
+</html>

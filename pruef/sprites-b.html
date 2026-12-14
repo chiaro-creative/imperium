@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Sprites B (Felder und Rohstoff-Betriebe)</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  #blatt { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 3px; }
+  figcaption { text-shadow: 0 1px 0 #243f2a; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="blatt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt der Gruppe B: zeigt die Sprites mit einer Figur als Maßstab (12 × 17) und mit ihrer Bewegung.
+     ?typ=weizenfeld,mine     nur diese Typen (ohne Angabe: alle der Gruppe B)
+     &variante=leer,w1,reif   Varianten (ohne Angabe: bei Feldern alle Wachstumsbilder, sonst '').
+                              Felder: leer | w1 | w2 | reif, dazu -sommer oder -herbst, oder winter.
+                              Betriebe: '' (Frühling) | sommer | herbst | winter
+     &t=0,3,6                 Zeitpunkte der Bewegung in Sekunden (ohne Angabe: keine Bewegung)
+     &zoom=4                  Vergrößerung (Standard 4)
+     &grund=g                 Hintergrund als Palettenzeichen oder Hex ohne #
+     &figur=0                 Maßstab-Figur weglassen
+     &raster=1                Grundfläche als Rahmen einzeichnen */
+  import '../src/grafik/sprites/gruppe-b.js';
+  import { holeSprite, spriteArt } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { spr } from '../src/grafik/pixel.js';
+
+  const FELDER = ['weizenfeld', 'weinberg', 'olivenhain'];
+  const ALLE = [...FELDER, 'holzfaeller', 'steinbruch', 'lehmgrube', 'mine'];
+  const FIGUR = [
+    '..kkkkkkkk..', '.knnnnnnnnk.', '.knnnnnnffk.', '.knnnfffffk.', '.knnffffkfk.', '.knnffffkfk.', '.knfffffffk.',
+    '.kkFfffffFk.', '..kkkkkkkk..', '..kttttttk..', '..kttTTttk..', '..kttTTttk..', '..kbbffbbk..', '..ktttttTk..',
+    '.kffk.kffk..', '.kbbk.kbbk..', '.kkkk.kkkk..'
+  ];
+
+  const q = new URLSearchParams(location.search);
+  const zoom = Number(q.get('zoom') || 4);
+  const grund = q.get('grund');
+  if (grund) document.body.style.background = PAL[grund] || '#' + grund;
+  const typen = q.get('typ') ? q.get('typ').split(',') : ALLE;
+  const zeiten = q.get('t') ? q.get('t').split(',').map(Number) : [null];
+  const blatt = document.getElementById('blatt');
+
+  for (const typ of typen) {
+    const def = GEBAEUDE[typ];
+    const art = spriteArt(typ);
+    const varianten = q.get('variante') !== null ? q.get('variante').split(',')
+      : FELDER.includes(typ) ? ['leer', 'w1', 'w2', 'reif', 'winter'] : [''];
+    for (const variante of varianten) for (const t of zeiten) {
+      /* Läuft die Bewegung, zeigt der Steinbruch das Bild ohne feste Last (wie im Spiel). */
+      const v = t !== null && typ === 'steinbruch' ? 'frei' + variante : variante;
+      const s = holeSprite(typ, 1, v);
+      const rand = 10, unten = 14;
+      const l = document.createElement('canvas');
+      l.width = (s.bild.width + rand * 2) * zoom; l.height = (s.bild.height + rand + unten) * zoom;
+      const c = l.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.scale(zoom, zoom);
+      c.translate(rand + s.ox, rand + s.oy);            // Ursprung = linke obere Ecke der Grundfläche
+      if (q.get('raster')) { c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, 0, def.b * 32, 1); c.fillRect(0, def.t * 32 - 1, def.b * 32, 1); c.fillRect(0, 0, 1, def.t * 32); c.fillRect(def.b * 32 - 1, 0, 1, def.t * 32); }
+      c.drawImage(s.bild, -s.ox, -s.oy);
+      if (t !== null && art?.animation) art.animation(c, { id: 1, typ }, t, null);
+      if (q.get('figur') !== '0') spr(c, FIGUR, def.b * 16 + 10, def.t * 32 - 6);   // steht vor der Tür
+      const f = document.createElement('figure');
+      f.append(l);
+      const u = document.createElement('figcaption');
+      u.textContent = typ + (v ? ' · ' + v : '') + (t !== null ? ' · t=' + t : '');
+      f.append(u);
+      blatt.append(f);
+    }
+  }
+</script>
+</body>
+</html>

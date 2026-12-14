@@ -1,0 +1,32 @@
+/* Ein Takt des ganzen Spiels. Reine Spiellogik ohne Browser – läuft auch in Node (Tests, Balance-Läufe). */
+
+import { taktZeit, kannSchlafen, takteBisMorgen } from './zeit.js';
+import { bus } from './bus.js';
+import { taktBauen } from '../dorf/bauen.js';
+import { taktProduktion } from '../dorf/produktion.js';
+import { taktMilitaer } from '../dorf/militaer.js';
+import { taktEinwohner } from '../dorf/einwohner.js';
+import { taktZufriedenheit } from '../dorf/zufriedenheit.js';
+import { taktAuftraege } from '../dorf/auftraege.js';
+
+/** Genau ein Takt (1/10 Sekunde Spielzeit). Reihenfolge ist fest. */
+export function spielTakt(z) {
+  taktZeit(z);
+  taktBauen(z);
+  taktProduktion(z);
+  taktMilitaer(z);
+  taktEinwohner(z);
+  taktZufriedenheit(z);
+  taktAuftraege(z);
+}
+
+/** Mehrere Takte am Stück (Tests, Balance, Schlafen). */
+export function spuleVor(z, takte) { for (let i = 0; i < takte; i++) spielTakt(z); }
+
+/** „Schlafen gehen“: springt zum nächsten Morgen. Die Nacht wird dabei normal durchgerechnet. */
+export function schlafeBisMorgen(z) {
+  if (!kannSchlafen(z)) return { ok: false, grund: 'noch-nicht-abend' };
+  spuleVor(z, takteBisMorgen(z));
+  bus.melde('geschlafen', {});
+  return { ok: true };
+}

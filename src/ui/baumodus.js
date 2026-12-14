@@ -1,0 +1,984 @@
+/* Baumodi: Bauen (mit Weiterbauen), Linien (Mauern, Gräben, Straßen), Straße entfernen, Abreißen, Versetzen.
+   Vertrag: ARCHITEKTUR.md 5.11. Gehört Bedienung A.
+
+   So hängt es zusammen:
+   - Bedienung B schaltet einen Modus ein: setzeUi({ modus: 'bauen', bauTyp: 'haus' }) usw.
+   - Dieses Modul hört auf 'ui-geaendert', zeigt unten die Bauleiste und schreibt in ui.vorschau, was die Welt
+     als Geist zeigen soll (render-dorf.js zeichnet Raster und Geist).
+   - Finger und Maus kommen über eingabe.js an: Sie fragt bauGeste (unten), ob eine Geste dem Baumodus gehört.
+   - Gebaut wird NUR über den Knopf „Bauen“ (oder die Eingabetaste am PC), nie beim Ziehen oder Tippen.
+
+   Arten eines Modus (siehe art()):
+     'geist'     bauen mit einem einzelnen Gebäude: Geist ziehen oder auf eine Kachel tippen
+     'linie'     bauen mit ziehbarem Typ (Palisade, Steinmauer, Graben) und Modus 'weg': eine gerade Linie ziehen
+     'abriss'    Gebäude (oder Straße) antippen, rot markiert, „Abreißen“
+     'versetzen' wie 'geist', mit dem Bild des vorhandenen Gebäudes
+
+   Texte: alle über text() aus texte.js (Bedienung B). Fehlt ein Schlüssel, gelten die Rückfall-Worte hier unten. */
+
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import { WAREN } from '../daten/waren.js';
+import { REGELN } from '../daten/regeln.js';
+import { KACHEL } from '../kern/konstanten.js';
+import { bus } from '../kern/bus.js';
+import { spiel } from '../kern/aktuell.js';
+import { gebaeudeNachId } from '../kern/zustand.js';
+import { baufeld, gebaeudeAuf, hatWeg } from '../kern/raster.js';
+import { TAKTE_PRO_TAG } from '../kern/zeit.js';
+import {
+  kannBauen, baue, kannVersetzen, versetze, kannAbreissen, reisseAb,
+  kannWegLegen, legeWeg, kannWegEntfernen, entferneWeg
+} from '../dorf/bauen.js';
+import { menge, fehlt } from '../dorf/lager.js';
+import { text } from '../texte.js';
+import { symbolUrl, gebaeudeBild } from '../grafik/symbole.js';
+import { holeSpriteFuer, spriteArt } from '../grafik/sprites/register.js';
+import { ui, setzeUi, beendeModus } from './uizustand.js';
+import { kamera, kachelBei, schirmZuWelt, weltZuSchirm, zeige } from './kamera.js';
+
+const LINIE_MAX = 40;                         // längste Linie in Stücken (größtes Feld ist 28)
+
+/* ================================================================== Worte */
+
+/* Rückfall-Worte, falls texte.js (Bedienung B) einen Schlüssel nicht kennt. */
+const ERSATZ_GRUND = {
+  'unbekannt': 'Das gibt es nicht mehr.',
+  'forum-stufe': 'Erst ab Forum-Stufe {abForum}.',
+  'einmalig': 'Davon gibt es nur eines – es steht schon.',
+  'ausserhalb': 'Das liegt außerhalb deines Feldes.',
+  'belegt': 'Dort steht schon etwas.',
+  'zu-teuer': 'Es fehlen {fehlt}.',
+  'im-bau': 'Wird gerade gebaut, ausgebaut oder umgezogen.',
+  'nicht-moeglich': 'Das geht hier nicht.',
+  'forum': 'Das Forum kann man nicht abreißen.',
+  'spaeter': 'Kommt mit dem nächsten Meilenstein.',
+  'hoechste-stufe': 'Höchste Stufe erreicht.',
+  'kein-weg': 'Hier liegt keine Straße.',
+  'schon-weg': 'Hier liegt schon eine Straße.',
+  'lager-voll': 'Das Lager ist voll.'
+};
+
+const ERSATZ = {
+  'bauleiste.bauen': 'Bauen',
+  'bauleiste.abreissen': 'Abreißen',
+  'bauleiste.versetzen': 'Versetzen',
+  'bauleiste.entfernen': 'Entfernen',
+  'bauleiste.abbrechen': 'Abbrechen',
+  'bauleiste.fertig': 'Fertig',
+  'bauleiste.weg': 'Straße',
+  'bauleiste.legen': 'Legen',                     // Umschalter im Straßenmodus und Knopf zum Bestätigen
+  'bauleiste.umschalter': 'Straße legen oder entfernen',
+  'bauleiste.abriss-titel': 'Abreißen',
+  'bauleiste.passt': 'Passt hierhin.',
+  'bauleiste.passt-strasse': 'Passt. Tipp: Mit Straße daneben arbeitet es schneller.',
+  'bauleiste.strasse-weg': 'Passt – aber die Straße darunter verschwindet.',
+  'bauleiste.ziehe-geist': 'Ziehe den Bau an seinen Platz oder tippe auf eine Stelle.',
+  'bauleiste.ziehe-linie': 'Ziehe mit dem Finger eine gerade Linie. Verschieben mit zwei Fingern.',
+  'bauleiste.ziehe-linie-maus': 'Ziehe mit der Maus eine gerade Linie. Verschieben mit der rechten Maustaste.',
+  'bauleiste.ziehe-entfernen': 'Ziehe über die Straße, die weg soll.',
+  'bauleiste.tippe-abriss': 'Tippe auf das Gebäude, das weg soll.',
+  'bauleiste.stueck': '{zahl} Stück',
+  'bauleiste.felder': '{zahl} Felder',
+  'bauleiste.gehen-nicht': '{zahl} davon gehen nicht: {grund}',
+  'bauleiste.schon-da': '{zahl} schon vorhanden',
+  'bauleiste.zurueck': 'Du bekommst zurück:',
+  'bauleiste.nichts-zurueck': 'Es kommt nichts zurück.',
+  'bauleiste.abriss-baustelle': 'Die Baustelle wird abgebrochen, alles kommt zurück.',
+  'bauleiste.weg-abriss': 'Die Straße verschwindet. Es kommt nichts zurück.',
+  'bauleiste.ziehe-versetzen': 'Ziehe das Gebäude an seinen neuen Platz.',
+  'bauleiste.ausfall': 'Fällt {dauer} aus.',
+  'bauleiste.ausfall-keiner': 'Steht sofort am neuen Platz.',
+  'bauleiste.saat-weg': 'Die Saat auf dem Feld geht verloren.',
+  'bauleiste.dauer-sofort': 'sofort',
+  'bauleiste.dauer-halber-tag': '½ Tag',
+  'bauleiste.dauer-tag': '1 Tag',
+  'bauleiste.dauer-tage': '{zahl} Tage',
+  'bauleiste.dauer-minuten': '(etwa {zahl} Minuten)',
+  'bauleiste.gebaut': 'Baustelle angelegt.',
+  'bauleiste.gebaut-linie': '{zahl} Stück angelegt.',
+  'bauleiste.weg-gelegt': '{zahl} Felder Straße gelegt.',
+  'bauleiste.weg-weg': '{zahl} Felder Straße entfernt.',
+  'bauleiste.abgerissen': 'Abgerissen.',
+  'bauleiste.kostenlos': 'kostenlos'
+};
+
+/** Text aus texte.js; kennt texte.js den Schlüssel nicht, gilt das Rückfall-Wort. */
+export function wort(schluessel, werte = {}) {
+  const s = text(schluessel, werte);
+  if (s !== schluessel) return s;
+  return ersetze(ERSATZ[schluessel] ?? schluessel, werte);
+}
+
+function ersetze(s, werte) {
+  for (const k in werte) s = s.split('{' + k + '}').join(String(werte[k]));
+  return s;
+}
+
+/** Waren als Text: { holz: 5, stein: 3 } → „5 Holz, 3 Stein“. */
+export function warenText(waren) {
+  return Object.keys(waren || {}).filter(w => waren[w] > 0)
+    .map(w => waren[w] + ' ' + (WAREN[w]?.name || w)).join(', ');
+}
+
+/** Absage der Spiellogik ({ ok: false, grund, … }) in Worten. */
+export function grundText(absage) {
+  if (!absage || absage.ok) return '';
+  const code = absage.grund || 'nicht-moeglich';
+  const werte = { fehlt: warenText(absage.fehlt), abForum: absage.abForum ?? '', grenze: absage.grenze ?? '' };
+  let schluessel = 'grund.' + code;
+  /* ohne Zahl lieber den kurzen Satz von Bedienung B, falls es ihn gibt */
+  if (code === 'forum-stufe' && !absage.abForum) schluessel = 'grund.forum-stufe-kurz';
+  if (code === 'zu-teuer' && !werte.fehlt) schluessel = 'grund.zu-teuer-kurz';
+  const s = text(schluessel, werte);
+  if (s !== schluessel) return s;
+  if (code === 'forum-stufe' && !absage.abForum) return 'Dafür muss das Forum höher sein.';
+  if (code === 'zu-teuer' && !werte.fehlt) return 'Dafür reichen die Waren nicht.';
+  return ersetze(ERSATZ_GRUND[code] || 'Das geht gerade nicht.', werte);
+}
+
+/** Wie lange ein Gebäude beim Versetzen ausfällt, in Worten. */
+export function dauerText(takte) {
+  if (!(takte > 0)) return wort('bauleiste.dauer-sofort');
+  const tage = takte / TAKTE_PRO_TAG;
+  const minuten = Math.max(1, Math.round(takte / 10 / 60));
+  let s;
+  if (Math.abs(tage - 0.5) < 0.01) s = wort('bauleiste.dauer-halber-tag');
+  else if (Math.abs(tage - 1) < 0.01) s = wort('bauleiste.dauer-tag');
+  else s = wort('bauleiste.dauer-tage', { zahl: String(Math.round(tage * 10) / 10).replace('.', ',') });
+  return s + ' ' + wort('bauleiste.dauer-minuten', { zahl: minuten });
+}
+
+/* ================================================================== reine Hilfen (ohne Browser, getestet) */
+
+/** Kacheln einer geraden Linie von a nach b: waagerecht oder senkrecht, je nachdem, wohin mehr gezogen wurde. */
+export function linieKacheln(ax, ay, bx, by, max = LINIE_MAX) {
+  const waagerecht = Math.abs(bx - ax) >= Math.abs(by - ay);
+  const liste = [];
+  if (waagerecht) {
+    const s = bx >= ax ? 1 : -1;
+    for (let x = ax; liste.length < max; x += s) { liste.push([x, ay]); if (x === bx) break; }
+  } else {
+    const s = by >= ay ? 1 : -1;
+    for (let y = ay; liste.length < max; y += s) { liste.push([ax, y]); if (y === by) break; }
+  }
+  return liste;
+}
+
+/** Plant eine Linie aus Stücken. typ = ziehbarer Gebäudetyp oder 'weg'; entfernen nur bei 'weg'.
+    Die Kosten zählen der Reihe nach zusammen: Was nicht mehr bezahlbar ist, wird rot ('zu-teuer').
+    Stücke, die schon genau so dastehen, bleiben grün, kosten aber nichts und zählen nicht mit.
+    → { teile, stuecke: [[x, y]] (die wirklich gebaut/entfernt werden), anzahl, kosten, schonDa,
+        fehler: { grund: n }, ersterFehler (Absage), fehlt (was für alle Stücke fehlt) } */
+export function planeLinie(z, typ, kacheln, entfernen = false) {
+  const weg = typ === 'weg';
+  const def = weg ? null : GEBAEUDE[typ];
+  const stueckKosten = weg ? (entfernen ? {} : REGELN.wegKosten) : (def?.kosten || {});
+  const imPlan = new Set(kacheln.map(([x, y]) => x + ',' + y));
+  const teile = [], stuecke = [], kosten = {}, fehler = {};
+  let schonDa = 0, ersterFehler = null, zuTeuer = 0;
+
+  for (const [x, y] of kacheln) {
+    if (weg && entfernen) {
+      /* Entfernen: nur Kacheln mit Straße zählen; sie werden rot markiert (sie verschwinden) */
+      if (kannWegEntfernen(z, x, y).ok) { teile.push({ typ: null, x, y, b: 1, t: 1, ok: false }); stuecke.push([x, y]); }
+      continue;
+    }
+    const p = weg ? kannWegLegen(z, x, y) : kannBauen(z, typ, x, y);
+    const da = gebaeudeAuf(z, x, y);
+    const teil = weg ? { typ: null, x, y, b: 1, t: 1, ok: true } : { typ, x, y, ok: true, variante: linienVariante(z, typ, x, y, imPlan) };
+    if (!p.ok && (weg ? p.grund === 'schon-weg' : (p.grund === 'belegt' && da && da.typ === typ))) {
+      schonDa++; teile.push(teil); continue;
+    }
+    if (!p.ok && p.grund !== 'zu-teuer') {
+      fehler[p.grund] = (fehler[p.grund] || 0) + 1;
+      ersterFehler ||= p;
+      teil.ok = false; teile.push(teil); continue;
+    }
+    /* Kosten der Reihe nach zusammenzählen */
+    let reicht = true;
+    for (const w in stueckKosten) if ((kosten[w] || 0) + stueckKosten[w] > menge(z, w)) reicht = false;
+    if (!reicht) {
+      zuTeuer++;
+      fehler['zu-teuer'] = (fehler['zu-teuer'] || 0) + 1;
+      teil.ok = false; teile.push(teil); continue;
+    }
+    for (const w in stueckKosten) kosten[w] = (kosten[w] || 0) + stueckKosten[w];
+    stuecke.push([x, y]);
+    teile.push(teil);
+  }
+
+  /* Was fehlt, damit alle möglichen Stücke gehen? */
+  let fehltAlle = {};
+  if (zuTeuer > 0) {
+    const bedarf = {};
+    for (const w in stueckKosten) bedarf[w] = stueckKosten[w] * (stuecke.length + zuTeuer);
+    fehltAlle = fehlt(z, bedarf);
+    const absage = { ok: false, grund: 'zu-teuer', fehlt: fehltAlle };
+    if (!ersterFehler) ersterFehler = absage;
+  }
+  return { teile, stuecke, anzahl: stuecke.length, kosten, schonDa, fehler, ersterFehler, fehlt: fehltAlle };
+}
+
+/* Mauern und Gräben in der Vorschau gleich verbunden zeigen (Maske 1 oben, 2 rechts, 4 unten, 8 links,
+   wie die Varianten der Sprites D). Nachbarn sind andere Stücke der Linie und vorhandene Mauern bzw. Gräben. */
+function linienVariante(z, typ, x, y, imPlan) {
+  const def = GEBAEUDE[typ];
+  if (!def || !def.ziehbar) return '';
+  const passt = (nx, ny) => {
+    if (imPlan.has(nx + ',' + ny)) return true;
+    const g = gebaeudeAuf(z, nx, ny);
+    if (!g) return false;
+    return typ === 'graben' ? g.typ === 'graben' : !!GEBAEUDE[g.typ]?.mauer;
+  };
+  let m = 0;
+  if (passt(x, y - 1)) m |= 1;
+  if (passt(x + 1, y)) m |= 2;
+  if (passt(x, y + 1)) m |= 4;
+  if (passt(x - 1, y)) m |= 8;
+  return String(m);
+}
+
+/** Schiebt eine Grundfläche b×t so, dass sie ganz im Baufeld liegt. */
+export function insFeld(z, x, y, b, t) {
+  const f = baufeld(z);
+  return {
+    x: Math.max(f.x0, Math.min(f.x1 - b + 1, x)),
+    y: Math.max(f.y0, Math.min(f.y1 - t + 1, y))
+  };
+}
+
+/** Nächster Platz um (x, y), an dem die Fläche frei ist. pruef(x, y) → Absage oder { ok }.
+    Zählt nur der Platz: Fehlen bloß Waren, ist der Platz trotzdem gut. Nichts gefunden → null. */
+export function findePlatz(z, x, y, pruef, radius = 8) {
+  let bester = null, besterAbstand = Infinity;
+  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+    const d = dx * dx + dy * dy + (dx < 0 ? 0.1 : 0) + (dy < 0 ? 0.05 : 0);   // bei Gleichstand rechts und unten zuerst
+    if (d >= besterAbstand) continue;
+    const p = pruef(x + dx, y + dy);
+    if (p.ok || (p.grund !== 'belegt' && p.grund !== 'ausserhalb' && p.grund !== 'nicht-moeglich')) {
+      bester = { x: x + dx, y: y + dy }; besterAbstand = d;
+    }
+  }
+  return bester;
+}
+
+/** Liegt eine Straße an einer Seite der Fläche? (wie hatWegAnschluss, aber für einen Geist ohne ID) */
+export function strasseDaneben(z, x, y, b, t) {
+  for (let dx = 0; dx < b; dx++) if (hatWeg(z, x + dx, y - 1) || hatWeg(z, x + dx, y + t)) return true;
+  for (let dy = 0; dy < t; dy++) if (hatWeg(z, x - 1, y + dy) || hatWeg(z, x + b, y + dy)) return true;
+  return false;
+}
+
+/** Liegt unter der Fläche Straße? (Sie verschwindet beim Bauen – baue() räumt sie weg.) */
+export function strasseUnter(z, x, y, b, t) {
+  for (let dy = 0; dy < t; dy++) for (let dx = 0; dx < b; dx++) if (hatWeg(z, x + dx, y + dy)) return true;
+  return false;
+}
+
+/* ================================================================== Gebäude unter dem Finger */
+
+const masken = new WeakMap();   // Sprite-Leinwand → Deckkraft je Pixel (einmal je Bild ausgelesen, nie je Bild der Schleife)
+
+function deckkraft(bild, x, y) {
+  if (x < 0 || y < 0 || x >= bild.width || y >= bild.height) return 0;
+  let m = masken.get(bild);
+  if (m === undefined) {
+    try { m = bild.getContext('2d').getImageData(0, 0, bild.width, bild.height).data; } catch { m = null; }
+    masken.set(bild, m);
+  }
+  if (!m) return 255;                           // ohne Maske zählt das ganze Rechteck
+  return m[(y * bild.width + x) * 4 + 3];
+}
+
+/** Das Gebäude unter einem Schirmpunkt (CSS-Pixel). Es zählt das ganze sichtbare Bild, nicht nur die
+    Grundfläche; vorn stehende zuerst, flache (Felder, Plätze) zuletzt. Ein paar Punkte daneben zählen auch
+    noch (Finger sind ungenau). Nichts → null. */
+export function gebaeudeBei(z, sx, sy, toleranz = 7) {
+  const w = schirmZuWelt(sx, sy);
+  const r = Math.max(1, toleranz * kamera.dpr / kamera.zoom);
+  const kandidaten = [];
+  for (const g of z.gebaeude) {
+    const def = GEBAEUDE[g.typ];
+    if (!def) continue;
+    let sp;
+    try { sp = holeSpriteFuer(g, z); } catch { continue; }
+    const x0 = g.x * KACHEL - sp.ox, y0 = g.y * KACHEL - sp.oy;
+    if (w.x < x0 - r || w.y < y0 - r || w.x >= x0 + sp.bild.width + r || w.y >= y0 + sp.bild.height + r) continue;
+    kandidaten.push({ g, bild: sp.bild, x0, y0, rang: (def.flach ? 0 : 1e6) + (g.y + def.t) * KACHEL });
+  }
+  kandidaten.sort((a, b) => b.rang - a.rang);
+  /* 1. genau auf einem sichtbaren Pixel */
+  for (const k of kandidaten) if (deckkraft(k.bild, Math.floor(w.x - k.x0), Math.floor(w.y - k.y0)) > 40) return k.g;
+  /* 2. auf der Grundfläche */
+  const g = gebaeudeAuf(z, Math.floor(w.x / KACHEL), Math.floor(w.y / KACHEL));
+  if (g) return g;
+  /* 3. knapp daneben */
+  const proben = [];
+  for (let n = 1; n <= 2; n++) for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    proben.push([Math.cos(a) * r * n / 2, Math.sin(a) * r * n / 2]);
+  }
+  for (const k of kandidaten) {
+    for (const [dx, dy] of proben) if (deckkraft(k.bild, Math.floor(w.x + dx - k.x0), Math.floor(w.y + dy - k.y0)) > 40) return k.g;
+  }
+  return null;
+}
+
+/* ================================================================== Zustand des Baumodus */
+
+const zu = {
+  schluessel: '',     // modus|bauTyp|versetzeId – ändert er sich, beginnt der Modus neu
+  geist: null,        // { x, y } linke obere Kachel des Geists ('geist', 'versetzen')
+  linie: null,        // { ax, ay, bx, by } die gezogene Linie ('linie')
+  linieVorher: null,  // Linie vor dem aktuellen Ziehen (für Abbruch bei zwei Fingern)
+  entfernen: false,   // Modus 'weg': Straße entfernen statt legen
+  markiert: null,     // 'abriss': { id } oder { weg: [x, y] }
+  griff: null,        // beim Ziehen: { dx, dy } Abstand Finger–Geist in Weltpixeln, oder 'linie'
+  plan: null,         // was die Leiste zeigt (aus plane())
+  rueck: null,        // kurze Rückmeldung nach einer Aktion { text, art }
+  rueckBis: 0,
+  gebaut: 0,          // wie oft in diesem Modus schon gebaut wurde (Knopf heißt dann „Fertig“)
+  maus: false,        // zuletzt mit der Maus bedient (andere Hinweise)
+  bewegt: false       // Geist schon einmal bewegt? Vorher zeigt die Leiste, wie es geht
+};
+
+let uiEl = null, leiste = null, el = {};
+let letzteVorschau = 'null';
+
+/** Welche Art von Bedienung der laufende Modus braucht (oder null im Normalzustand). */
+function art() {
+  if (ui.modus === 'bauen') {
+    const def = GEBAEUDE[ui.bauTyp];
+    if (!def) return null;
+    return def.ziehbar ? 'linie' : 'geist';
+  }
+  if (ui.modus === 'weg') return 'linie';
+  if (ui.modus === 'abriss') return 'abriss';
+  if (ui.modus === 'versetzen') return 'versetzen';
+  return null;
+}
+
+/** Typ, Größe und Stufe dessen, was gerade gesetzt wird ('geist', 'versetzen'). */
+function geistInfo(z) {
+  if (ui.modus === 'versetzen') {
+    const g = gebaeudeNachId(z, ui.versetzeId);
+    if (!g) return null;
+    const def = GEBAEUDE[g.typ];
+    return { typ: g.typ, b: def.b, t: def.t, stufe: g.stufe || 1, g };
+  }
+  const def = GEBAEUDE[ui.bauTyp];
+  return def ? { typ: ui.bauTyp, b: def.b, t: def.t, stufe: 1, g: null } : null;
+}
+
+function linienTyp() { return ui.modus === 'weg' ? 'weg' : ui.bauTyp; }
+
+/* ================================================================== Gesten (von eingabe.js aufgerufen) */
+
+export const bauGeste = {
+  /** Läuft ein Baumodus? */
+  aktiv() { return ui.modus !== 'normal' && art() !== null; },
+
+  /** Im Linienmodus zieht ein Finger Linien; die Karte verschiebt man mit zwei Fingern. */
+  linienModus() { return art() === 'linie'; },
+
+  /** Steht der Mauszeiger über dem Geist? (nur für den Mauszeiger am PC) */
+  ueberGeist(sx, sy) {
+    const a = art();
+    return (a === 'geist' || a === 'versetzen') && !!spiel.z && trifftGeist(spiel.z, sx, sy);
+  },
+
+  /** Läuft gerade ein Ziehen, das dem Baumodus gehört? */
+  ziehtGerade() { return zu.griff !== null; },
+
+  /** Ein Finger (oder die linke Maustaste) beginnt zu ziehen, Startpunkt sx, sy. Gibt true zurück, wenn der Baumodus
+      das Ziehen übernimmt (Geist ziehen, Linie ziehen) – sonst verschiebt eingabe.js die Karte. */
+  beginne(sx, sy, maus = false) {
+    zu.maus = maus;
+    const a = art(), z = spiel.z;
+    if (a === 'geist' || a === 'versetzen') {
+      if (!zu.geist || !trifftGeist(z, sx, sy)) return false;
+      const w = schirmZuWelt(sx, sy);
+      zu.griff = { dx: w.x - zu.geist.x * KACHEL, dy: w.y - zu.geist.y * KACHEL };
+      return true;
+    }
+    if (a === 'linie') {
+      const k = kachelBei(sx, sy);
+      zu.linieVorher = zu.linie;
+      const l = zu.linie;
+      /* Am Ende der vorhandenen Linie angesetzt: weiterziehen. Sonst beginnt dort eine neue Linie. */
+      if (!(l && k.x === l.bx && k.y === l.by)) zu.linie = { ax: k.x, ay: k.y, bx: k.x, by: k.y };
+      zu.griff = 'linie';
+      plane();
+      return true;
+    }
+    return false;
+  },
+
+  /** Der Finger bewegt sich (auch beim Rand-Verschieben aufgerufen). */
+  ziehe(sx, sy) {
+    if (!zu.griff) return;
+    const z = spiel.z;
+    if (zu.griff === 'linie') {
+      const k = kachelBei(sx, sy);
+      const l = zu.linie;
+      /* Das Ende liegt immer auf der geraden Linie (schräg gezogen → aufs Raster gelegt, höchstens LINIE_MAX lang) */
+      const kacheln = linieKacheln(l.ax, l.ay, k.x, k.y);
+      const [bx, by] = kacheln[kacheln.length - 1];
+      if (bx === l.bx && by === l.by) return;
+      zu.linie = { ...l, bx, by };
+      plane();
+      return;
+    }
+    const info = geistInfo(z);
+    if (!info) return;
+    const w = schirmZuWelt(sx, sy);
+    const p = insFeld(z, Math.round((w.x - zu.griff.dx) / KACHEL), Math.round((w.y - zu.griff.dy) / KACHEL), info.b, info.t);
+    if (p.x === zu.geist.x && p.y === zu.geist.y) return;
+    zu.geist = p;
+    zu.bewegt = true;
+    plane();
+  },
+
+  /** Finger los: das Ziehen ist vorbei (gebaut wird erst über den Knopf). */
+  ende() { zu.griff = null; plane(); },
+
+  /** Zweiter Finger oder Abbruch durch das System: eine angefangene Linie wird verworfen. */
+  abbrechen() {
+    if (zu.griff === 'linie') zu.linie = zu.linieVorher;
+    zu.griff = null;
+    plane();
+  },
+
+  /** Kurz getippt. */
+  tippe(sx, sy, maus = false) {
+    zu.maus = maus;
+    const a = art(), z = spiel.z;
+    zu.rueck = null;
+    if (a === 'geist' || a === 'versetzen') {
+      const info = geistInfo(z);
+      if (!info) return;
+      const k = kachelBei(sx, sy);
+      zu.geist = insFeld(z, k.x - Math.floor((info.b - 1) / 2), k.y - Math.floor((info.t - 1) / 2), info.b, info.t);
+      zu.bewegt = true;
+    } else if (a === 'linie') {
+      const k = kachelBei(sx, sy);
+      zu.linie = { ax: k.x, ay: k.y, bx: k.x, by: k.y };
+    } else if (a === 'abriss') {
+      const g = gebaeudeBei(z, sx, sy);
+      const k = kachelBei(sx, sy);
+      if (g) zu.markiert = { id: g.id };
+      else if (hatWeg(z, k.x, k.y)) zu.markiert = { weg: [k.x, k.y] };
+      else zu.markiert = null;
+    }
+    plane();
+  },
+
+  /** Oberkante der Bauleiste in CSS-Pixeln (für das Verschieben am Rand beim Ziehen). */
+  leisteOben() {
+    if (!leiste || !leiste.classList.contains('an')) return Infinity;
+    return leiste.getBoundingClientRect().top;
+  },
+
+  /** Unterkante der oberen Leiste von Bedienung B (Klasse .oben in #ui, steckt in .hud), sonst 0. Darunter beginnt das freie Bild. */
+  hudUnten() {
+    const oben = uiEl?.querySelector('.oben');
+    if (!oben) return 0;
+    const r = oben.getBoundingClientRect();
+    return r.height > 0 && r.bottom < 300 ? r.bottom : 0;
+  }
+};
+
+/** Trifft der Schirmpunkt den Geist? Grundfläche samt Bild nach oben, dazu etwas Rand für den Daumen. */
+function trifftGeist(z, sx, sy) {
+  const info = geistInfo(z);
+  if (!info || !zu.geist) return false;
+  const w = schirmZuWelt(sx, sy);
+  const rand = 16 * kamera.dpr / kamera.zoom;                         // 16 Punkte Spielraum
+  const hoch = Math.min(48, spriteArt(info.typ)?.hoehe ?? 24);
+  const x0 = zu.geist.x * KACHEL, y0 = zu.geist.y * KACHEL;
+  return w.x >= x0 - rand && w.x <= x0 + info.b * KACHEL + rand && w.y >= y0 - hoch - rand && w.y <= y0 + info.t * KACHEL + rand;
+}
+
+/* ================================================================== Planen: was ginge gerade? */
+
+/** Rechnet aus, was der Modus gerade zeigt, schreibt ui.vorschau (nur wenn sich etwas ändert) und füllt die Leiste. */
+function plane() {
+  const z = spiel.z;
+  const a = art();
+  if (!z || !a) { zu.plan = null; setzeVorschau(null); zeichneLeiste(); return; }
+  let plan;
+  if (a === 'geist') plan = planeGeist(z);
+  else if (a === 'versetzen') plan = planeVersetzen(z);
+  else if (a === 'linie') plan = planeLinienModus(z);
+  else plan = planeAbriss(z);
+  zu.plan = plan;
+  setzeVorschau(plan.teile && plan.teile.length ? { teile: plan.teile } : null);
+  zeichneLeiste();
+}
+
+function setzeVorschau(v) {
+  const s = JSON.stringify(v);
+  if (s === letzteVorschau) return;
+  letzteVorschau = s;
+  setzeUi({ vorschau: v });
+}
+
+function planeGeist(z) {
+  const info = geistInfo(z);
+  const def = GEBAEUDE[info.typ];
+  if (!zu.geist) {
+    const p = startPlatz(z, info);
+    zu.geist = { x: p.x, y: p.y };
+    holePlatzInsBild(p, info.b, info.t);
+  }
+  const { x, y } = zu.geist;
+  const p = kannBauen(z, info.typ, x, y);
+  const plan = {
+    titel: def.name, bild: [info.typ, 1], kosten: def.kosten || {}, zusatz: '',
+    teile: [{ typ: info.typ, x, y, ok: p.ok }],
+    ok: p.ok, knopf: wort('bauleiste.bauen'), knopfSymbol: 'hammer'
+  };
+  if (p.ok) {
+    const betrieb = def.rezepte || def.feld;
+    plan.lage = { art: 'gut', text: betrieb && !strasseDaneben(z, x, y, def.b, def.t) ? wort('bauleiste.passt-strasse') : wort('bauleiste.passt') };
+    if (!zu.bewegt && !zu.gebaut) plan.lage = { art: 'gut', text: wort('bauleiste.passt') + ' ' + wort('bauleiste.ziehe-geist') };
+    /* Straße unter dem Geist verschwindet beim Bauen: das muss man vorher lesen (geht vor jedem anderen Hinweis) */
+    if (strasseUnter(z, x, y, def.b, def.t)) plan.lage = { art: 'warnung', text: wort('bauleiste.strasse-weg') };
+  } else plan.lage = { art: 'schlecht', text: grundText(p) };
+  return plan;
+}
+
+function planeVersetzen(z) {
+  const info = geistInfo(z);
+  if (!info) return { titel: '', teile: [], ok: false, lage: { art: 'schlecht', text: grundText({ ok: false, grund: 'unbekannt' }) }, knopf: wort('bauleiste.versetzen'), knopfSymbol: 'versetzen' };
+  const def = GEBAEUDE[info.typ], g = info.g;
+  if (!zu.geist) zu.geist = { x: g.x, y: g.y };
+  const { x, y } = zu.geist;
+  const p = kannVersetzen(z, g.id, x, y);
+  const amAlten = x === g.x && y === g.y;
+  const plan = {
+    titel: def.name, bild: [info.typ, info.stufe], kosten: null,
+    teile: [{ typ: info.typ, x, y, ok: p.ok || amAlten, stufe: info.stufe }],
+    ok: p.ok, knopf: wort('bauleiste.versetzen'), knopfSymbol: 'versetzen'
+  };
+  /* Ausfallzeit steht auch ohne gültigen Platz schon in der Leiste */
+  const takte = p.ok ? p.takte : umzugDauer(def);
+  plan.zusatz = takte > 0 ? wort('bauleiste.ausfall', { dauer: dauerText(takte) }) : wort('bauleiste.ausfall-keiner');
+  if (p.ok) {
+    const strasse = strasseUnter(z, x, y, def.b, def.t);
+    let t = strasse ? wort('bauleiste.strasse-weg') : wort('bauleiste.passt');
+    if (g.feld && g.feld.gesaet) t += ' ' + wort('bauleiste.saat-weg');
+    plan.lage = { art: (g.feld && g.feld.gesaet) || strasse ? 'warnung' : 'gut', text: t };
+  } else if (amAlten && p.grund === 'nicht-moeglich') plan.lage = { art: 'hinweis', text: wort('bauleiste.ziehe-versetzen') };
+  else plan.lage = { art: 'schlecht', text: grundText(p) };
+  return plan;
+}
+
+/* Dieselbe Regel wie dorf/bauen.js (nur für die Anzeige, bevor ein gültiger Platz gefunden ist). */
+function umzugDauer(def) {
+  if (def.gruppe === 'deko') return REGELN.umzugDekoTakte;
+  if (def.mauer || def.gruppe === 'verteidigung') return REGELN.umzugMauerTakte;
+  return REGELN.umzugTakte;
+}
+
+function planeLinienModus(z) {
+  const typ = linienTyp();
+  const weg = typ === 'weg';
+  const entfernen = weg && zu.entfernen;
+  const def = weg ? null : GEBAEUDE[typ];
+  const plan = {
+    titel: weg ? wort('bauleiste.weg') : def.name,
+    bild: weg ? null : [typ, 1], symbol: weg ? 'weg' : null,
+    kosten: entfernen ? null : (weg ? REGELN.wegKosten : def.kosten),
+    teile: [], ok: false, zusatz: '',
+    knopf: entfernen ? wort('bauleiste.entfernen') : weg ? wort('bauleiste.legen') : wort('bauleiste.bauen'),
+    knopfSymbol: entfernen ? 'abriss' : (weg ? 'weg' : 'hammer'),
+    umschalter: weg,
+    gefahr: entfernen
+  };
+  /* Vor der ersten Linie: Hinweis, wie es geht. Ist das Bauen grundsätzlich verwehrt (Forum-Stufe), gleich sagen. */
+  if (!weg) {
+    const grundsaetzlich = kannBauen(z, typ, -99, -99);
+    if (!grundsaetzlich.ok && grundsaetzlich.grund !== 'ausserhalb') {
+      plan.lage = { art: 'schlecht', text: grundText(grundsaetzlich) };
+      return plan;
+    }
+  }
+  if (!zu.linie) {
+    plan.lage = { art: 'hinweis', text: entfernen ? wort('bauleiste.ziehe-entfernen') : (zu.maus ? wort('bauleiste.ziehe-linie-maus') : wort('bauleiste.ziehe-linie')) };
+    return plan;
+  }
+  const l = zu.linie;
+  const r = planeLinie(z, typ, linieKacheln(l.ax, l.ay, l.bx, l.by), entfernen);
+  plan.teile = r.teile;
+  plan.stuecke = r.stuecke;
+  plan.ok = r.anzahl > 0;
+  if (!entfernen) plan.kosten = r.anzahl > 0 ? r.kosten : (weg ? REGELN.wegKosten : def.kosten);
+  plan.kostenGesamt = !entfernen && r.anzahl > 0;
+  plan.zusatz = r.anzahl > 0 ? wort(weg ? 'bauleiste.felder' : 'bauleiste.stueck', { zahl: r.anzahl }) : '';
+  const fehlerZahl = Object.values(r.fehler).reduce((s, n) => s + n, 0);
+  if (entfernen) {
+    plan.lage = r.anzahl > 0 ? { art: 'hinweis', text: wort('bauleiste.ziehe-entfernen') } : { art: 'schlecht', text: grundText({ ok: false, grund: 'kein-weg' }) };
+  } else if (r.anzahl === 0) {
+    plan.lage = { art: 'schlecht', text: r.ersterFehler ? grundText(r.ersterFehler) : wort('bauleiste.schon-da', { zahl: r.schonDa }) };
+  } else if (fehlerZahl > 0) {
+    plan.lage = { art: 'warnung', text: wort('bauleiste.gehen-nicht', { zahl: fehlerZahl, grund: grundText(r.ersterFehler) }) };
+  } else {
+    plan.lage = { art: 'gut', text: r.schonDa ? wort('bauleiste.passt') + ' ' + wort('bauleiste.schon-da', { zahl: r.schonDa }) + '.' : wort('bauleiste.passt') };
+  }
+  return plan;
+}
+
+function planeAbriss(z) {
+  const plan = {
+    titel: wort('bauleiste.abriss-titel'), symbol: 'abriss', bild: null, kosten: null, teile: [], ok: false, zusatz: '',
+    knopf: wort('bauleiste.abreissen'), knopfSymbol: 'abriss', gefahr: true
+  };
+  const m = zu.markiert;
+  if (m && m.weg) {
+    const [x, y] = m.weg;
+    if (!hatWeg(z, x, y)) { zu.markiert = null; return planeAbriss(z); }
+    plan.titel = wort('bauleiste.weg');
+    plan.symbol = 'weg';
+    plan.teile = [{ typ: null, x, y, b: 1, t: 1, ok: false }];
+    plan.ok = true;
+    plan.lage = { art: 'hinweis', text: wort('bauleiste.weg-abriss') };
+    return plan;
+  }
+  const g = m ? gebaeudeNachId(z, m.id) : null;
+  if (!g) {
+    zu.markiert = null;
+    plan.lage = { art: 'hinweis', text: wort('bauleiste.tippe-abriss') };
+    return plan;
+  }
+  const def = GEBAEUDE[g.typ];
+  plan.titel = def.name;
+  plan.symbol = null;
+  plan.bild = [g.typ, g.stufe || 1];
+  plan.teile = [{ typ: null, x: g.x, y: g.y, b: def.b, t: def.t, ok: false }];
+  const p = kannAbreissen(z, g.id);
+  plan.ok = p.ok;
+  if (!p.ok) { plan.lage = { art: 'schlecht', text: grundText(p) }; return plan; }
+  const zurueck = p.zurueck || {};
+  if (Object.keys(zurueck).length) {
+    plan.kosten = zurueck;
+    plan.kostenArt = 'zurueck';
+    plan.zusatz = wort('bauleiste.zurueck');
+    plan.lage = g.status === 'bau' ? { art: 'hinweis', text: wort('bauleiste.abriss-baustelle') } : null;
+  } else plan.lage = { art: 'hinweis', text: wort('bauleiste.nichts-zurueck') };
+  return plan;
+}
+
+/** Wo der Geist beim Einschalten erscheint: Mitte des freien Bildes über der Leiste, auf dem nächsten freien Platz. */
+function startPlatz(z, info) {
+  const breite = kamera.breite / (kamera.dpr || 1), hoehe = kamera.hoehe / (kamera.dpr || 1);
+  const unten = Math.min(hoehe, bauGeste.leisteOben()), oben = Math.min(unten - 100, bauGeste.hudUnten());
+  const k = kachelBei(breite / 2, (oben + unten) / 2 + 16);
+  const p = insFeld(z, k.x - Math.floor((info.b - 1) / 2), k.y - Math.floor((info.t - 1) / 2), info.b, info.t);
+  return platzImBild(z, info.typ, info.b, info.t, p.x, p.y) || p;
+}
+
+/** Liegt der gefundene Platz außerhalb des freien Bildes, fährt die Kamera hin (Mitte zwischen den Leisten). */
+function holePlatzInsBild(p, b, t) {
+  if (!p || p.imBild !== false) return;
+  const hoehe = kamera.hoehe / (kamera.dpr || 1);
+  const unten = Math.min(hoehe, bauGeste.leisteOben()), oben = bauGeste.hudUnten();
+  const wx = (p.x + b / 2) * KACHEL, wy = (p.y + t / 2) * KACHEL;
+  zeige(wx, wy);
+  const massstab = (weltZuSchirm(0, KACHEL).y - weltZuSchirm(0, 0).y) / KACHEL;
+  if (massstab > 0) kamera.y += (weltZuSchirm(wx, wy).y - (oben + unten) / 2) / massstab;
+}
+
+/** Freier Platz nahe x, y. Reihenfolge: ohne Straße darunter und mit freier Reihe vor und hinter dem Bau
+    (im Bild, dann außerhalb – die Kamera fährt dann hin) → ohne Straße, eng (im Bild, dann außerhalb) →
+    im Bild auf Straße → irgendeiner. Straße zählt für die Spiellogik als frei (sie verschwindet beim Bauen),
+    der Geist soll sie aber nicht von selbst zerschneiden und keinen Bau vor eine fremde Tür kleben. */
+function platzImBild(z, typ, b, t, x, y) {
+  const breite = kamera.breite / (kamera.dpr || 1), hoehe = kamera.hoehe / (kamera.dpr || 1);
+  const oben = bauGeste.hudUnten(), unten = Math.min(hoehe, bauGeste.leisteOben());
+  const ueberstand = spriteArt(typ)?.hoehe ?? 24;          // Teil des Bildes über der Grundfläche (Dach, Turm)
+  const imBild = (px, py) => {
+    const a = weltZuSchirm(px * KACHEL, py * KACHEL - ueberstand), e = weltZuSchirm((px + b) * KACHEL, (py + t) * KACHEL);
+    return a.x >= 0 && e.x <= breite && a.y >= oben && e.y <= unten;
+  };
+  const p = suchePlatz(z, typ, b, t, x, y, imBild);
+  if (p) p.imBild = imBild(p.x, p.y);
+  return p;
+}
+
+/** Die Suche hinter platzImBild, ohne Kamera (getestet). imBild(px, py) sagt, ob die Fläche ganz zu sehen wäre. */
+export function suchePlatz(z, typ, b, t, x, y, imBild = () => true, radius = 10) {
+  const pruef = (nurImBild, ohneStrasse, luftig = false) => (px, py) => {
+    const q = insFeld(z, px, py, b, t);
+    if (q.x !== px || q.y !== py) return { ok: false, grund: 'ausserhalb' };
+    if (nurImBild && !imBild(px, py)) return { ok: false, grund: 'ausserhalb' };
+    if (ohneStrasse && strasseUnter(z, px, py, b, t)) return { ok: false, grund: 'belegt' };
+    if (luftig && !reihenFrei(z, px, py, b, t)) return { ok: false, grund: 'belegt' };
+    return kannBauen(z, typ, px, py);
+  };
+  return findePlatz(z, x, y, pruef(true, true, true), radius) || findePlatz(z, x, y, pruef(false, true, true), radius + 4)
+    || findePlatz(z, x, y, pruef(true, true), radius) || findePlatz(z, x, y, pruef(false, true), radius + 4)
+    || findePlatz(z, x, y, pruef(true, false), radius) || findePlatz(z, x, y, pruef(false, false), radius);
+}
+
+/** Reihe vor (unter) und hinter (über) der Fläche ohne Gebäude: kein Bau vor einer fremden Front, eigene Tür frei. */
+export function reihenFrei(z, x, y, b, t) {
+  for (let dx = 0; dx < b; dx++) if (gebaeudeAuf(z, x + dx, y - 1) || gebaeudeAuf(z, x + dx, y + t)) return false;
+  return true;
+}
+
+/* ================================================================== Bestätigen, Abbrechen */
+
+function bestaetige() {
+  const z = spiel.z;
+  const a = art();
+  if (!z || !a || !zu.plan || !zu.plan.ok) return;
+  if (a === 'geist') {
+    const typ = ui.bauTyp, def = GEBAEUDE[typ];
+    const r = baue(z, typ, zu.geist.x, zu.geist.y);
+    if (!r.ok) { plane(); return; }
+    zu.gebaut++;
+    /* Weiterbauen, solange es noch einmal bezahlbar ist; der Geist rückt neben das neue Gebäude. */
+    if (def.einmalig || Object.keys(fehlt(z, def.kosten || {})).length) { beendeModus(); return; }
+    const neu = platzImBild(z, typ, def.b, def.t, zu.geist.x + def.b, zu.geist.y);
+    if (neu) { zu.geist = { x: neu.x, y: neu.y }; holePlatzInsBild(neu, def.b, def.t); }
+    rueckmeldung(wort('bauleiste.gebaut'));
+    plane();
+    return;
+  }
+  if (a === 'linie') {
+    const typ = linienTyp();
+    const weg = typ === 'weg', entfernen = weg && zu.entfernen;
+    let n = 0;
+    for (const [x, y] of zu.plan.stuecke || []) {
+      const r = weg ? (entfernen ? entferneWeg(z, x, y) : legeWeg(z, x, y)) : baue(z, typ, x, y);
+      if (r.ok) n++;
+    }
+    zu.linie = null;
+    if (n > 0) zu.gebaut++;
+    rueckmeldung(wort(entfernen ? 'bauleiste.weg-weg' : weg ? 'bauleiste.weg-gelegt' : 'bauleiste.gebaut-linie', { zahl: n }));
+    /* Weiter, solange ein Stück bezahlbar ist (Entfernen kostet nichts) */
+    if (!entfernen) {
+      const kosten = weg ? REGELN.wegKosten : GEBAEUDE[typ].kosten;
+      if (Object.keys(fehlt(z, kosten)).length) { beendeModus(); return; }
+    }
+    plane();
+    return;
+  }
+  if (a === 'abriss') {
+    const m = zu.markiert;
+    if (m?.weg) { entferneWeg(z, m.weg[0], m.weg[1]); rueckmeldung(wort('bauleiste.abgerissen')); }
+    else if (m) {
+      const r = reisseAb(z, m.id);
+      if (!r.ok) { plane(); return; }
+      const t = warenText(r.zurueck);
+      rueckmeldung(wort('bauleiste.abgerissen') + (t ? ' +' + t.split(', ').join(', +') : ''));
+    }
+    zu.markiert = null;
+    zu.gebaut++;
+    plane();
+    return;
+  }
+  if (a === 'versetzen') {
+    const id = ui.versetzeId;
+    const r = versetze(z, id, zu.geist.x, zu.geist.y);
+    if (!r.ok) { plane(); return; }
+    beendeModus({ auswahl: id });
+  }
+}
+
+function abbrechen() {
+  if (ui.modus === 'versetzen' && gebaeudeNachId(spiel.z, ui.versetzeId)) beendeModus({ auswahl: ui.versetzeId });
+  else beendeModus();
+}
+
+function rueckmeldung(t) {
+  zu.rueck = { text: t, art: 'gut' };
+  zu.rueckBis = Date.now() + 2500;
+}
+
+/* ================================================================== Leiste */
+
+/** Baut die Bauleiste in #ui und hört auf Änderungen. */
+export function starteBaumodus(uiElement) {
+  uiEl = uiElement;
+  leiste = document.createElement('div');
+  leiste.className = 'bauleiste';
+  leiste.setAttribute('role', 'toolbar');
+  leiste.innerHTML =
+    '<div class="bl-kopf">' +
+      '<span class="bl-bildrahmen"><img class="bl-bild" alt=""></span>' +
+      '<div class="bl-titel"><span class="bl-name"></span><span class="bl-zusatz"></span></div>' +
+      '<div class="bl-umschalter" role="group">' +
+        '<button type="button" data-entfernen="0"></button><button type="button" data-entfernen="1"></button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="bl-kosten"></div>' +
+    '<p class="bl-lage" aria-live="polite"><img class="bl-lage-symbol" alt=""><span class="bl-lage-text"></span></p>' +
+    '<div class="bl-knoepfe">' +
+      '<button type="button" class="bl-knopf bl-nein"><img alt=""><span></span></button>' +
+      '<button type="button" class="bl-knopf bl-ja"><img alt=""><span></span></button>' +
+    '</div>';
+  uiEl.appendChild(leiste);
+  el = {
+    bild: leiste.querySelector('.bl-bild'), bildrahmen: leiste.querySelector('.bl-bildrahmen'),
+    name: leiste.querySelector('.bl-name'), zusatz: leiste.querySelector('.bl-zusatz'),
+    kosten: leiste.querySelector('.bl-kosten'), lage: leiste.querySelector('.bl-lage'),
+    lageSymbol: leiste.querySelector('.bl-lage-symbol'), lageText: leiste.querySelector('.bl-lage-text'),
+    nein: leiste.querySelector('.bl-nein'), ja: leiste.querySelector('.bl-ja'),
+    umschalter: leiste.querySelector('.bl-umschalter'), legen: leiste.querySelector('[data-entfernen="0"]'),
+    entfernen: leiste.querySelector('[data-entfernen="1"]')
+  };
+  el.nein.addEventListener('click', abbrechen);
+  el.ja.addEventListener('click', bestaetige);
+  /* Straßenmodus: Legen oder Entfernen */
+  for (const knopf of [el.legen, el.entfernen]) {
+    knopf.addEventListener('click', () => {
+      const entfernen = knopf.dataset.entfernen === '1';
+      if (entfernen === zu.entfernen) return;
+      zu.entfernen = entfernen; zu.linie = null; zu.rueck = null; plane();
+    });
+  }
+  /* Eine Geste auf der Leiste darf nie die Welt dahinter bewegen */
+  leiste.addEventListener('pointerdown', e => e.stopPropagation());
+
+  bus.an('ui-geaendert', pruefeModus);
+  for (const name of ['gebaeude-gebaut', 'gebaeude-fertig', 'gebaeude-abgerissen', 'gebaeude-versetzt', 'weg-geaendert', 'forum-ausgebaut']) {
+    bus.an(name, () => { if (art()) plane(); });
+  }
+  bus.an('spiel-geladen', () => { if (ui.modus !== 'normal') beendeModus(); });
+  /* Lager ändert sich laufend (Produktion): Farben und Absagen nachziehen */
+  setInterval(() => { if (art() && !zu.griff) plane(); else if (zu.rueck && Date.now() > zu.rueckBis) zeichneLeiste(); }, 250);
+
+  addEventListener('keydown', e => {
+    if (!art() || e.ctrlKey || e.metaKey || e.altKey || istEingabefeld(e.target)) return;
+    if (e.key === 'Enter') { e.preventDefault(); bestaetige(); }
+    else if (e.key === 'Escape') { e.preventDefault(); abbrechen(); }
+  });
+  pruefeModus();
+}
+
+function istEingabefeld(ziel) {
+  return !!ziel && (ziel.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ziel.tagName || ''));
+}
+
+/** Nach jeder Änderung von ui: Hat ein neuer Modus begonnen? */
+function pruefeModus() {
+  /* Prüf-Zusatz ?modus=versetzen&versetze=haus: das erste Gebäude dieses Typs versetzen */
+  if (ui.modus === 'versetzen' && ui.versetzeId == null && typeof location !== 'undefined') {
+    const typ = new URLSearchParams(location.search).get('versetze');
+    const g = typ && spiel.z?.gebaeude.find(g => g.typ === typ);
+    if (g) { setzeUi({ versetzeId: g.id }); return; }
+  }
+  const schluessel = ui.modus + '|' + ui.bauTyp + '|' + ui.versetzeId;
+  if (schluessel !== zu.schluessel) {
+    zu.schluessel = schluessel;
+    zu.geist = null; zu.linie = null; zu.linieVorher = null; zu.markiert = null; zu.griff = null;
+    zu.entfernen = false; zu.rueck = null; zu.gebaut = 0; zu.bewegt = false;
+    zu.maus = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    for (const k of [...uiEl.classList]) if (k.startsWith('modus-')) uiEl.classList.remove(k);
+    uiEl.classList.add('modus-' + ui.modus);
+    uiEl.classList.toggle('baumodus', ui.modus !== 'normal');
+    if (ui.modus !== 'normal' && !art()) { beendeModus(); return; }    // unbekannter Typ oder fehlende ID
+    if (ui.modus === 'versetzen' && !gebaeudeNachId(spiel.z, ui.versetzeId)) { beendeModus(); return; }
+    leiste.classList.toggle('an', !!art());
+    if (art()) plane(); else { zu.plan = null; letzteVorschau = JSON.stringify(ui.vorschau ?? null); zeichneLeiste(); }
+  }
+}
+
+/* Setzt Text/Attribut nur, wenn er sich ändert (sonst flackert und tippt es schlecht). */
+function setze(knoten, eigenschaft, wert) { if (knoten[eigenschaft] !== wert) knoten[eigenschaft] = wert; }
+
+let letzteKosten = '';
+
+function zeichneLeiste() {
+  if (!leiste) return;
+  const plan = zu.plan;
+  leiste.classList.toggle('an', !!plan);
+  if (!plan) return;
+
+  /* Kopf: Bild, Name, Zusatz */
+  if (plan.bild) {
+    const [typ, stufe] = plan.bild;
+    const b = gebaeudeBild(typ, stufe);
+    const dpr = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1;
+    /* ganzzahlige Vergrößerung in Gerätepixeln, damit die Pixel scharf bleiben (Rahmen 48 Punkte) */
+    const s = Math.max(1, Math.floor(48 * dpr / Math.max(b.breite, b.hoehe)));
+    setze(el.bild, 'src', b.url);
+    setze(el.bild.style, 'width', (b.breite * s / dpr) + 'px');
+    setze(el.bild.style, 'height', (b.hoehe * s / dpr) + 'px');
+    el.bildrahmen.hidden = false;
+  } else if (plan.symbol) {
+    setze(el.bild, 'src', symbolUrl(plan.symbol));
+    setze(el.bild.style, 'width', '32px');
+    setze(el.bild.style, 'height', '32px');
+    el.bildrahmen.hidden = false;
+  } else el.bildrahmen.hidden = true;
+  setze(el.name, 'textContent', plan.titel || '');
+  setze(el.zusatz, 'textContent', plan.zusatz || '');
+
+  /* Kosten (oder was zurückkommt) als Symbole mit Zahl; rot, was fehlt */
+  const z = spiel.z;
+  const kosten = plan.kosten || null;
+  const zurueck = plan.kostenArt === 'zurueck';
+  let schluessel = '';
+  if (kosten) for (const w in kosten) schluessel += w + ':' + kosten[w] + ':' + (zurueck || menge(z, w) >= kosten[w] ? 1 : 0) + ';';
+  schluessel += zurueck ? '+' : '';
+  if (kosten && !Object.keys(kosten).length) schluessel = 'kostenlos';
+  if (schluessel !== letzteKosten) {
+    letzteKosten = schluessel;
+    el.kosten.textContent = '';
+    if (schluessel === 'kostenlos') {
+      const s = document.createElement('span');
+      s.className = 'bl-ware';
+      s.textContent = wort('bauleiste.kostenlos');
+      el.kosten.appendChild(s);
+    } else if (kosten) {
+      for (const w in kosten) {
+        const s = document.createElement('span');
+        const fehltHier = !zurueck && menge(z, w) < kosten[w];
+        s.className = 'bl-ware' + (fehltHier ? ' fehlt' : '') + (zurueck ? ' zurueck' : '');
+        s.title = WAREN[w]?.name || w;
+        const i = document.createElement('img');
+        i.src = symbolUrl(w); i.alt = WAREN[w]?.name || w;
+        const n = document.createElement('span');
+        n.textContent = (zurueck ? '+' : '') + kosten[w];
+        s.append(i, n);
+        el.kosten.appendChild(s);
+      }
+    }
+  }
+  el.kosten.hidden = !kosten;
+
+  /* Lage: grün passt, rot Grund in Worten; kurz nach einer Aktion die Rückmeldung */
+  /* Die Rückmeldung verdeckt nie einen roten Grund */
+  let lage = plan.lage;
+  const ernst = lage && (lage.art === 'schlecht' || lage.art === 'warnung');
+  if (zu.rueck && Date.now() <= zu.rueckBis && !zu.griff && !ernst) lage = zu.rueck;
+  else if (!zu.rueck || Date.now() > zu.rueckBis) zu.rueck = null;
+  if (lage && lage.text) {
+    el.lage.hidden = false;
+    setze(el.lage, 'className', 'bl-lage ' + lage.art);
+    const sym = lage.art === 'gut' ? 'ok' : lage.art === 'schlecht' ? 'abbruch' : lage.art === 'warnung' ? 'abbruch' : '';
+    el.lageSymbol.hidden = !sym;
+    if (sym) setze(el.lageSymbol, 'src', symbolUrl(sym));
+    setze(el.lageText, 'textContent', lage.text);
+  } else el.lage.hidden = true;
+
+  /* Knöpfe */
+  /* Nach dem ersten Bau heißt der Knopf „Fertig“ und trägt den Haken statt des roten Kreuzes */
+  setze(el.nein.querySelector('span'), 'textContent', zu.gebaut > 0 ? wort('bauleiste.fertig') : wort('bauleiste.abbrechen'));
+  setze(el.nein.querySelector('img'), 'src', symbolUrl(zu.gebaut > 0 ? 'ok' : 'abbruch'));
+  setze(el.ja.querySelector('span'), 'textContent', plan.knopf || wort('bauleiste.bauen'));
+  setze(el.ja.querySelector('img'), 'src', symbolUrl(plan.knopfSymbol || 'ok'));
+  el.ja.disabled = !plan.ok;
+  el.ja.classList.toggle('gefahr', !!plan.gefahr);
+  el.umschalter.hidden = !plan.umschalter;
+  if (plan.umschalter) {
+    el.umschalter.setAttribute('aria-label', wort('bauleiste.umschalter'));
+    setze(el.legen, 'textContent', wort('bauleiste.legen'));
+    setze(el.entfernen, 'textContent', wort('bauleiste.entfernen'));
+    el.legen.setAttribute('aria-pressed', String(!zu.entfernen));
+    el.entfernen.setAttribute('aria-pressed', String(zu.entfernen));
+  }
+}

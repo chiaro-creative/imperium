@@ -1,0 +1,240 @@
+/* Zufriedenheit: ein Balken 0–100 aus drei Bedürfnissen zu je einem Drittel. Vertrag: ARCHITEKTUR.md 5.5, KONZEPT.md 4.3.
+
+   Essen       Jeder Einwohner isst (daten/volk.js: proTag Mahlzeiten je Spieltag, im Winter mehr). Brot zählt voll,
+               ohne Brot wird Weizen gegessen (halb erfüllt), ohne beides gibt es nichts. Wein und Öl sind Zugaben.
+   Sicherheit  Punkte aller fertigen Verteidigungsbauten (def.sicherheit) und der Soldaten, gemessen an der Zahl der
+               Einwohner. Ein kleines Dorf ist von selbst sicher (Grundpunkte) – erst mit der Größe braucht es Mauern.
+   Vergnügen   Jedes Haus zählt die verschiedenen Vergnügungsbauten zusammen, in deren Umkreis es liegt
+               (def.vergnuegen: wert und radius, jede Art nur einmal, höchstens 100). Dazu kommt Deko.
+
+   Hunger      Fällt das Bedürfnis Essen unter VOLK.essen.hungerAb, ist der Gesamtwert auf hungerDeckel begrenzt
+               (sonst trügen Sicherheit und Vergnügen ein hungerndes Dorf immer über die Wegzug-Grenze).
+   Grund „taverne-ohne-wirt“: Ein fertiger Vergnügungsbau mit Arbeitsplatz hat niemanden und zählt deshalb nicht.
+
+   Gerechnet wird einmal je Sekunde. Die drei Werte und der Gesamtwert nähern sich ihrem Sollwert langsam (kein Springen).
+   Eigene Felder in z.zufriedenheit: hunger, durstWein, durstOel (angesammelter Bedarf), kost (letzte Mahlzeit:
+   1 Brot, 0.5 Getreide, 0 nichts), lage (−1 unzufrieden, 0, 1 zufrieden – nur für die Meldungen),
+   gemeldet (Takt, ab dem dieselbe Meldung zum Essen wieder kommen darf), meldStufe (wie ernst die letzte war).
+
+   Meldungen (Texte in texte.js unter meldung.<code>): brot-knapp, brot-aus, essen-aus, volk-zufrieden, volk-unzufrieden. */
+
+import { WINTER } from '../kern/konstanten.js';
+import { TAKTE_PRO_TAG, zeitInfo } from '../kern/zeit.js';
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import { EINHEITEN } from '../daten/einheiten.js';
+import { VOLK } from '../daten/volk.js';
+import { gebaeudeMitte } from '../kern/raster.js';
+import { bus } from '../kern/bus.js';
+import { menge, nimm } from './lager.js';
+
+const runde = w => Math.round(w * 100) / 100;
+const inBetrieb = g => g.status === 'aktiv' || g.status === 'ausbau';
+
+function einwohnerZahl(z) {
+  let n = 0;
+  for (const e of z.einwohner) if (!e.fort) n++;
+  return n;
+}
+
+/* Welche Kost gäbe es jetzt? (für den allerersten Takt und für Spielstände ohne das Feld) */
+function kostJetzt(z) {
+  return menge(z, 'brot') >= 1 ? 1 : menge(z, 'weizen') >= VOLK.essen.weizenJeMahlzeit ? 0.5 : 0;
+}
+
+/* Legt die eigenen Felder an, falls sie fehlen (neues Spiel, alter Spielstand). Die drei Bedürfnisse beginnen
+   dabei gleich dort, wo sie nach der Lage des Dorfes hingehören – sonst sackte der Balken in der ersten Minute
+   erst einmal ab. Der Gesamtwert bleibt, wie er ist, und nähert sich von dort langsam an. */
+function stand(z) {
+  const s = z.zufriedenheit;
+  if (s.hunger === undefined) {
+    s.hunger = 0; s.durstWein = 0; s.durstOel = 0;
+    s.kost = kostJetzt(z);
+    s.lage = 0;
+    const { soll } = lage(z);
+    s.essen = runde(soll.essen); s.sicherheit = runde(soll.sicherheit); s.vergnuegen = runde(soll.vergnuegen);
+  }
+  if (!(s.gemeldet >= 0)) { s.gemeldet = 0; s.meldStufe = 0; }
+  return s;
+}
+
+/* ------------------------------------------------------------------ Essen */
+
+function essensBedarfJeTag(z, n) {
+  const E = VOLK.essen;
+  return n * E.proTag * (zeitInfo(z).jahreszeit === WINTER ? E.winterFaktor : 1);
+}
+
+/* Verbraucht Essen für die Zeit seit der letzten Rechnung. */
+function iss(z, s, n) {
+  const E = VOLK.essen, anteil = VOLK.zufriedenheit.rechneAlle / TAKTE_PRO_TAG;
+  s.hunger += essensBedarfJeTag(z, n) * anteil;
+  while (s.hunger >= 1) {
+    s.hunger -= 1;
+    if (nimm(z, { brot: 1 })) s.kost = 1;
+    else if (nimm(z, { weizen: E.weizenJeMahlzeit })) s.kost = 0.5;
+    else s.kost = 0;
+  }
+  if (menge(z, 'wein') > 0) {
+    s.durstWein += n * E.weinProTag * anteil;
+    while (s.durstWein >= 1 && nimm(z, { wein: 1 })) s.durstWein -= 1;
+  }
+  if (menge(z, 'oel') > 0) {
+    s.durstOel += n * E.oelProTag * anteil;
+    while (s.durstOel >= 1 && nimm(z, { oel: 1 })) s.durstOel -= 1;
+  }
+  /* Meldungen, je ernster desto höher die Stufe: 1 das Brot reicht nicht mehr lange, 2 Brot ist aus (es gibt Getreide),
+     3 gar nichts mehr da. Dieselbe Stufe kommt höchstens einmal je meldeAbstand (sonst käme sie jedes Mal, wenn die
+     Bäckerei drei Brote nachliefert und sie gleich gegessen sind); wird es ernster, kommt die Meldung sofort. */
+  if (n <= 0) return;
+  const takt = z.zeit.takt;
+  if (takt >= s.gemeldet) s.meldStufe = 0;
+  const stufe = s.kost === 0 ? 3 : s.kost < 1 ? 2 : menge(z, 'brot') < essensBedarfJeTag(z, n) * E.knappTage ? 1 : 0;
+  if (stufe > s.meldStufe) {
+    s.meldStufe = stufe;
+    s.gemeldet = takt + VOLK.zufriedenheit.meldeAbstand;
+    bus.melde('meldung', { code: ['', 'brot-knapp', 'brot-aus', 'essen-aus'][stufe], werte: { brot: menge(z, 'brot') }, art: 'schlecht' });
+  }
+}
+
+/* ------------------------------------------------------------------ Sollwerte und Gründe */
+
+/* Gesamtwert aus den drei Bedürfnissen (je ein Drittel). Hunger: Ist das Bedürfnis Essen (der angezeigte, langsam
+   folgende Wert essenJetzt) unter VOLK.essen.hungerAb gefallen, ist der Gesamtwert auf hungerDeckel begrenzt. */
+function gesamt(essen, sicherheit, vergnuegen, essenJetzt, n) {
+  const E = VOLK.essen, wert = (essen + sicherheit + vergnuegen) / 3;
+  return n > 0 && essenJetzt < E.hungerAb ? Math.min(wert, E.hungerDeckel) : wert;
+}
+
+/* Rechnet aus dem Zustand, wo die drei Bedürfnisse hinwollen, und sammelt die Gründe. Verändert nichts. */
+function lage(z) {
+  const s = z.zufriedenheit, n = einwohnerZahl(z);
+  const E = VOLK.essen, S = VOLK.sicherheit, V = VOLK.vergnuegen;
+  const gruende = [];
+  const grund = (code, gut, werte) => gruende.push(werte ? { code, gut, werte } : { code, gut });
+
+  /* Essen */
+  const kost = s.kost === undefined ? kostJetzt(z) : s.kost;
+  const winter = zeitInfo(z).jahreszeit === WINTER;
+  const bedarf = essensBedarfJeTag(z, n);
+  const brotTage = bedarf > 0 ? menge(z, 'brot') / bedarf : Infinity;
+  let essen = kost >= 1 ? E.brotWert : kost > 0 ? E.getreideWert : 0;
+  if (kost >= 1) {
+    if (brotTage < E.knappTage) grund('essen-knapp', false); else grund('essen-gut', true);
+  } else if (kost > 0) grund('nur-getreide', false);
+  else grund('essen-fehlt', false);
+  if (menge(z, 'wein') > 0) { essen += E.weinBonus; grund('wein', true); }
+  if (menge(z, 'oel') > 0) { essen += E.oelBonus; grund('oel', true); }
+  if (winter) grund('winter', false);
+  essen = Math.min(100, essen);
+
+  /* Sicherheit und Vergnügen: einmal durch alle Gebäude */
+  let punkte = 0, mauern = 0, deko = 0, ohneWirt = 0;
+  const haeuser = [], orte = [];
+  for (const g of z.gebaeude) {
+    const def = GEBAEUDE[g.typ];
+    if (def.wohnplaetze && g.status !== 'bau') haeuser.push(g);
+    if (!inBetrieb(g)) continue;
+    if (def.sicherheit) punkte += def.sicherheit;
+    if (def.mauer) mauern++;
+    if (def.deko) deko += def.deko.zufriedenheit || 0;
+    /* Ein Vergnügungsbau zählt nur, wenn er geöffnet ist: nicht pausiert und – falls er Arbeitsplätze hat – besetzt. */
+    if (def.vergnuegen && g.an !== false && (!def.arbeitsplaetze || (g.arbeiter && g.arbeiter.length > 0))) orte.push(g);
+    else if (def.vergnuegen && g.an !== false && g.status === 'aktiv') ohneWirt++;      // steht, aber niemand schenkt aus
+  }
+  let soldaten = 0;
+  for (const e of z.einwohner) {
+    if (e.rolle === 'soldat' && !e.fort) { soldaten++; punkte += EINHEITEN[e.einheit]?.sicherheit || 0; }
+  }
+  const sicherBedarf = n * S.proEinwohner;
+  const sicherheit = sicherBedarf <= 0 ? 100 : Math.min(100, 100 * (punkte + S.grund) / sicherBedarf);
+  grund(sicherheit >= S.gutAb ? 'sicher' : 'unsicher', sicherheit >= S.gutAb);
+  if (sicherheit < 100 && mauern === 0) grund('keine-mauer', false);
+
+  let summe = 0, gewicht = 0, ohne = 0;
+  for (const h of haeuser) {
+    const hm = gebaeudeMitte(h), def = GEBAEUDE[h.typ];
+    const plaetze = def.wohnplaetze[Math.min(h.stufe || 1, def.wohnplaetze.length) - 1] || 1;
+    let wert = 0, gezaehlt = null;
+    for (const o of orte) {
+      const v = GEBAEUDE[o.typ].vergnuegen, om = gebaeudeMitte(o);
+      if ((om.x - hm.x) ** 2 + (om.y - hm.y) ** 2 > (v.radius * 32) ** 2) continue;
+      if (gezaehlt && gezaehlt.includes(o.typ)) continue;      // jede Art nur einmal
+      (gezaehlt ||= []).push(o.typ);
+      wert += v.wert;
+    }
+    wert = Math.min(100, wert);
+    if (wert < V.hausGut) ohne++;
+    summe += wert * plaetze; gewicht += plaetze;
+  }
+  deko = Math.min(V.dekoMax, deko);
+  const vergnuegen = Math.min(100, (gewicht > 0 ? summe / gewicht : V.ohneHaeuser) + deko);
+  if (haeuser.length && ohne === haeuser.length) grund('vergnuegen-fehlt', false);
+  else if (ohne > 0) grund('haeuser-ohne-vergnuegen', false, { zahl: ohne, von: haeuser.length });
+  else if (vergnuegen >= V.gutAb) grund('vergnuegen-gut', true);
+  if (ohneWirt) grund('taverne-ohne-wirt', false, { zahl: ohneWirt });
+  if (deko > 0) grund('deko', true);
+
+  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n);
+
+  return {
+    soll: { essen, sicherheit, vergnuegen, wert },
+    gruende,
+    zahlen: {
+      einwohner: n, brotTage: brotTage === Infinity ? null : runde(brotTage),
+      sicherheitsPunkte: runde(punkte + S.grund), sicherheitsBedarf: runde(sicherBedarf), soldaten,
+      haeuser: haeuser.length, haeuserOhneVergnuegen: ohne, deko: runde(deko)
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ Takt und Auskunft */
+
+function naehere(ist, soll, auf, ab) {
+  if (soll > ist) return runde(Math.min(soll, ist + auf));
+  if (soll < ist) return runde(Math.max(soll, ist - ab));
+  return ist;
+}
+
+/** Einmal je Sekunde: Essen verbrauchen, die drei Bedürfnisse und den Gesamtwert ein Stück zum Sollwert bewegen. */
+export function taktZufriedenheit(z) {
+  const Z = VOLK.zufriedenheit;
+  if (z.zeit.takt % Z.rechneAlle !== 0) return;
+  const s = stand(z);
+  iss(z, s, einwohnerZahl(z));
+  const { soll } = lage(z);
+  s.essen = naehere(s.essen, soll.essen, Z.steigt, Z.faellt);
+  s.sicherheit = naehere(s.sicherheit, soll.sicherheit, Z.steigt, Z.faellt);
+  s.vergnuegen = naehere(s.vergnuegen, soll.vergnuegen, Z.steigt, Z.faellt);
+  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z)), Z.wertTempo, Z.wertTempo);
+
+  /* Meldung, wenn das Volk unzufrieden oder zufrieden wird (mit etwas Abstand, damit es an der Grenze nicht flackert) */
+  const unter = VOLK.wegzug.unter, ueber = VOLK.zuzug.ab;
+  let neu = s.lage;
+  if (s.wert < unter) neu = -1;
+  else if (s.wert > ueber) neu = 1;
+  else if ((s.lage === -1 && s.wert >= unter + 3) || (s.lage === 1 && s.wert <= ueber - 3)) neu = 0;
+  if (neu !== s.lage) {
+    s.lage = neu;
+    if (neu === -1) bus.melde('meldung', { code: 'volk-unzufrieden', werte: {}, art: 'schlecht' });
+    if (neu === 1) bus.melde('meldung', { code: 'volk-zufrieden', werte: {}, art: 'gut' });
+  }
+}
+
+/** Auskunft für die Anzeige. Verändert nichts.
+    → { wert, essen, sicherheit, vergnuegen (gerundet), trend: -1 | 0 | 1, gruende: [{ code, gut, werte? }],
+        soll: { wert, essen, sicherheit, vergnuegen }, zahlen: { … } }  – soll und zahlen sind Zugaben für die Anzeige. */
+export function zufriedenheitInfo(z) {
+  const s = z.zufriedenheit;
+  const l = lage(z);
+  const abstand = l.soll.wert - s.wert, ab = VOLK.zufriedenheit.trendAb;
+  return {
+    wert: Math.round(s.wert), essen: Math.round(s.essen), sicherheit: Math.round(s.sicherheit), vergnuegen: Math.round(s.vergnuegen),
+    trend: abstand > ab ? 1 : abstand < -ab ? -1 : 0,
+    gruende: l.gruende,
+    soll: {
+      wert: Math.round(l.soll.wert), essen: Math.round(l.soll.essen),
+      sicherheit: Math.round(l.soll.sicherheit), vergnuegen: Math.round(l.soll.vergnuegen)
+    },
+    zahlen: l.zahlen
+  };
+}

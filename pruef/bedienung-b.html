@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfrahmen Bedienung</title>
+<!-- Prüfseite von Bedienung B: zeigt das Spiel in Rahmen mit genau der Größe eines iPhones.
+     Grund: Der unsichtbare Edge von werkzeug/foto.mjs hat eine Mindestbreite von etwa 500 Pixeln – bei
+     390 Pixeln Fensterbreite wird die Seite breiter gerechnet und nur abgeschnitten. Im Rahmen stimmt die Breite.
+     Aufruf (Fenster 760 × 844):
+       node werkzeug/foto.mjs "spiel/pruef/bedienung-b.html?z=%26menue%3Dbau" bild.png 760 844 2 4000
+     z = Adress-Zusätze für das Spiel (ohne ?pruef, das kommt von selbst), URL-kodiert.
+     Links das iPhone 12–16 (390 × 844), rechts das iPhone SE der ersten Art (320 × 568). -->
+<style>
+  html, body { margin: 0; background: #2a1a1c; }
+  body { display: flex; gap: 20px; align-items: flex-start; padding: 0; }
+  iframe { border: 0; display: block; background: #243f2a; }
+  #gross { width: 390px; height: 844px; }
+  #klein { width: 320px; height: 568px; }
+  #fehler { color: #fff; font: 11px monospace; white-space: pre-wrap; margin: 4px; }
+</style>
+</head>
+<body>
+<iframe id="gross" title="390 × 844"></iframe>
+<div>
+  <iframe id="klein" title="320 × 568"></iframe>
+  <pre id="fehler"></pre>
+</div>
+<script>
+  const zusatz = new URLSearchParams(location.search).get('z') || '';
+  const adresse = '../?pruef' + zusatz;
+  document.getElementById('gross').src = adresse;
+  document.getElementById('klein').src = adresse;
+  /* Fehler beider Rahmen hier sammeln, damit foto.mjs sie ausgibt */
+  setTimeout(() => {
+    const aus = [];
+    for (const id of ['gross', 'klein']) {
+      try {
+        const f = document.getElementById(id).contentDocument.getElementById('fehler');
+        if (f && f.textContent.trim()) aus.push(id + ': ' + f.textContent.trim());
+      } catch (e) { aus.push(id + ': ' + e.message); }
+    }
+    document.getElementById('fehler').textContent = aus.join('\n');
+  }, 2500);
+</script>
+</body>
+</html>

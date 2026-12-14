@@ -1,0 +1,147 @@
+/* Service Worker von Imperium: macht das Spiel ohne Netz spielbar.
+
+   - Beim Einrichten werden ALLE Dateien des Spiels geholt (Liste DATEIEN unten). So läuft das Spiel schon nach
+     dem ersten Laden ohne Netz – auch wenn main.js den Service Worker erst anmeldet, nachdem die Module
+     geladen sind (diese Ladevorgänge laufen dann noch nicht durch den Service Worker).
+   - Mit Netz kommt jede Datei frisch vom Server (so wirkt eine neue Version sofort), ohne Netz
+     oder bei sehr langsamer Antwort aus dem Zwischenspeicher.
+   - Neue Version: VERSION erhöhen – alte Zwischenspeicher werden dann gelöscht.
+   - Neue Datei im Spiel (Modul, CSS, Bild): in DATEIEN eintragen. Der Test test/bedienung-b-fixes.test.js
+     meldet jede Datei unter src/ und icons/, die hier fehlt.
+   - Nur relative Pfade: das Spiel darf in einem Unterordner liegen. pruef/ wird nicht gebraucht. */
+
+const VERSION = 'imperium-3';
+const WARTEN_MS = 3000;   // so lange wird aufs Netz gewartet, wenn schon etwas im Speicher liegt
+
+const DATEIEN = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'src/daten/auftraege.js',
+  'src/daten/einheiten.js',
+  'src/daten/forum.js',
+  'src/daten/gebaeude.js',
+  'src/daten/regeln.js',
+  'src/daten/start.js',
+  'src/daten/volk.js',
+  'src/daten/waren.js',
+  'src/daten/zeit.js',
+  'src/dorf/auftraege.js',
+  'src/dorf/bauen.js',
+  'src/dorf/einwohner.js',
+  'src/dorf/lager.js',
+  'src/dorf/militaer.js',
+  'src/dorf/produktion.js',
+  'src/dorf/wege.js',
+  'src/dorf/zufriedenheit.js',
+  'src/grafik/boden.js',
+  'src/grafik/figuren.js',
+  'src/grafik/leben.js',
+  'src/grafik/licht.js',
+  'src/grafik/palette.js',
+  'src/grafik/pixel.js',
+  'src/grafik/render-dorf.js',
+  'src/grafik/sprites/alle.js',
+  'src/grafik/sprites/gruppe-a.js',
+  'src/grafik/sprites/gruppe-b.js',
+  'src/grafik/sprites/gruppe-c.js',
+  'src/grafik/sprites/gruppe-d.js',
+  'src/grafik/sprites/register.js',
+  'src/grafik/symbol-karten.js',
+  'src/grafik/symbole.js',
+  'src/grafik/welt/lichtwerte.js',
+  'src/grafik/welt/natur-sprites.js',
+  'src/grafik/welt/natur.js',
+  'src/grafik/welt/pflaster.js',
+  'src/grafik/welt/pixelbild.js',
+  'src/grafik/welt/wiese.js',
+  'src/grafik/zeichen.js',
+  'src/intro/intro.css',
+  'src/intro/intro.js',
+  'src/kern/aktuell.js',
+  'src/kern/bus.js',
+  'src/kern/konstanten.js',
+  'src/kern/raster.js',
+  'src/kern/speicher.js',
+  'src/kern/spiel.js',
+  'src/kern/zeit.js',
+  'src/kern/zufall.js',
+  'src/kern/zustand.js',
+  'src/main.js',
+  'src/texte.js',
+  'src/ui/bau.css',
+  'src/ui/baumenue.js',
+  'src/ui/baumodus.js',
+  'src/ui/dom.js',
+  'src/ui/eingabe.js',
+  'src/ui/entwickler.css',
+  'src/ui/entwickler.js',
+  'src/ui/fenster-auftraege.js',
+  'src/ui/fenster-kaserne.js',
+  'src/ui/fenster-lager.js',
+  'src/ui/fenster-menue.js',
+  'src/ui/fenster-volk.js',
+  'src/ui/fenster.js',
+  'src/ui/format.js',
+  'src/ui/hud.js',
+  'src/ui/kamera.js',
+  'src/ui/karte.js',
+  'src/ui/leisten.js',
+  'src/ui/meldungen.js',
+  'src/ui/stil.css',
+  'src/ui/uizustand.js'
+];
+
+self.addEventListener('install', ereignis => {
+  ereignis.waitUntil((async () => {
+    const speicher = await caches.open(VERSION);
+    // Einzeln, damit eine fehlende Datei nicht das ganze Einrichten scheitern lässt
+    await Promise.all(DATEIEN.map(pfad =>
+      fetch(new Request(pfad, { cache: 'reload' }))
+        .then(antwort => antwort.ok ? speicher.put(pfad, antwort) : null)
+        .catch(() => null)));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', ereignis => {
+  ereignis.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith('imperium-') && name !== VERSION) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', ereignis => {
+  const anfrage = ereignis.request;
+  if (anfrage.method !== 'GET') return;
+  const url = new URL(anfrage.url);
+  if (url.origin !== self.location.origin) return;
+  ereignis.respondWith(hole(anfrage, ereignis));
+});
+
+async function hole(anfrage, ereignis) {
+  const speicher = await caches.open(VERSION);
+  const seite = anfrage.mode === 'navigate';
+  // Seitenaufrufe (auch mit ?zusatz) teilen sich einen Eintrag
+  const schluessel = seite ? new URL('./', self.location).href : anfrage;
+  const alt = await speicher.match(schluessel, { ignoreSearch: seite });
+
+  const netz = fetch(anfrage).then(antwort => {
+    if (antwort.ok && antwort.type === 'basic') {
+      const kopie = antwort.clone();
+      ereignis.waitUntil(speicher.put(schluessel, kopie).catch(() => {}));
+    }
+    return antwort;
+  });
+
+  if (!alt) return netz.catch(() => new Response('', { status: 504, statusText: 'Offline' }));
+
+  // Netz zuerst, aber nicht ewig warten: bei Funkloch kommt die gespeicherte Datei
+  const zeit = new Promise(fertig => setTimeout(() => fertig(alt), WARTEN_MS));
+  return Promise.race([netz.catch(() => alt), zeit]);
+}

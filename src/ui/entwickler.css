@@ -1,0 +1,34 @@
+/* Entwicklerwerkzeug (src/ui/entwickler.js). Bewusst schlicht und klein: ein Werkzeug, kein Teil des Spiels. */
+
+.dev { position: absolute; inset: 0; pointer-events: none; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #2a1a1c; }
+.dev button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; touch-action: manipulation; -webkit-appearance: none; appearance: none; }
+
+.dev-knopf {
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 4px); top: 42%;
+  pointer-events: auto;
+  min-width: 44px; min-height: 44px; padding: 0 6px;
+  background: #1b2238; color: #e9bd4c; border: 2px solid #e9bd4c;
+  font-weight: 600; letter-spacing: 0.06em;
+}
+
+.dev-panel {
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 8px); top: calc(env(safe-area-inset-top, 0px) + 96px);
+  width: min(340px, calc(100% - 16px)); max-height: calc(100% - 210px); overflow: auto;
+  pointer-events: auto;
+  padding: 8px 10px 10px;
+  background: #ede0c6; border: 2px solid #1b2238; box-shadow: 0 3px 0 #2a1a1c;
+  overscroll-behavior: contain;
+}
+.dev-kopf { display: flex; align-items: center; justify-content: space-between; }
+.dev-kopf strong { font-size: 14px; color: #1b2238; }
+.dev-zeit { margin: 2px 0 6px; font-variant-numeric: tabular-nums; color: #655a50; }
+.dev-panel h3 { margin: 8px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #655a50; }
+.dev-reihe { display: flex; flex-wrap: wrap; gap: 4px; }
+.dev-b { min-height: 36px; padding: 4px 8px; background: #fbf6e6; border: 2px solid #3b2424; }
+.dev-b:active { transform: translateY(1px); }
+.dev-b.an { background: #1b2238; color: #e9bd4c; border-color: #1b2238; }
+.dev-zu { min-width: 36px; }
+.dev-gefahr { border-color: #7a1d1f; color: #7a1d1f; }
+.dev-leiste { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; max-height: 150px; overflow: auto; }
+.dev-stand { text-align: left; min-height: 32px; font-variant-numeric: tabular-nums; }
+.dev-leer { margin: 0; color: #655a50; }

@@ -1,0 +1,384 @@
+/* Produktion: Betriebe mit Rezepten und Felder mit Saat. Vertrag: ARCHITEKTUR.md 5.2.
+
+   Im Zustand (alles JSON, läuft nach dem Laden genauso weiter):
+     g.prod = { rezept, fort }       rezept = Nummer des laufenden Rezepts aus def.rezepte, -1 = kein Durchgang
+                                     fort   = geleistete Arbeit im Durchgang in Takten (fertig bei rezept.takte)
+     g.feld = { gesaet, wuchs, rest } wuchs = gewachsene Takte (reif bei def.feld.reifNach)
+                                     rest   = was vom reifen Feld noch zu ernten ist
+     z.statistik.produktion = { erzeugt: { ware: n }, geerntet: { ware: n }, gesaet, verloren }
+
+   Regeln in Kürze:
+   - Ein Betrieb arbeitet von selbst, wenn er fertig, nicht pausiert und besetzt ist. Zutaten nimmt er zu Beginn
+     eines Durchgangs, das Erzeugnis lagert er am Ende ein. Er beginnt nur, wenn die Zutaten da sind UND das
+     Erzeugnis gerade ins Lager passen würde (sonst lägen Zutaten nutzlos im Betrieb).
+   - Tempo = besetzte ÷ alle Arbeitsplätze, nachts × ZEIT.nachtTempoProduktion, mit Straße × (1 + REGELN.wegBonus),
+     bei Zufriedenheit unter REGELN.unzufriedenAb × REGELN.unzufriedenTempo.
+   - Mehrere Rezepte (Kelterei): Es gilt das erste, das gerade möglich ist. In den Daten steht das fertigere
+     Erzeugnis zuerst (Most → Wein), der Anfang der Kette zuletzt (Trauben → Most).
+   - Ist eine Zutat knapp, die mehrere Betriebe brauchen (Holz!), kommen zuerst die mit kleinem def.vorrang dran
+     (Bäckerei vor Ziegelei, Schmelze, Schmied – und alle vor Sägewerk und Bogner). So bleibt das Brot gesichert.
+   - Felder wachsen nur mit Arbeiter (Tag und Nacht gleich, Straße und Stimmung zählen nicht). Im Winter geht
+     alles verloren, was noch auf dem Feld steht. */
+
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import { REGELN } from '../daten/regeln.js';
+import { ZEIT } from '../daten/zeit.js';
+import { WINTER } from '../kern/konstanten.js';
+import { bus } from '../kern/bus.js';
+import { zeitInfo } from '../kern/zeit.js';
+import { gebaeudeNachId } from '../kern/zustand.js';
+import { menge, kapazitaet, platz, hat, fehlt, nimm, gib } from './lager.js';
+import { hatWegAnschluss, gibArbeiterFrei } from './bauen.js';
+
+const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
+
+/* ------------------------------------------------------------------ Helfer */
+
+function zaehler(z) {
+  let s = z.statistik.produktion;
+  if (!s) s = z.statistik.produktion = { erzeugt: {}, geerntet: {}, gesaet: 0, verloren: 0 };
+  return s;
+}
+
+/* Einwohner schnell über die ID finden. Die gemerkte Stelle wird bei jedem Treffer nachgeprüft –
+   stimmt sie nicht mehr (jemand ist weggezogen), wird neu gesucht. Der Merker kann also nie lügen. */
+const volkMerker = new WeakMap();
+
+function einwohnerMitId(z, id) {
+  const liste = z.einwohner;
+  let m = volkMerker.get(z);
+  if (!m || m.liste !== liste) { m = { liste, stelle: new Map() }; volkMerker.set(z, m); }
+  const i = m.stelle.get(id);
+  if (i !== undefined) { const e = liste[i]; if (e && e.id === id) return e; }
+  for (let k = 0; k < liste.length; k++) {
+    if (liste[k].id === id) { m.stelle.set(id, k); return liste[k]; }
+  }
+  return null;
+}
+
+/** Besetzte Arbeitsplätze: zählt nur Einwohner, die es gibt, jeden einmal, keine Soldaten oder Rekruten,
+    und nie mehr als es Plätze gibt. Verträgt fehlende und kaputte Listen. */
+function besetzt(z, g, plaetze) {
+  const a = g.arbeiter;
+  if (!plaetze || !Array.isArray(a) || a.length === 0) return 0;
+  let n = 0;
+  for (let i = 0; i < a.length && n < plaetze; i++) {
+    const id = a[i];
+    if (a.indexOf(id) !== i) continue;
+    const e = einwohnerMitId(z, id);
+    if (e && e.rolle !== 'soldat' && e.rolle !== 'rekrut') n++;
+  }
+  return n;
+}
+
+/** Was gerade für alle Betriebe gilt: Nacht, Stimmung, Winter. */
+function lage(z) {
+  const zi = zeitInfo(z);
+  const wert = z.zufriedenheit ? z.zufriedenheit.wert : 100;
+  return {
+    nacht: zi.nacht,
+    nachtFaktor: zi.nacht ? ZEIT.nachtTempoProduktion : 1,
+    laune: wert < REGELN.unzufriedenAb ? REGELN.unzufriedenTempo : 1,
+    winter: zi.jahreszeit === WINTER,
+    jahreszeit: zi.jahreszeit
+  };
+}
+
+/** Passt das Erzeugnis ins Lager? kap = Lagerplatz je Ware (einmal je Takt ausgerechnet, spart Zeit). */
+function passtHinein(z, raus, kap) {
+  for (const ware in raus) {
+    if (kap - menge(z, ware) >= raus[ware]) continue;
+    if (platz(z, ware) < raus[ware]) return false;       // fragt das Lager selbst (Waren ohne Obergrenze)
+  }
+  return true;
+}
+
+/** Nummer des ersten Rezepts, das jetzt begonnen werden kann, sonst -1. */
+function waehleRezept(z, def, kap) {
+  const r = def.rezepte;
+  for (let i = 0; i < r.length; i++) {
+    if (hat(z, r[i].rein) && passtHinein(z, r[i].raus, kap)) return i;
+  }
+  return -1;
+}
+
+function frischesFeld() { return { gesaet: false, wuchs: 0, rest: 0 }; }
+
+/* Liste aller Betriebe und Felder, gemerkt bis sich z.rev oder die Zahl der Gebäude ändert.
+   Reihenfolge = Vorrang bei knappen Zutaten (def.vorrang, kleiner = zuerst; sonst Baureihenfolge): Die Bäckerei
+   bekommt ihr Holz vor dem Sägewerk – sonst würden zwei Sägewerke dem Dorf das Brot wegsägen. */
+const betriebMerker = new WeakMap();
+const VORRANG_SONST = 5;
+
+function betriebe(z) {
+  let m = betriebMerker.get(z);
+  if (!m || m.rev !== z.rev || m.anzahl !== z.gebaeude.length || m.quelle !== z.gebaeude) {
+    const liste = [];
+    for (const g of z.gebaeude) {
+      const def = GEBAEUDE[g.typ];
+      if (def && (def.rezepte || def.feld)) liste.push(g);
+    }
+    liste.sort((a, b) => (GEBAEUDE[a.typ].vorrang || VORRANG_SONST) - (GEBAEUDE[b.typ].vorrang || VORRANG_SONST));   // stabil
+    m = { rev: z.rev, anzahl: z.gebaeude.length, quelle: z.gebaeude, liste };
+    betriebMerker.set(z, m);
+  }
+  return m.liste;
+}
+
+/* ------------------------------------------------------------------ Takt */
+
+/** Ein Takt für alle Betriebe und Felder. */
+export function taktProduktion(z) {
+  const liste = betriebe(z);
+  if (liste.length === 0) return;
+  const l = lage(z);
+  const kap = kapazitaet(z);
+  for (let i = 0; i < liste.length; i++) {
+    const g = liste[i], def = GEBAEUDE[g.typ];
+    if (def.feld) taktFeld(z, g, def, l);
+    else taktBetrieb(z, g, def, l, kap);
+  }
+}
+
+function taktBetrieb(z, g, def, l, kap) {
+  if (g.status !== 'aktiv' || g.an === false) return;
+  const plaetze = def.arbeitsplaetze || 0;
+  const leute = besetzt(z, g, plaetze);
+  if (leute === 0) return;
+  let p = g.prod;
+  if (!p || typeof p !== 'object') p = g.prod = { rezept: -1, fort: 0 };
+  let rezept = def.rezepte[p.rezept];
+  if (!rezept) {
+    const nr = waehleRezept(z, def, kap);
+    if (nr < 0) { p.rezept = -1; p.fort = 0; return; }
+    rezept = def.rezepte[nr];
+    nimm(z, rezept.rein);
+    p.rezept = nr;
+    if (!(p.fort >= 0)) p.fort = 0;
+  }
+  p.fort += (leute / plaetze) * l.nachtFaktor * l.laune * (hatWegAnschluss(z, g) ? 1 + REGELN.wegBonus : 1);
+  if (p.fort < rezept.takte) return;
+
+  /* Durchgang fertig: einlagern – oder warten, bis Platz ist */
+  if (!passtHinein(z, rezept.raus, kap)) { p.fort = rezept.takte; return; }
+  const s = zaehler(z);
+  for (const ware in rezept.raus) {
+    gib(z, ware, rezept.raus[ware]);
+    s.erzeugt[ware] = (s.erzeugt[ware] || 0) + rezept.raus[ware];
+  }
+  const ueber = Math.min(p.fort - rezept.takte, rezept.takte);    // angebrochene Arbeit zählt für den nächsten Durchgang
+  const nr = waehleRezept(z, def, kap);
+  if (nr >= 0) { nimm(z, def.rezepte[nr].rein); p.rezept = nr; p.fort = ueber; }
+  else { p.rezept = -1; p.fort = 0; }
+}
+
+function taktFeld(z, g, def, l) {
+  const f = g.feld;
+  if (!f || !f.gesaet) return;
+  if (l.winter) {
+    g.feld = frischesFeld();
+    zaehler(z).verloren++;
+    bus.melde('ernte-verloren', { gebaeude: g, anlass: 'winter' });
+    return;
+  }
+  if (g.status !== 'aktiv' || g.an === false) return;
+  const reif = def.feld.reifNach;
+  if (f.wuchs >= reif) return;
+  const plaetze = def.arbeitsplaetze || 0;
+  const leute = besetzt(z, g, plaetze);
+  if (leute === 0) return;
+  f.wuchs += leute / plaetze;
+  if (f.wuchs >= reif) {
+    f.wuchs = reif;
+    f.rest = def.feld.ertrag;
+    bus.melde('feld-reif', { gebaeude: g, ware: def.feld.ware, menge: f.rest });
+  }
+}
+
+/* ------------------------------------------------------------------ Felder: säen und ernten */
+
+function istReif(g, def) { return !!(g.feld && g.feld.gesaet && g.feld.wuchs >= def.feld.reifNach); }
+
+/** Grund, warum nicht gesät werden kann – oder null. */
+function saeGrund(z, g, def, jahreszeit) {
+  if (g.status !== 'aktiv') return 'im-bau';
+  if (g.an === false) return 'pausiert';
+  if (g.feld && g.feld.gesaet) return 'schon-gesaet';
+  if (!def.feld.saeenIn.includes(jahreszeit)) return 'falsche-jahreszeit';
+  if (besetzt(z, g, def.arbeitsplaetze || 0) === 0) return 'keine-arbeiter';
+  return null;
+}
+
+/** Grund, warum nicht geerntet werden kann – oder null. */
+function ernteGrund(z, g, def) {
+  if (g.status !== 'aktiv') return 'im-bau';
+  if (!istReif(g, def)) return 'nicht-reif';
+  if (platz(z, def.feld.ware) < 1) return 'lager-voll';
+  return null;
+}
+
+function feldVon(z, id) {
+  const g = gebaeudeNachId(z, id);
+  if (!g) return { fehler: nein('unbekannt') };
+  const def = GEBAEUDE[g.typ];
+  if (!def || !def.feld) return { fehler: nein('nicht-moeglich') };
+  return { g, def };
+}
+
+/** Kann auf dem Feld gesät werden? Nur in def.feld.saeenIn, nur mit Arbeiter, nur wenn leer. */
+export function kannSaeen(z, id) {
+  const { g, def, fehler } = feldVon(z, id);
+  if (fehler) return fehler;
+  const grund = saeGrund(z, g, def, zeitInfo(z).jahreszeit);
+  return grund ? nein(grund) : { ok: true, ware: def.feld.ware, reifNach: def.feld.reifNach };
+}
+
+/** Sät. → { ok, ware } */
+export function saee(z, id) {
+  const p = kannSaeen(z, id);
+  if (!p.ok) return p;
+  const g = gebaeudeNachId(z, id);
+  g.feld = { gesaet: true, wuchs: 0, rest: 0 };
+  zaehler(z).gesaet++;
+  bus.melde('gesaet', { gebaeude: g, ware: p.ware, menge: 0 });
+  return { ok: true, ware: p.ware };
+}
+
+/** Kann geerntet werden? → { ok, ware, menge } (menge = was jetzt ins Lager passt) */
+export function kannErnten(z, id) {
+  const { g, def, fehler } = feldVon(z, id);
+  if (fehler) return fehler;
+  const grund = ernteGrund(z, g, def);
+  if (grund) return nein(grund);
+  const da = g.feld.rest > 0 ? g.feld.rest : def.feld.ertrag;
+  return { ok: true, ware: def.feld.ware, menge: Math.min(da, platz(z, def.feld.ware)) };
+}
+
+/** Erntet. → { ok, ware, menge, rest }. Ist das Lager fast voll, wird geerntet, was passt; der Rest bleibt
+    reif auf dem Feld stehen (rest > 0) und kann später geholt werden. 'lager-voll' nur, wenn gar nichts passt. */
+export function ernte(z, id) {
+  const p = kannErnten(z, id);
+  if (!p.ok) return p;
+  const g = gebaeudeNachId(z, id), def = GEBAEUDE[g.typ];
+  const da = g.feld.rest > 0 ? g.feld.rest : def.feld.ertrag;
+  const n = gib(z, p.ware, da);
+  const rest = da - n;
+  if (rest > 0) g.feld.rest = rest; else g.feld = frischesFeld();
+  const s = zaehler(z);
+  s.geerntet[p.ware] = (s.geerntet[p.ware] || 0) + n;
+  bus.melde('geerntet', { gebaeude: g, ware: p.ware, menge: n });
+  return { ok: true, ware: p.ware, menge: n, rest };
+}
+
+/** Zustand eines Feldes für Anzeige und Grafik.
+    → { phase: 'leer' | 'waechst' | 'reif', wachstum: 0 leer | 1 frisch | 2 halb | 3 reif, fortschritt: 0…1,
+        kannSaeen, kannErnten, grund, ware, menge }
+    grund sagt, was gerade hakt: beim leeren Feld warum nicht gesät werden kann, beim wachsenden warum es
+    nicht wächst ('keine-arbeiter', 'pausiert', 'im-bau'), beim reifen warum nicht geerntet werden kann. Sonst null.
+    menge = was auf dem reifen Feld liegt (sonst 0). */
+export function feldZustand(z, g) {
+  const aus = { phase: 'leer', wachstum: 0, fortschritt: 0, kannSaeen: false, kannErnten: false, grund: null, ware: null, menge: 0 };
+  const def = g ? GEBAEUDE[g.typ] : null;
+  if (!def || !def.feld) { aus.grund = 'nicht-moeglich'; return aus; }
+  aus.ware = def.feld.ware;
+  const f = g.feld;
+  if (f && f.gesaet) {
+    const anteil = Math.max(0, Math.min(1, f.wuchs / def.feld.reifNach));
+    aus.fortschritt = anteil;
+    if (anteil >= 1) {
+      aus.phase = 'reif'; aus.wachstum = 3;
+      aus.menge = f.rest > 0 ? f.rest : def.feld.ertrag;
+      aus.grund = ernteGrund(z, g, def);
+      aus.kannErnten = aus.grund === null;
+    } else {
+      aus.phase = 'waechst'; aus.wachstum = anteil < 0.5 ? 1 : 2;
+      if (g.status !== 'aktiv') aus.grund = 'im-bau';
+      else if (g.an === false) aus.grund = 'pausiert';
+      else if (besetzt(z, g, def.arbeitsplaetze || 0) === 0) aus.grund = 'keine-arbeiter';
+    }
+  } else {
+    aus.grund = saeGrund(z, g, def, zeitInfo(z).jahreszeit);
+    aus.kannSaeen = aus.grund === null;
+  }
+  return aus;
+}
+
+/* ------------------------------------------------------------------ Betriebe: pausieren, Zustand */
+
+/** Betrieb pausieren (an = false) oder fortsetzen (an = true). Pausierte Betriebe geben ihre Arbeiter frei;
+    ein angefangener Durchgang bleibt stehen und läuft später weiter. → { ok, an } */
+export function setzeBetrieb(z, id, an) {
+  const g = gebaeudeNachId(z, id);
+  if (!g) return nein('unbekannt');
+  const def = GEBAEUDE[g.typ];
+  if (!def || !def.arbeitsplaetze) return nein('nicht-moeglich');
+  if (g.status === 'bau') return nein('im-bau');
+  g.an = !!an;
+  if (!g.an) gibArbeiterFrei(z, g);
+  return { ok: true, an: g.an };
+}
+
+/** Zustand eines Betriebs für Anzeige und Grafik.
+    → { laeuft, grund, fehlt: [ware, …], fortschritt: 0…1, leistung: 0…1, rezept: { rein, raus, takte } | null,
+        tempo, besetzt, plaetze, weg }
+    laeuft   true = es wird gearbeitet (Rauch, Mühlrad)
+    grund    null | 'im-bau' | 'pausiert' | 'keine-arbeiter' | 'fehlt-ware' | 'lager-voll' | 'nacht'
+             'nacht' ist nur ein Hinweis: der Betrieb läuft dann weiter (laeuft = true), aber langsamer
+    fehlt    bei 'fehlt-ware': welche Zutaten fehlen (bei mehreren Rezepten die des Anfangs der Kette)
+    leistung Tempo, bei 1 gedeckelt; tempo ist der wahre Faktor (mit Straße bis 1 + REGELN.wegBonus)
+    rezept   der laufende Durchgang, sonst das Rezept, das als Nächstes drankommt; null bei Gebäuden ohne Rezept
+    weg      Straße liegt an (Bonus zählt) */
+export function betriebZustand(z, g) {
+  const aus = { laeuft: false, grund: null, fehlt: [], fortschritt: 0, leistung: 0, rezept: null, tempo: 0, besetzt: 0, plaetze: 0, weg: false };
+  const def = g ? GEBAEUDE[g.typ] : null;
+  if (!def) return aus;
+  const plaetze = def.arbeitsplaetze || 0;
+  const rezepte = def.rezepte || null;
+  aus.plaetze = plaetze;
+  aus.besetzt = besetzt(z, g, plaetze);
+  aus.weg = !!rezepte && hatWegAnschluss(z, g);
+
+  const p = g.prod;
+  const laufend = (rezepte && p && rezepte[p.rezept]) || null;
+  let naechstes = -1;
+  if (rezepte) {
+    if (laufend) {
+      aus.rezept = laufend;
+      aus.fortschritt = Math.max(0, Math.min(1, p.fort / laufend.takte));
+    } else {
+      naechstes = waehleRezept(z, def, kapazitaet(z));
+      aus.rezept = rezepte[naechstes >= 0 ? naechstes : rezepte.length - 1];
+    }
+  } else if (def.feld && g.feld && g.feld.gesaet) {
+    aus.fortschritt = Math.max(0, Math.min(1, g.feld.wuchs / def.feld.reifNach));
+  }
+
+  if (g.status !== 'aktiv') { aus.grund = 'im-bau'; return aus; }
+  if (plaetze && g.an === false) { aus.grund = 'pausiert'; return aus; }
+  if (plaetze && aus.besetzt === 0) { aus.grund = 'keine-arbeiter'; return aus; }
+
+  const l = lage(z);
+  let tempo = plaetze ? aus.besetzt / plaetze : 1;
+  if (rezepte) tempo *= l.nachtFaktor * l.laune * (aus.weg ? 1 + REGELN.wegBonus : 1);
+  aus.tempo = tempo;
+  aus.leistung = Math.min(1, tempo);
+
+  if (rezepte) {
+    if (laufend) {
+      if (p.fort >= laufend.takte && !passtHinein(z, laufend.raus, kapazitaet(z))) { aus.grund = 'lager-voll'; return aus; }
+    } else if (naechstes < 0) {
+      /* Nichts möglich: Liegen für ein Rezept die Zutaten bereit, ist das Lager für das Erzeugnis voll. */
+      if (rezepte.some(r => hat(z, r.rein))) aus.grund = 'lager-voll';
+      else { aus.grund = 'fehlt-ware'; aus.fehlt = Object.keys(fehlt(z, rezepte[rezepte.length - 1].rein)); }
+      return aus;
+    }
+    if (tempo <= 0) { aus.grund = l.nacht ? 'nacht' : null; return aus; }
+    aus.laeuft = true;
+    if (l.nacht) aus.grund = 'nacht';
+  } else if (def.feld) {
+    aus.laeuft = !!(g.feld && g.feld.gesaet && g.feld.wuchs < def.feld.reifNach);
+  } else {
+    aus.laeuft = true;
+  }
+  return aus;
+}

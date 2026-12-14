@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sprite-Prüfblatt</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  #blatt { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  figcaption { text-shadow: 0 1px 0 #243f2a; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="blatt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt für Gebäude-Sprites.
+     ?typ=haus,forum       nur diese Typen (ohne Angabe: alle angemeldeten)
+     &stufe=1,2,3          Stufen (Standard: 1 und alle Ausbaustufen des Typs)
+     &variante=0,1,2       Varianten-Texte (Standard: '')
+     &zoom=3               Vergrößerung (Standard 3)
+     &grund=g              Hintergrund als Palettenzeichen oder Hex ohne # */
+  import '../src/grafik/sprites/alle.js';
+  import { holeSprite, istRegistriert } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+
+  const p = new URLSearchParams(location.search);
+  const zoom = Number(p.get('zoom') || 3);
+  const grund = p.get('grund');
+  if (grund) document.body.style.background = PAL[grund] || '#' + grund;
+  const typen = p.get('typ') ? p.get('typ').split(',') : [...Object.keys(GEBAEUDE), 'baustelle'].filter(istRegistriert);
+  const blatt = document.getElementById('blatt');
+  for (const typ of typen) {
+    const def = GEBAEUDE[typ];
+    const stufen = p.get('stufe') ? p.get('stufe').split(',').map(Number)
+      : [1, ...(def?.stufen || []).map((_, i) => i + 2), ...(typ === 'forum' ? [2, 3] : [])];
+    const varianten = p.get('variante') !== null ? p.get('variante').split(',') : [''];
+    const groessen = typ === 'baustelle' ? [[1, 1], [2, 2], [3, 3], [4, 3], [4, 4]] : [[undefined, undefined]];
+    for (const stufe of stufen) for (const variante of varianten) for (const [b, t] of groessen) {
+      const s = holeSprite(typ, stufe, variante, b, t);
+      const l = document.createElement('canvas');
+      l.width = s.bild.width * zoom; l.height = s.bild.height * zoom;
+      const c = l.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.drawImage(s.bild, 0, 0, l.width, l.height);
+      const f = document.createElement('figure');
+      f.append(l);
+      const u = document.createElement('figcaption');
+      u.textContent = typ + (stufen.length > 1 ? ' · Stufe ' + stufe : '') + (variante ? ' · ' + variante : '') + (b ? ' · ' + b + '×' + t : '');
+      f.append(u);
+      blatt.append(f);
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,1151 @@
+/* Grafik-Gruppe A: Forum (3 Stufen), Haus (2 Stufen), Lager, Auftragstafel, Taverne, Marktplatz, Kaserne.
+
+   Aufbau der Datei:
+     1. Bausteine  – Wände, Dächer, Türen, Fenster, Säulen (kleine Zeichenfunktionen)
+     2. Dinge      – Fässer, Kisten, Säcke, Amphoren … als Zeichen-Karten (ein Zeichen = eine Palettenfarbe)
+     3. Bewegtes   – Tücher, Flammen, Laterne
+     4. Gebäude    – je Gebäude eine Zeichenfunktion und am Ende die Anmeldung
+
+   Maße: Ursprung (0,0) = linke obere Ecke der Grundfläche, 1 Kachel = 32 Weltpixel, y wächst nach unten.
+   Die Vorderwand endet auf der Unterkante der Grundfläche, darüber liegt das Dach von oben gesehen.
+   Licht kommt von oben rechts: rechte Kanten hell, linke dunkel. Nur ganze Pixel, nur Farben der Palette.
+
+   Bewegtes (Banner, Flammen): Im festen Bild steht nur ein schmaler „Kern“. Die Bewegung zeichnet jedes Bild
+   die ganze Form darüber und verdeckt den Kern immer. So bleibt nichts stehen, und in Menüs sieht man trotzdem ein Banner. */
+
+import { registriereGebaeude } from './register.js';
+import { px, spr, rauschen, raster, leinwand } from '../pixel.js';
+
+/* =====================================================================================
+   1. Bausteine
+   ===================================================================================== */
+
+/** Gefülltes Rechteck; zeichnet nichts bei Breite oder Höhe ≤ 0. */
+function re(c, x, y, b, h, f) { if (b > 0 && h > 0) px(c, x, y, b, h, f); }
+
+/** Rechteck mit 1 Pixel Umriss. */
+function kasten(c, x, y, b, h, f, um = 'k') { re(c, x, y, b, h, um); re(c, x + 1, y + 1, b - 2, h - 2, f); }
+
+/* Dacharten: Grundfarbe, Lichtkante, Schattenkante, Höhe einer Reihe, Breite eines Ziegels */
+const ZIEGEL = { grund: 'r', hell: 'o', dunkel: 'R', reihe: 5, teil: 7 };
+const ZIEGEL_ALT = { grund: 'R', hell: 'r', dunkel: 'N', reihe: 5, teil: 7 };   // dunkler, für die Kaserne
+const SCHINDEL = { grund: 'b', hell: 'e', dunkel: 'B', reihe: 4, teil: 5 };     // Holzschindeln
+
+function dachreihe(c, x, b, y, h, j, art, hinten, zf) {
+  const { grund, hell, dunkel, teil } = art;
+  const versatz = j % 2 ? Math.floor(teil / 2) : 0;
+  if (hinten) {
+    /* hinterer Hang: liegt im Licht, heller Grund, feine Fugen */
+    re(c, x, y, b, h, hell);
+    for (let xx = x + versatz; xx < x + b; xx += teil) {
+      if (zf() < 0.1) re(c, xx + 1, y, Math.min(teil - 1, x + b - xx - 1), h - 1, grund);   // einzelner dunklerer Ziegel
+      re(c, xx, y, 1, h - 1, grund);
+    }
+    re(c, x, y + h - 1, b, 1, grund);
+    return;
+  }
+  re(c, x, y, b, 1, hell);
+  for (let xx = x + versatz; xx < x + b; xx += teil) {
+    const wahl = zf(), breit = Math.min(teil - 1, x + b - xx - 1);
+    if (wahl < 0.07) re(c, xx + 1, y + 1, breit, h - 2, hell);                              // heller Ersatzziegel
+    else if (wahl < 0.13) { re(c, xx + 1, y + 1, breit, h - 2, dunkel); re(c, xx + 1, y + 1, breit, 1, grund); }   // alter, dunkler Ziegel
+    re(c, xx, y + 1, 1, h - 2, dunkel);
+    if (xx + 1 < x + b && wahl >= 0.07) re(c, xx + 1, y + 1, 1, 1, hell);
+  }
+  re(c, x, y + h - 1, b, 1, dunkel);
+}
+
+/** Dach von oben gesehen, Reihen quer. x, y, b, h = Außenmaß samt Umriss.
+    first = Abstand des Firsts von der Oberkante (0 = Pultdach ohne First). Über dem First liegt der hintere Hang (heller). */
+function dach(c, x, y, b, h, zf, art = ZIEGEL, first = Math.round(h * 0.36)) {
+  const { grund, hell, dunkel, reihe, teil } = art;
+  kasten(c, x, y, b, h, grund);
+  const xi = x + 1, bi = b - 2, oben = y + 1, unten = y + h - 1, traufe = unten - 3;
+  let vorn = oben + 3;
+  if (first > 0) {
+    const yf = y + first;
+    re(c, xi, oben, bi, yf - oben, hell);
+    for (let yy = yf - reihe, j = 0; yy >= oben; yy -= reihe, j++) dachreihe(c, xi, bi, yy, reihe, j, art, true, zf);
+    re(c, xi, yf, bi, 1, dunkel);                                               // First: Reihe aus Firstziegeln
+    re(c, xi, yf + 1, bi, 2, hell); re(c, xi, yf + 3, bi, 1, dunkel);
+    for (let xx = xi + 4; xx < xi + bi; xx += teil + 2) re(c, xx, yf + 1, 1, 2, dunkel);
+    vorn = yf + 4;
+  } else {
+    re(c, xi, oben, bi, 2, hell); re(c, xi, oben + 2, bi, 1, dunkel);
+  }
+  for (let yy = vorn, j = 0; yy + reihe <= traufe; yy += reihe, j++) dachreihe(c, xi, bi, yy, reihe, j, art, false, zf);
+  rauschen(c, xi, vorn, bi, traufe - vorn, dunkel + hell, 0.02, zf);
+  re(c, xi, traufe, bi, 3, dunkel);                                             // Traufe
+  for (let xx = xi; xx < xi + bi; xx += teil) re(c, xx, unten - 1, 1, 1, 'k');
+  re(c, xi, oben, 1, traufe - oben, dunkel);                                    // linker Rand im Schatten
+  re(c, xi + bi - 1, vorn, 1, traufe - vorn, hell);                             // rechter Rand im Licht
+}
+
+/** Moos und Flechten an der Traufe (unten am Dach). */
+function moos(c, x, y, b, zf, n) {
+  for (let i = 0; i < n; i++) {
+    const xx = x + Math.floor(zf() * (b - 4));
+    re(c, xx, y, 2 + Math.floor(zf() * 3), 1, 'O'); re(c, xx + 1, y - 1, 1 + Math.floor(zf() * 2), 1, 'L');
+  }
+}
+
+/** Bretterdach von oben (Lager): lange Bretter vom First zur Traufe, eine Querlatte mit Nägeln.
+    first = Abstand des Firsts von der Oberkante; der hintere Hang darüber liegt im Licht und ist heller. */
+function bretterdach(c, x, y, b, h, zf, first = Math.round(h * 0.36)) {
+  kasten(c, x, y, b, h, 'b');
+  const xi = x + 1, bi = b - 2, yi = y + 1, yf = y + first, unten = y + h - 1;
+  for (let xx = xi; xx < xi + bi; xx += 6) {
+    const breit = Math.min(6, xi + bi - xx), wahl = zf();
+    /* vorderer Hang: einzelne dunklere und hellere Bretter */
+    if (wahl < 0.25) re(c, xx, yf, breit, unten - yf, 'n');
+    else if (wahl < 0.4) re(c, xx, yf, breit, unten - yf, 'e');
+    re(c, xx, yf, 1, unten - yf, 'B');
+    if (breit > 2 && wahl >= 0.4) re(c, xx + breit - 1, yf, 1, unten - yf, 'e');
+    if (breit > 4) re(c, xx + 2, yf + 8 + Math.floor(zf() * (unten - yf - 16)), 2, 1, 'B');   // Astloch
+    /* hinterer Hang */
+    re(c, xx, yi, breit, yf - yi, wahl < 0.25 ? 'b' : 'e');
+    re(c, xx, yi, 1, yf - yi, wahl < 0.25 ? 'B' : 'b');
+  }
+  re(c, xi, yf, bi, 1, 'k'); re(c, xi, yf + 1, bi, 2, 'e'); re(c, xi, yf + 1, bi, 1, 'H'); re(c, xi, yf + 3, bi, 1, 'k');   // Firstbalken
+  for (let xx = xi + 8; xx < xi + bi; xx += 16) re(c, xx, yf + 1, 1, 2, 'B');
+  const yl = yf + Math.round((unten - yf) * 0.5);                   // Querlatte
+  re(c, xi, yl, bi, 1, 'k'); re(c, xi, yl + 1, bi, 2, 'B'); re(c, xi, yl + 1, bi, 1, 'b');
+  for (let xx = xi + 3; xx < xi + bi; xx += 6) re(c, xx, yl + 1, 1, 1, 'k');
+  re(c, xi, unten - 3, bi, 3, 'B');                                 // Traufe
+  for (let xx = xi; xx < xi + bi; xx += 6) re(c, xx, unten - 1, 1, 1, 'k');
+  re(c, xi, yf + 4, 1, unten - yf - 4, 'B');                        // linker Rand im Schatten
+  re(c, xi + bi - 1, yf + 4, 1, unten - yf - 7, 'e');               // rechter Rand im Licht
+}
+
+/** Sockel aus groben Steinen (ohne Umriss, kommt unten in eine Wand). */
+function sockel(c, x, y, b, h) {
+  re(c, x, y, b, h, 'S');
+  for (let r = 0; r * 4 < h; r++) {
+    for (let i = x + (r % 2 ? 4 : 0); i < x + b; i += 8) {
+      re(c, i, y + r * 4, Math.min(7, x + b - i), 1, 's');
+      if (i + 7 < x + b) re(c, i + 7, y + r * 4, 1, Math.min(4, h - r * 4), 'z');
+    }
+  }
+  re(c, x, y + h - 1, b, 1, 'z');
+}
+
+const PUTZLOCH = [  // Putz abgeplatzt: zwei Lagen Ziegel schauen heraus
+  '.PPPPP..', 'PrrPrRPP', 'PPPPPPPP', 'PRPrrPrP', '.PPPPPPP', '..PPPP..'
+];
+
+/** Verputzte Wand mit Umriss. opt.risse / opt.ziegel = Listen von [x, y] für Risse und abgeplatzte Stellen,
+    opt.sockel = Höhe des Steinsockels. */
+function putzwand(c, x, y, b, h, zf, opt = {}) {
+  kasten(c, x, y, b, h, 'p');
+  const xi = x + 1, yi = y + 1, bi = b - 2, hi = h - 2;
+  rauschen(c, xi, yi + 4, bi, hi - 4, 'P', 0.06, zf);
+  for (const [cx, cy] of opt.risse || []) {
+    re(c, cx, cy, 1, 2, 'P'); re(c, cx + 1, cy + 2, 1, 2, 'P'); re(c, cx, cy + 4, 1, 2, 'P'); re(c, cx - 1, cy + 6, 1, 1, 'P');
+  }
+  for (const [cx, cy] of opt.ziegel || []) {                        // Putz abgeplatzt, Ziegel schauen heraus
+    spr(c, PUTZLOCH, cx, cy);
+  }
+  re(c, xi, yi, bi, 3, 'P'); raster(c, xi, yi + 3, bi, 1, 'P');     // Schatten unter der Traufe
+  re(c, xi, yi, 2, hi, 'P');                                        // linke Kante im Schatten
+  re(c, xi + bi - 1, yi + 4, 1, hi - 4, 'W');                       // rechte Kante im Licht
+  if (opt.sockel) {
+    raster(c, xi, yi + hi - opt.sockel - 2, bi, 2, 'P');            // feuchter Rand über dem Sockel
+    sockel(c, xi, yi + hi - opt.sockel, bi, opt.sockel);
+  }
+}
+
+/* Steinarten für Quaderwände */
+const GRAU = { grund: 's', fuge: 'S', hell: 'q', tief: 'z' };
+const TRAVERTIN = { grund: 'q', fuge: 's', hell: 'W', tief: 'S' };
+const MARMOR = { grund: 'W', fuge: '4', hell: 'W', tief: '5' };
+
+/** Quaderwand in Lagen (ohne Umriss). */
+function quader(c, x, y, b, h, zf, f = GRAU, reihe = 5, stein = 10) {
+  re(c, x, y, b, h, f.grund);
+  for (let r = 0; r * reihe < h; r++) {
+    const yy = y + r * reihe, hh = Math.min(reihe, h - r * reihe);
+    if (hh === reihe) re(c, x, yy + reihe - 1, b, 1, f.fuge);
+    for (let xx = x + (r % 2 ? Math.floor(stein / 2) : 0); xx < x + b; xx += stein) {
+      if (xx > x) re(c, xx, yy, 1, hh, f.fuge);
+      re(c, xx + 1, yy, Math.min(Math.floor(stein / 2), x + b - xx - 1), 1, f.hell);
+    }
+  }
+  rauschen(c, x, y, b, h, f.fuge + f.tief + f.hell, 0.045, zf);
+}
+
+/** Holztür. x, y, b, h = Außenmaß samt Umriss, steht unten offen auf der Schwelle.
+    opt.zwei = zwei Flügel · opt.ecke = Wandfarbe für abgerundete obere Ecken */
+function tuer(c, x, y, b, h, opt = {}) {
+  const { holz = 'b', hell = 'e', dunkel = 'B', band = 'z', zwei = false, ecke = null } = opt;
+  re(c, x, y, b, h, 'k');
+  re(c, x + 1, y + 1, b - 2, h - 1, dunkel);
+  for (let i = x + 2; i < x + b - 2; i += 4) {
+    re(c, i, y + 3, Math.min(3, x + b - 2 - i), h - 3, holz);
+    re(c, i, y + 3, 1, h - 3, hell);
+  }
+  const mitteY = y + Math.round(h / 2);
+  re(c, x + 1, y + Math.round(h * 0.28), b - 2, 1, band);
+  re(c, x + 1, y + Math.round(h * 0.74), b - 2, 1, band);
+  if (zwei) {
+    const m = x + Math.floor(b / 2);
+    re(c, m - 1, y + 1, 2, h - 1, 'k');
+    re(c, m - 4, mitteY, 2, 3, 'a'); re(c, m - 4, mitteY + 2, 2, 1, 'A');
+    re(c, m + 2, mitteY, 2, 3, 'a'); re(c, m + 2, mitteY + 2, 2, 1, 'A');
+  } else {
+    re(c, x + b - 5, mitteY, 2, 2, 'a'); re(c, x + b - 4, mitteY + 1, 1, 1, 'A');
+  }
+  if (ecke) {
+    re(c, x, y, 2, 1, ecke); re(c, x, y + 1, 1, 1, ecke);
+    re(c, x + b - 2, y, 2, 1, ecke); re(c, x + b - 1, y + 1, 1, 1, ecke);
+  }
+}
+
+/** Türschwelle aus Stein, ragt 1 Pixel vor die Wand. x, b = Außenmaß, y = Oberkante. */
+function schwelle(c, x, y, b) {
+  re(c, x, y, b, 4, 'k'); re(c, x + 1, y, b - 2, 2, 'q'); re(c, x + 1, y + 2, b - 2, 1, 's');
+}
+
+/** Blumenkasten: Holzkasten, darüber Grün und Blüten. x, y = linke obere Ecke des Grüns. */
+function blumenkasten(c, x, y, b, blueten = 'ma') {
+  re(c, x, y + 2, b, 5, 'k'); re(c, x + 1, y + 3, b - 2, 3, 'b'); re(c, x + 1, y + 3, b - 2, 1, 'e');
+  for (let i = 0; i + 2 <= b - 2; i += 2) {
+    re(c, x + 1 + i, y + 1, 2, 2, i % 4 ? 'G' : 'g');
+    if (i % 4 === 2) re(c, x + 1 + i, y, 1, 1, blueten[(i >> 2) % blueten.length]);
+    else re(c, x + 2 + i, y, 1, 1, 'h');
+  }
+}
+
+/** Fenster. x, y, b, h = Rahmen außen. opt.laden = [Farbe, dunklere Farbe] für Fensterläden,
+    opt.ladenB = Breite eines Ladens samt Umriss · opt.sims = Steinsims · opt.kasten = Blüten für einen Blumenkasten */
+function fenster(c, x, y, b, h, opt = {}) {
+  if (opt.laden) {
+    const [lf, ld] = opt.laden, lb = opt.ladenB || 5;
+    for (const lx of [x - lb + 1, x + b - 1]) {
+      kasten(c, lx, y, lb, h, lf);
+      for (let yy = y + 2; yy < y + h - 1; yy += 3) re(c, lx + 1, yy, lb - 2, 1, ld);
+    }
+    re(c, x + b + lb - 3, y + 1, 1, h - 2, ld);                     // Kante des rechten Ladens
+  }
+  kasten(c, x, y, b, h, opt.rahmen || 'b');
+  re(c, x + 2, y + 2, b - 4, h - 4, 'x');
+  re(c, x + 2, y + 2 + Math.floor((h - 4) / 2), b - 4, Math.ceil((h - 4) / 2), 'N');
+  if (b % 2) re(c, x + (b - 1) / 2, y + 2, 1, h - 4, opt.rahmen || 'b');   // Mittelsprosse, immer genau mittig
+  else re(c, x + b / 2 - 1, y + 2, 2, h - 4, opt.rahmen || 'b');
+  re(c, x + 2, y + Math.floor(h / 2) - 1, b - 4, 1, opt.rahmen || 'b');
+  re(c, x + 3, y + 3, 2, 1, 'q');                                   // Glanz
+  if (opt.sims) { re(c, x - 2, y + h - 1, b + 4, 3, 'k'); re(c, x - 1, y + h - 1, b + 2, 1, 'q'); re(c, x - 1, y + h, b + 2, 1, 's'); }
+  if (opt.kasten) blumenkasten(c, x - 1, y + h, b + 2, opt.kasten);
+}
+
+/* Säulen: Stein oder Marmor */
+const SAEULE_STEIN = { hell: 'q', mittel: 's', rille: 'P' };
+const SAEULE_MARMOR = { hell: 'W', mittel: '4', rille: '5' };
+
+/** Säule. x = linke Kante des Schafts, y = Oberkante des Kapitells, h = ganze Höhe, w = Breite des Schafts. */
+function saeule(c, x, y, h, w = 6, f = SAEULE_STEIN, gold = false) {
+  re(c, x - 1, y + 3, w + 2, h - 6, 'k');
+  re(c, x, y + 3, w, h - 6, f.hell);
+  re(c, x, y + 3, 2, h - 6, f.mittel);                              // Schattenseite links
+  for (let i = 2; i < w - 1; i += 2) re(c, x + i, y + 5, 1, h - 10, f.rille);   // Kanneluren
+  re(c, x - 2, y, w + 4, 4, 'k');                                   // Kapitell
+  re(c, x - 1, y + 1, w + 2, 1, f.hell); re(c, x - 1, y + 2, w + 2, 1, gold ? 'a' : f.mittel);
+  re(c, x - 2, y + h - 4, w + 4, 4, 'k');                           // Basis
+  re(c, x - 1, y + h - 3, w + 2, 1, f.hell); re(c, x - 1, y + h - 2, w + 2, 1, f.mittel);
+}
+
+/** Gefüllte Kreisscheibe (aus Zeilen) und Raute, für Mosaike. mx, my = Mitte, r = Radius. */
+function scheibe(c, mx, my, r, f) {
+  for (let dy = -r; dy < r; dy++) {
+    const hb = Math.round(Math.sqrt(r * r - (dy + 0.5) * (dy + 0.5)));
+    re(c, mx - hb, my + dy, hb * 2, 1, f);
+  }
+}
+function raute(c, mx, my, r, f) {
+  for (let dy = -r; dy < r; dy++) {
+    const hb = Math.floor(r - Math.abs(dy + 0.5) + 0.5);
+    re(c, mx - hb, my + dy, hb * 2, 1, f);
+  }
+}
+
+/** Grasbüschel am Fuß einer Wand. */
+function grasbueschel(c, x, y) {
+  re(c, x, y - 2, 1, 3, 'G'); re(c, x + 1, y - 1, 1, 2, 'h'); re(c, x - 1, y, 1, 1, 'j');
+}
+
+/* =====================================================================================
+   2. Dinge (Zeichen-Karten)
+   ===================================================================================== */
+
+const FASS = [
+  '..kkkkkk..', '.kebbbbek.', '.kbBBBBbk.', 'kzzzzzzzzk', 'kBbbbbbbek', 'kBbbbbbbek',
+  'kzzzzzzzzk', 'kBbbbbbbek', 'kBbbbbbbek', 'kzzzzzzzzk', '.kBBBBBBk.', '..kkkkkk..'
+];
+const KISTE = [
+  'kkkkkkkkkkkk', 'keeeeeeeeeek', 'keeeeeeeeeek', 'kkkkkkkkkkkk', 'kbBbbbbbbBbk', 'kbbBbbbbBbbk',
+  'kbbbBbbBbbbk', 'kbbbbBBbbbbk', 'kbbbBbbBbbbk', 'kBBBBBBBBBBk', 'kkkkkkkkkkkk'
+];
+const KISTE_KLEIN = [
+  'kkkkkkkkk', 'keeeeeeek', 'kkkkkkkkk', 'kbbBbBbbk', 'kbbBbBbbk', 'kbbBbBbbk', 'kBBBBBBBk', 'kkkkkkkkk'
+];
+const TOPF = [
+  '.k.kk...', 'kmkkak..', 'kgkhgk..', 'kggggGk.', '.kgGGk..', 'kkkkkkkk', 'kRrrrook', '.kRrrok.', '.kRRrrk.', '..kkkk..'
+];
+const LORBEER = [   // Kübel mit rundem Lorbeerbusch
+  '..kkkkk..', '.kGgghhk.', 'kGGggghhk', 'kjGGggghk', 'kjGGgggGk', '.kjGGGGk.', '..kkBkk..', '.kkkkkkk.',
+  '.kRrrrok.', '.kRrrrok.', '..kRrok..', '..kkkkk..'
+];
+const BANK = [
+  'kkkkkkkkkkkkkkkk', 'keeeeeeeeeeeeeek', 'kbbbbbbbbbbbbbbk', 'kkkkkkkkkkkkkkkk', '.kBk........kBk.', '.kBk........kBk.', '.kkk........kkk.'
+];
+const AMPHORE = [
+  '..kkkk..', '..kRok..', '.kkRokk.', 'kRkrokok', 'kkRrookk', '.kRrrook', '.kRrrook', '.kRrrook',
+  '.kkRrokk', '..kRrok.', '..kkrkk.', '...kk...'
+];
+const SACK = [
+  '....kk....', '...kttk...', '..kkbbkk..', '.kTttttkk.', 'kTTtttttk.', 'kTTttttttk', 'kTTttttttk', 'kTTTtttttk', '.kTTTTttk.', '..kkkkkk..'
+];
+const SACK_LIEGEND = [
+  '..kkkkkkkk...', '.kTtttttttkk.', 'kTTttttttttbk', 'kTTTtttttttbk', '.kTTTTTTttkk.', '..kkkkkkkk...'
+];
+const KORB = [      // v/V = Inhalt, wird beim Zeichnen umgefärbt
+  '.kkkkkkkk.', 'kvvVvvVvvk', 'kkkkkkkkkk', 'kYAYAYAYAk', 'kAYAYAYAYk', '.kYAYAYAk.', '..kkkkkk..'
+];
+const SCHILD = [    // römischer Schild, rot mit goldenem Buckel
+  'kkkkkkk', 'kMmmmmk', 'kMammak', 'kMmmmmk', 'kMaaamk', 'kaaiaak', 'kMaaamk', 'kMmmmmk', 'kMammak', 'kMmmmmk', 'kkkkkkk'
+];
+const LATERNE = [   // das Licht in der Mitte zeichnet die Bewegung neu
+  '.kkk.', 'kAAAk', 'kQZQk', 'kZWZk', 'kQZQk', 'kAAAk', '.kkk.'
+];
+const ADLER = [     // goldener Adler mit ausgebreiteten Schwingen
+  'a....aa....a', 'aa...aaA..aa', 'aaa..aa..aaa', '.aaaaaaaaaa.', '..aAaaaaAa..', '....aaaa....', '...aaAAaa...', '...a.aa.a...'
+];
+const ADLER_KLEIN = [
+  'a..aa..a', 'aa.aa.aa', '.aaaaaa.', '..aaaa..', '..a..a..'
+];
+const SCHALE = [    // Feuerschale aus Bronze, 9 breit
+  'kkkkkkkkk', 'kAaaaaawk', '.kAAAAak.', '..kkkkk..'
+];
+const RING = ['.aaa.', 'a...a', 'a...a', '.aaa.'];   // kleiner goldener Kranz als Zeichen auf Tüchern
+const PUPPE = [     // Übungspuppe: Pfahl mit Querholz, Strohsack, altem Helm
+  '....kkkk....', '...kIiiik...', '..kkIiiikk..', '...ktttTk...', '...ktttTk...', '.kkkkkkkkkk.',
+  'kbbbbbbbbbbk', '.kkktttTkkk.', '..kytttyTk..', '..kttytTTk..', '..kyttttTk..', '..kkttyTkk..',
+  '...kkbbkk...', '....kbek....', '....kbek....', '....kbek....', '...kkbekk...', '...kSssSk...', '...kkkkkk...'
+];
+
+/** Zeichnet eine Karte, auf Wunsch umgefärbt (Kurzform). ersetze = { altesZeichen: neuesZeichen } */
+function ding(c, karte, x, y, ersetze) { spr(c, karte, x, y, ersetze ? { ersetze } : undefined); }
+
+/** Kleiner Stapel Brennholz, Stirnseiten nach vorn. reihen = Zahl der Lagen (unterste = breit Stück). */
+function holzstapel(c, x, y, breit, reihen) {
+  for (let r = 0; r < reihen; r++) {
+    const n = breit - r, x0 = x + r * 2, y0 = y - (r + 1) * 4;
+    for (let i = 0; i < n; i++) {
+      re(c, x0 + i * 4, y0, 5, 5, 'k');
+      re(c, x0 + i * 4 + 1, y0 + 1, 3, 3, 'e'); re(c, x0 + i * 4 + 1, y0 + 1, 1, 3, 'b');
+      re(c, x0 + i * 4 + 2, y0 + 2, 1, 1, 'B'); re(c, x0 + i * 4 + 3, y0 + 1, 1, 1, 'H');
+    }
+  }
+}
+
+/* =====================================================================================
+   3. Bewegtes
+   ===================================================================================== */
+
+/* Bildfolgen: Jede Bewegung wird einmal in kleine Leinwände gezeichnet, danach kostet ein Bild nur noch eine Kopie. */
+const folgen = new Map();
+function bildfolge(name, anzahl, breite, hoehe, zeichne) {
+  let f = folgen.get(name);
+  if (!f) {
+    f = [];
+    for (let n = 0; n < anzahl; n++) {
+      const { leinwand: l, c } = leinwand(breite, hoehe);
+      zeichne(c, n);
+      f.push(l);
+    }
+    folgen.set(name, f);
+  }
+  return f;
+}
+
+/** Welches Bild einer Folge ist zur Zeit t dran? dauer = Sekunden für einen Durchlauf. */
+function bildNr(t, dauer, anzahl) {
+  const anteil = ((t / dauer) % 1 + 1) % 1;
+  return Math.min(anzahl - 1, Math.floor(anteil * anzahl));
+}
+
+/** Hängendes Tuch an einer Querstange (rot). t = null → festes Bild (Kern: je Seite 1 Pixel schmaler).
+    Sonst t = Sekunden: die unteren Zeilen pendeln langsam um höchstens 1 Pixel.
+    opt.emblem = Karte, opt.ex / opt.ey = ihr Ort im Tuch, opt.phase = Versatz, damit nicht alle gleich schwingen. */
+function haengetuch(c, x, y, b, h, t, opt = {}) {
+  const { emblem = null, ex = 0, ey = 0, phase = 0 } = opt;
+  for (let r = 0; r < h; r++) {
+    const tief = r / (h - 1);
+    let dx = 0;
+    if (t !== null && tief > 0.2) dx = Math.max(-1, Math.min(1, Math.round(Math.sin(t * 1.15 + phase - r * 0.2) * tief * 1.35)));
+    const x0 = t === null ? x + 1 : x + dx, b0 = t === null ? b - 2 : b;
+    const yy = y + r;
+    if (r === h - 1) { re(c, x0, yy, b0, 1, 'k'); continue; }
+    re(c, x0, yy, b0, 1, 'm');
+    re(c, x0 + 1, yy, 2, 1, 'M');                                   // Falte auf der Schattenseite
+    if (dx !== 0) re(c, x0 + b0 - 4, yy, 1, 1, 'M');                // kleine Falte, wo das Tuch ausschwingt
+    if (r === h - 2) for (let i = 1; i < b0 - 1; i += 2) re(c, x0 + i, yy, 1, 1, 'a');   // Fransen
+    if (r === h - 3) re(c, x0 + 1, yy, b0 - 2, 1, 'a');             // goldener Saum
+    if (emblem && r >= ey && r < ey + emblem.length) {
+      const zeile = emblem[r - ey];
+      for (let i = 0; i < zeile.length; i++) {
+        const xx = x + dx + ex + i;
+        if (zeile[i] !== '.' && xx > x0 && xx < x0 + b0 - 1) re(c, xx, yy, 1, 1, zeile[i]);
+      }
+    }
+    re(c, x0, yy, 1, 1, 'k'); re(c, x0 + b0 - 1, yy, 1, 1, 'k');
+  }
+}
+
+const TUCH_BILDER = 24, TUCH_DAUER = 2 * Math.PI / 1.15;   // ein Hin und Her dauert gut 5 Sekunden
+
+/** Das bewegte Tuch über dem Kern im festen Bild. name = eigener Name je Tuch-Art, versatz = Sekunden. */
+function wehendesTuch(c, name, x, y, b, h, t, opt, versatz = 0) {
+  const bilder = bildfolge('tuch-' + name, TUCH_BILDER, b + 2, h,
+    (cc, n) => haengetuch(cc, 1, 0, b, h, n / TUCH_BILDER * TUCH_DAUER, opt));
+  c.drawImage(bilder[bildNr(t + versatz, TUCH_DAUER, TUCH_BILDER)], x - 1, y);
+}
+
+/** Fahne am Mast, weht nach rechts. t = null → festes Bild (Kern: oben und unten 1 Pixel schmaler). */
+function fahne(c, x, y, b, h, t, phase = 0) {
+  for (let i = 0; i < b; i++) {
+    const welle = t === null ? 0 : Math.sin(t * 1.5 + phase - i * 0.5);
+    const dy = t === null ? 0 : Math.max(-1, Math.min(1, Math.round(welle * (i / (b - 1)) * 1.4)));
+    const y0 = t === null ? y + 1 : y + dy, h0 = t === null ? h - 2 : h;
+    re(c, x + i, y0, 1, h0, welle > 0.45 ? 'M' : 'm');
+    re(c, x + i, y0, 1, 1, 'k'); re(c, x + i, y0 + h0 - 1, 1, 1, 'k');
+    if (i === b - 1) re(c, x + i, y0, 1, h0, 'k');
+    else re(c, x + i, y0 + h0 - 3, 1, 1, 'a');                      // goldener Streifen
+  }
+}
+
+const FAHNE_BILDER = 20, FAHNE_DAUER = 2 * Math.PI / 1.5;
+
+/** Die wehende Fahne über dem Kern im festen Bild. */
+function wehendeFahne(c, x, y, b, h, t) {
+  const bilder = bildfolge('fahne-' + b + 'x' + h, FAHNE_BILDER, b, h + 2,
+    (cc, n) => fahne(cc, 0, 1, b, h, n / FAHNE_BILDER * FAHNE_DAUER));
+  c.drawImage(bilder[bildNr(t, FAHNE_DAUER, FAHNE_BILDER)], x, y - 1);
+}
+
+/** Ruhiger Rauch aus einem Schornstein: drei kleine Wölkchen steigen auf und treiben mit dem Wind nach rechts
+    (wie die Fahnen). x, y = Öffnung. */
+function rauch(c, x, y, t, versatz = 0) {
+  for (let i = 0; i < 3; i++) {
+    const a = ((t * 0.18 + i / 3 + versatz) % 1 + 1) % 1;            // Lebenslauf eines Wölkchens: 0 … 1 in gut 5 Sekunden
+    if (a > 0.9) continue;
+    const gross = a < 0.2 ? 2 : 3;
+    re(c, x - 1 + Math.round(a * a * 7), y - 2 - Math.round(a * 14), gross, a > 0.7 ? 2 : gross, a < 0.55 ? '4' : 'q');
+  }
+}
+
+const FLAMMEN = [   // 5 breit, 7 hoch, unten bündig; jedes Bild verdeckt den Kern
+  ['..o..', '..Q..', '.oQo.', '.QZQ.', 'oQZQo', 'oQZQo', '.oQo.'],
+  ['.....', '.o...', '.oQ..', '.QQo.', 'oQZQ.', 'oQZQo', '.oQo.'],
+  ['.....', '...o.', '..Qo.', '.oQQ.', '.QZQo', 'oQZQo', '.oQo.']
+];
+const FLAMME_KERN = ['.....', '.....', '..o..', '.oQo.', '.QZQ.', 'oQZQo', '.oQo.'];
+const FLACKERN = [0, 1, 0, 2, 1, 0, 2, 1];
+
+/** Kleine Flamme, 5 breit und 7 hoch. t = null → fester Kern. */
+function flamme(c, x, y, t, phase = 0) {
+  if (t === null) { spr(c, FLAMME_KERN, x, y); return; }
+  spr(c, FLAMMEN[FLACKERN[Math.floor(t * 4 + phase) % FLACKERN.length]], x, y);
+}
+
+/** Licht in der Laterne (3 × 3 Pixel bei x, y): atmet langsam zwischen zwei Helligkeiten. */
+function laternenlicht(c, x, y, t) {
+  const hell = Math.sin(t * 2.3) + Math.sin(t * 5.1) * 0.5 > 0.2;
+  re(c, x, y, 3, 3, hell ? 'Z' : 'Q');
+  re(c, x + 1, y + 1, 1, 1, hell ? 'W' : 'Z');
+  re(c, x + 1, y, 1, 1, hell ? 'W' : 'Z');
+}
+
+/* =====================================================================================
+   4. Gebäude
+   ===================================================================================== */
+
+/* ---------- Haus (3 × 3) ---------- */
+
+/* Damit ein Dorf nicht aus lauter gleichen Häusern besteht, gibt es jedes Haus in drei Arten (aus der Nummer des
+   Gebäudes): andere Farbe der Läden, andere Dinge vor der Tür, Art 1 der Stufe 1 ist außerdem seitenverkehrt.
+   Ohne Angabe (Baumenü, Bau-Geist) gilt Art 0. */
+const HAUS_ARTEN = 3;
+function hausArt(variante) {
+  const n = Number(String(variante || '').slice(1));
+  return n >= 0 && n < HAUS_ARTEN ? n : 0;
+}
+
+/* Stufe 1: einfaches Haus – Putz, Ziegeldach, ein Fenster mit Holzläden, eine Luke, Dinge des Alltags vor der Tür. */
+function haus1(c, info) {
+  const zf = info.zufall, art = hausArt(info.variante);
+  const X = (x, b) => art === 1 ? 96 - x - b : x;                    // Art 1: alles außer der Tür wechselt die Seite
+  const laeden = [['n', 'N'], ['7', 'j'], ['R', 'N']][art];
+  putzwand(c, 2, 60, 92, 36, zf, { sockel: 5, risse: [[X(30, 2), 66], [X(84, 2), 70]], ziegel: art === 2 ? [] : [[X(66, 8), 80]] });
+  /* Tür mit Holzsturz */
+  tuer(c, 40, 68, 16, 28, { ecke: 'p' });
+  re(c, 37, 65, 22, 4, 'k'); re(c, 38, 66, 20, 2, 'b'); re(c, 38, 66, 20, 1, 'e');
+  schwelle(c, 37, 93, 22);
+  /* ein Fenster mit Holzläden, auf der anderen Seite eine kleine Luke */
+  fenster(c, X(14, 14), 69, 14, 15, art === 1 ? { laden: laeden, kasten: 'a1m' } : { laden: laeden, sims: true });
+  const lx = X(71, 9);
+  kasten(c, lx, 68, 9, 8, 'b'); re(c, lx + 2, 70, 5, 4, 'x'); re(c, lx + 4, 70, 1, 4, 'b');
+  /* Dinge vor dem Haus */
+  if (art === 0) {
+    ding(c, BANK, 63, 89);
+    ding(c, TOPF, 83, 87);
+    holzstapel(c, 4, 97, 3, 2);
+  } else if (art === 1) {
+    ding(c, FASS, X(66, 10), 85);
+    ding(c, SACK, X(77, 10), 87);
+    holzstapel(c, X(4, 13), 97, 3, 2);
+  } else {
+    ding(c, BANK, 63, 89);
+    ding(c, AMPHORE, 84, 85);
+    ding(c, KORB, 4, 90, { v: 'O', V: 'L' });
+    ding(c, TOPF, 17, 87);
+  }
+  grasbueschel(c, 33, 95); grasbueschel(c, 60, 95);
+  /* Dach */
+  dach(c, -2, -2, 100, 63, zf, ZIEGEL, 22);
+  re(c, X(20, 6), 31, 6, 4, 'R'); re(c, X(20, 6) + 1, 32, 4, 1, 'r');   // ein paar ausgebesserte Ziegel
+  re(c, X(70, 6), 43, 6, 4, 'o'); re(c, X(70, 6), 46, 6, 1, 'R');
+  moos(c, X(0, 40), 57, 40, zf, 5);
+}
+
+/* Stufe 2: Säulenvorbau, zwei Fenster mit farbigen Läden und Blumenkästen, höheres Dach. */
+function haus2(c, info) {
+  const zf = info.zufall, art = hausArt(info.variante);
+  const laeden = [['u', 'U'], ['7', 'j'], ['m', 'M']][art];
+  const blueten = [['ma1', '1am'], ['a21', '12a'], ['1W3', '3W1']][art];
+  putzwand(c, 2, 52, 92, 44, zf, { sockel: 5, risse: [[art === 1 ? 68 : 27, 60]] });
+  /* Balkenköpfe unter der Traufe */
+  for (let xx = 5; xx < 92; xx += 8) { re(c, xx, 53, 3, 3, 'B'); re(c, xx, 53, 2, 2, 'b'); }
+  /* Fenster */
+  fenster(c, 9, 62, 13, 16, { laden: laeden, ladenB: 5, kasten: blueten[0] });
+  fenster(c, 74, 62, 13, 16, { laden: laeden, ladenB: 5, kasten: blueten[1] });
+  /* Vordach auf zwei Säulen */
+  re(c, 26, 55, 44, 8, 'k'); re(c, 27, 56, 42, 3, 'q'); re(c, 27, 59, 42, 2, 's'); re(c, 27, 61, 42, 1, 'S');
+  for (let xx = 29; xx < 68; xx += 4) re(c, xx, 60, 2, 1, 'q');      // Zahnschnitt
+  tuer(c, 39, 64, 18, 32, art === 2 ? { ecke: 'p' } : { ecke: 'p', holz: 'n', hell: 'b', dunkel: 'N' });
+  re(c, 41, 66, 14, 1, 'a');                                         // Zierleiste
+  saeule(c, 31, 62, 32, 6);
+  saeule(c, 59, 62, 32, 6);
+  schwelle(c, 28, 93, 40);
+  /* Kübel links und rechts der Stufe */
+  const kuebel = art === 1 ? LORBEER : TOPF, ky = art === 1 ? 86 : 88;
+  ding(c, kuebel, 19, ky);
+  ding(c, kuebel, art === 1 ? 69 : 70, ky);
+  /* Dach, darauf das kleine Dach des Vorbaus */
+  dach(c, -2, -18, 100, 71, zf, ZIEGEL, 25);
+  re(c, 23, 49, 50, 7, 'k'); re(c, 24, 50, 48, 5, 'r'); re(c, 24, 50, 48, 1, 'o'); re(c, 24, 54, 48, 1, 'R');
+  for (let xx = 27; xx < 72; xx += 6) re(c, xx, 51, 1, 3, 'R');
+  moos(c, art === 2 ? 60 : 4, 47, 18, zf, 2);
+}
+
+/* ---------- Taverne (2 × 2) ---------- */
+
+const TAFEL_TAVERNE = [   // Wirtshausschild: Traube und Becher
+  'kkkkkkkkkkkkkkk', 'kbbbbbbbbbbbbbk', 'kbpppGgppppppbk', 'kbppvvgpprprpbk', 'kbpvvvVpprrrpbk',
+  'kbpvvVVppRrRpbk', 'kbppvVpppprppbk', 'kbpppVppprrrpbk', 'kbbbbbbbbbbbbbk', 'kkkkkkkkkkkkkkk'
+];
+
+const TAVERNE_KAMIN = { x: 50, y: -10 };   // Öffnung des Schornsteins, dort steigt der Rauch auf
+
+function taverne(c, info) {
+  const zf = info.zufall;
+  putzwand(c, 1, 28, 62, 36, zf, { risse: [[20, 36]] });
+  /* roter Sockelstreifen, wie in römischen Schänken */
+  re(c, 2, 50, 60, 9, 'r'); re(c, 2, 50, 60, 1, 'R'); rauschen(c, 2, 51, 60, 8, 'Ro', 0.07, zf);
+  re(c, 2, 50, 2, 9, 'R');
+  sockel(c, 2, 59, 60, 4);
+  /* offene Tür: innen dunkel, Theke mit Krug, ein Türflügel steht offen */
+  re(c, 23, 36, 18, 28, 'k');
+  re(c, 24, 37, 16, 27, 'x'); re(c, 24, 50, 16, 14, 'N');
+  re(c, 24, 60, 16, 4, 'D');
+  re(c, 31, 51, 9, 9, 'B'); re(c, 31, 51, 9, 2, 'b'); re(c, 31, 51, 9, 1, 'e');   // Theke
+  re(c, 35, 47, 3, 4, 'r'); re(c, 36, 46, 1, 1, 'r'); re(c, 37, 47, 1, 4, 'o');   // Krug
+  re(c, 24, 37, 5, 27, 'b'); re(c, 24, 37, 1, 27, 'e'); re(c, 28, 37, 1, 27, 'k'); re(c, 24, 45, 4, 1, 'z'); re(c, 24, 56, 4, 1, 'z');
+  schwelle(c, 21, 61, 22);
+  /* Fenster rechts mit grünen Läden, darunter die Bank */
+  fenster(c, 47, 39, 11, 12, { laden: ['7', 'j'], ladenB: 4 });
+  ding(c, BANK, 45, 56);
+  /* Wirtshausschild am Ausleger */
+  re(c, 2, 32, 19, 3, 'k'); re(c, 3, 33, 17, 1, 'b');
+  re(c, 6, 35, 1, 2, 'k'); re(c, 16, 35, 1, 2, 'k');
+  ding(c, TAFEL_TAVERNE, 4, 37);
+  /* Fässer mit Becher */
+  ding(c, FASS, 2, 51);
+  ding(c, FASS, 11, 53);
+  re(c, 5, 48, 4, 4, 'k'); re(c, 6, 49, 2, 2, 'a'); re(c, 6, 49, 1, 1, 'w');
+  /* Weinranke über dem Fenster */
+  re(c, 61, 34, 1, 23, 'n');
+  for (let i = 0; i < 7; i++) {
+    const xx = 42 + i * 3, yy = 30 + (i % 2);
+    re(c, xx, yy, 3, 3, 'G'); re(c, xx + 1, yy, 2, 2, 'g'); re(c, xx + 2, yy, 1, 1, 'h');
+  }
+  re(c, 45, 34, 2, 3, 'v'); re(c, 46, 36, 1, 2, 'V'); re(c, 56, 34, 2, 3, 'v'); re(c, 57, 36, 1, 2, 'V');
+  re(c, 60, 40, 2, 2, 'G'); re(c, 60, 48, 2, 2, 'g');
+  /* Laterne über der Tür */
+  re(c, 32, 29, 1, 1, 'k');
+  ding(c, LATERNE, 30, 29);
+  /* Dach mit Schornstein der Küche */
+  dach(c, -3, -14, 70, 43, zf, ZIEGEL, 16);
+  const kx = TAVERNE_KAMIN.x, ky = TAVERNE_KAMIN.y;                  // Mitte der Öffnung
+  kasten(c, kx - 5, ky + 3, 11, 11, 's');                            // gemauerter Schaft
+  re(c, kx - 4, ky + 7, 9, 1, 'S'); re(c, kx - 4, ky + 11, 9, 1, 'S');
+  re(c, kx, ky + 4, 1, 3, 'S'); re(c, kx - 2, ky + 8, 1, 3, 'S'); re(c, kx + 2, ky + 8, 1, 3, 'S');
+  re(c, kx - 4, ky + 4, 2, 9, 'S'); re(c, kx + 4, ky + 4, 1, 9, 'q');
+  re(c, kx - 6, ky - 2, 13, 6, 'k'); re(c, kx - 5, ky - 1, 11, 3, 'q'); re(c, kx - 5, ky + 2, 11, 1, 's');   // Kranz
+  re(c, kx - 3, ky, 7, 2, 'x'); re(c, kx - 3, ky, 7, 1, 'k');        // rußige Öffnung
+  moos(c, 34, 25, 30, zf, 4);
+}
+
+/* ---------- Lager (3 × 3) ---------- */
+
+const WAAGE = [
+  '.....a.....', '.aaaaaaaaa.', '.A...A...A.', '.A.......A.', 'AAA.....AAA', 'aaa.....aaa'
+];
+
+function lager(c, info) {
+  const zf = info.zufall;
+  /* offene Halle: Rückwand im Schatten, Boden aus gestampfter Erde, vorn im Licht */
+  re(c, 2, 56, 92, 40, 'k');
+  re(c, 3, 57, 90, 17, 'x');
+  re(c, 3, 74, 90, 6, 'N'); raster(c, 3, 73, 90, 1, 'N');
+  for (let xx = 8; xx < 92; xx += 7) re(c, xx, 74, 1, 6, 'x');
+  re(c, 3, 80, 90, 15, 'D'); rauschen(c, 3, 81, 90, 10, 'd9', 0.1, zf);
+  re(c, 3, 91, 90, 4, 'd'); raster(c, 3, 90, 90, 1, 'd'); rauschen(c, 3, 91, 90, 4, 'eD', 0.1, zf);
+  /* Regale an der Rückwand, nur schwach zu sehen */
+  re(c, 10, 68, 20, 1, 'B'); re(c, 38, 68, 21, 1, 'B'); re(c, 67, 68, 20, 1, 'B');
+  for (const [xx, f] of [[39, 'R'], [43, 'n'], [48, 'R'], [53, 'n'], [69, 'n'], [74, 'R'], [82, 'n'], [25, 'R']]) { re(c, xx, 64, 3, 4, f); re(c, xx + 1, 63, 1, 1, f); }
+  ding(c, WAAGE, 42, 70);
+  re(c, 47, 63, 1, 7, 'A');
+  /* linkes Fach: Kisten und ein Sack */
+  ding(c, KISTE, 13, 73);
+  ding(c, KISTE, 9, 83);
+  ding(c, KISTE, 19, 84);
+  ding(c, SACK, 21, 75);
+  /* mittleres Fach: Säcke an den Seiten, die Mitte bleibt frei */
+  ding(c, SACK, 37, 83);
+  ding(c, SACK_LIEGEND, 36, 89);
+  ding(c, KORB, 50, 87, { v: 'y', V: 'Y' });
+  /* rechtes Fach: Amphoren im Gestell und ein Fass */
+  ding(c, AMPHORE, 65, 80);
+  ding(c, AMPHORE, 71, 81);
+  ding(c, FASS, 78, 82);
+  re(c, 64, 88, 15, 3, 'k'); re(c, 65, 89, 13, 1, 'b');
+  /* Balken, Pfosten und Kopfbänder */
+  re(c, 1, 55, 94, 8, 'k'); re(c, 2, 56, 92, 6, 'b'); re(c, 2, 56, 92, 1, 'e'); re(c, 2, 60, 92, 2, 'B');
+  for (const xx of [33, 62]) re(c, xx, 57, 1, 4, 'B');
+  for (const [xx, seiten] of [[3, [1]], [31, [-1, 1]], [60, [-1, 1]], [88, [-1]]]) {
+    for (const s of seiten) {
+      for (let i = 0; i < 6; i++) {
+        const bx = s > 0 ? xx + 5 + i : xx - 1 - i, by = 68 - i;
+        re(c, bx, by - 1, 1, 4, 'k'); re(c, bx, by, 1, 2, 'b');
+      }
+    }
+    re(c, xx, 62, 5, 34, 'k'); re(c, xx + 1, 62, 3, 33, 'b'); re(c, xx + 1, 62, 1, 33, 'B'); re(c, xx + 3, 62, 1, 33, 'e');
+    re(c, xx - 1, 92, 7, 5, 'k'); re(c, xx, 93, 5, 3, 's'); re(c, xx, 93, 5, 1, 'q');
+  }
+  /* Ware vor der Halle */
+  ding(c, SACK, -4, 87);
+  ding(c, KISTE_KLEIN, 87, 91);
+  ding(c, AMPHORE, 93, 84);
+  /* Bretterdach */
+  bretterdach(c, -2, -10, 100, 66, zf, 23);
+  moos(c, 2, 52, 40, zf, 5);
+}
+
+/* ---------- Auftragstafel (1 × 1) ---------- */
+
+function auftragstafel(c, info) {
+  /* Pfosten */
+  for (const xx of [4, 24]) {
+    re(c, xx, -4, 4, 34, 'k'); re(c, xx + 1, -4, 2, 33, 'b'); re(c, xx + 2, -4, 1, 33, 'e');
+    re(c, xx - 1, 27, 6, 4, 'k'); re(c, xx, 28, 4, 2, 's'); re(c, xx, 28, 4, 1, 'q');
+  }
+  /* Tafel aus Brettern */
+  kasten(c, 1, -6, 30, 23, 'b');
+  for (let yy = -1; yy < 16; yy += 5) re(c, 2, yy, 28, 1, 'B');
+  re(c, 2, -5, 28, 1, 'e'); re(c, 2, -5, 1, 21, 'B');
+  /* Ablage unter der Tafel mit Schriftrolle */
+  re(c, 0, 16, 32, 3, 'k'); re(c, 1, 17, 30, 1, 'e');
+  re(c, 10, 14, 9, 3, 'k'); re(c, 11, 15, 7, 1, 'p'); re(c, 10, 15, 1, 1, 'm'); re(c, 18, 15, 1, 1, 'm');
+  /* Pergamente */
+  kasten(c, 3, -4, 9, 12, 'p'); re(c, 5, -1, 5, 1, 'T'); re(c, 5, 1, 4, 1, 'T'); re(c, 5, 3, 5, 1, 'T'); re(c, 5, 5, 3, 1, 'T'); re(c, 7, -4, 1, 2, 'm');
+  kasten(c, 12, -3, 10, 14, 'W'); re(c, 14, 0, 6, 1, 'T'); re(c, 14, 2, 5, 1, 'T'); re(c, 14, 4, 6, 1, 'T'); re(c, 14, 6, 3, 1, 'T');
+  re(c, 17, 7, 3, 3, 'm'); re(c, 18, 8, 1, 1, 'M'); re(c, 16, -3, 1, 2, 'a');
+  kasten(c, 22, -4, 8, 10, 'q'); re(c, 24, -1, 4, 1, 'T'); re(c, 24, 1, 3, 1, 'T'); re(c, 24, 3, 4, 1, 'T'); re(c, 26, -4, 1, 2, 'm');
+  re(c, 28, 4, 1, 1, 'P'); re(c, 27, 5, 2, 1, 'k');                  // umgeknickte Ecke
+  kasten(c, 22, 7, 7, 7, 't'); re(c, 24, 9, 3, 1, 'T'); re(c, 24, 11, 2, 1, 'T'); re(c, 25, 7, 1, 2, 'u');
+  /* kleines Ziegeldach */
+  re(c, -1, -14, 34, 9, 'k'); re(c, 0, -13, 32, 7, 'r'); re(c, 0, -13, 32, 2, 'o'); re(c, 0, -8, 32, 2, 'R');
+  for (let xx = 2; xx < 32; xx += 5) re(c, xx, -11, 1, 3, 'R');
+  re(c, 0, -13, 1, 7, 'R');
+  for (let xx = 0; xx < 32; xx += 5) re(c, xx, -7, 1, 1, 'k');
+  /* Gras am Fuß */
+  grasbueschel(c, 2, 30); grasbueschel(c, 10, 30); grasbueschel(c, 29, 30);
+}
+
+/* ---------- Marktplatz (3 × 3, flach und begehbar) ---------- */
+
+/* Figuren treffen sich in der Mitte jeder Kachel (Füße bei 16, 48, 80) und werden immer ÜBER dem Platz gezeichnet.
+   Darum endet alles, was hoch ist, spätestens auf dieser Höhe: Wer dort steht, steht dann vor dem Stand, nicht darin. */
+
+/* Stand mit gestreiftem Sonnensegel. x, y = linke obere Ecke des Segels; 28 breit, 24 hoch.
+   f, fd = Streifenfarbe und ihr Schatten; waren = Liste von [Farbe, Lichtfarbe] für die Häufchen auf dem Tisch. */
+function marktstand(c, x, y, f, fd, waren) {
+  /* Schatten unter dem Segel, Tisch */
+  re(c, x + 1, y + 12, 26, 11, 'k');
+  re(c, x + 2, y + 13, 24, 3, 'x');
+  re(c, x + 2, y + 16, 24, 1, 'H'); re(c, x + 2, y + 17, 24, 1, 'b');
+  re(c, x + 2, y + 18, 24, 4, 'b');
+  for (let xx = x + 6; xx < x + 26; xx += 5) re(c, xx, y + 18, 1, 4, 'B');
+  re(c, x + 2, y + 18, 24, 1, 'B'); re(c, x + 23, y + 19, 3, 3, 'e');
+  /* Ware auf dem Tisch: kleine Häufchen vor dem Dunkel */
+  for (let i = 0; i < waren.length; i++) {
+    const [wf, wl] = waren[i], wx = x + 4 + i * 6;
+    re(c, wx, y + 14, 4, 2, wf); re(c, wx + 1, y + 13, 2, 1, wf);
+    re(c, wx + 2, y + 13, 1, 1, wl); re(c, wx + 3, y + 14, 1, 1, wl);
+  }
+  /* Segel: Streifen, vorn ein Volant mit Zacken */
+  re(c, x, y, 28, 10, 'k');
+  for (let i = 0; i < 7; i++) {
+    const sx = x + 1 + i * 4, sb = Math.min(4, x + 27 - sx), streif = i % 2 === 0;
+    re(c, sx, y + 1, sb, 8, streif ? f : 'W');
+    re(c, sx, y + 7, sb, 2, streif ? fd : 'q');
+  }
+  re(c, x + 1, y + 1, 1, 8, fd);
+  re(c, x, y + 9, 28, 4, 'k');
+  for (let i = 0; i < 7; i++) {
+    const sx = x + 1 + i * 4, sb = Math.min(4, x + 27 - sx), streif = i % 2 === 0;
+    re(c, sx, y + 10, sb, 2, streif ? fd : '4');
+    if (sb > 2) re(c, sx + 1, y + 12, sb - 2, 1, streif ? fd : '4');   // Zacke; die Bewegung klappt sie kurz hoch
+  }
+  /* Pfosten vorn */
+  for (const xx of [x, x + 25]) { re(c, xx, y + 13, 3, 11, 'k'); re(c, xx + 1, y + 13, 1, 10, 'b'); }
+}
+
+/* Die drei Stände: x, y, Streifenfarbe, ihr Schatten, Waren */
+const MARKTSTAENDE = [
+  [4, -7, 'm', 'M', [['m', 'o'], ['y', 'w'], ['g', 'h'], ['o', 'y']]],      // Obst und Gemüse
+  [64, -7, 'u', 'U', [['r', 'o'], ['t', 'p'], ['7', 'g'], ['r', 'o']]],     // Töpfe und Tuch
+  [64, 56, '7', 'j', [['i', 'W'], ['v', '1'], ['Y', 'w'], ['i', 'W']]]      // Fisch, Trauben, Brot
+];
+
+/** Ein leichter Wind läuft durch die Zacken der Sonnensegel: einzelne klappen kurz hoch. */
+function segelWind(c, t) {
+  for (let s = 0; s < MARKTSTAENDE.length; s++) {
+    const [x, y] = MARKTSTAENDE[s];
+    for (let i = 0; i < 7; i++) {
+      if (Math.sin(t * 1.4 - i * 0.8 + s * 2.1) > 0.6) re(c, x + 2 + i * 4, y + 12, 2, 1, 'k');
+    }
+  }
+}
+
+function marktplatz(c, info) {
+  const zf = info.zufall;
+  /* Platz: Randsteine, große helle Platten */
+  re(c, 0, 0, 96, 96, 'k');
+  re(c, 1, 1, 94, 94, 's');
+  for (let i = 5; i < 94; i += 9) { re(c, i, 1, 1, 3, 'S'); re(c, i, 92, 1, 3, 'S'); re(c, 1, i, 3, 1, 'S'); re(c, 92, i, 3, 1, 'S'); }
+  re(c, 1, 1, 94, 1, 'q'); re(c, 92, 1, 1, 94, 'q');
+  re(c, 4, 4, 88, 88, 'S');
+  re(c, 5, 5, 86, 86, 'q');
+  for (let r = 0; r * 9 < 86; r++) {
+    const yy = 5 + r * 9;
+    if (r > 0) re(c, 5, yy - 1, 86, 1, 'P');
+    for (let xx = 5 + (r % 2 ? 7 : 0); xx < 91; xx += 14) {
+      if (xx > 5) re(c, xx - 1, yy, 1, Math.min(8, 91 - yy), 'P');
+      const wahl = zf();
+      const bb = Math.min(13, 91 - xx), hh = Math.min(8, 91 - yy);
+      if (wahl < 0.22) re(c, xx, yy, bb, hh, 'p');
+      else if (wahl < 0.36) re(c, xx, yy, bb, hh, '0');
+      re(c, xx, yy, bb, 1, 'W');
+    }
+  }
+  rauschen(c, 5, 5, 86, 86, 'Ps4', 0.03, zf);
+  /* Mitte: rundes Mosaik – Ziegelring, heller Grund, rote Raute mit goldenem Kern, vier blaue Steine */
+  scheibe(c, 48, 48, 13, 'S');
+  scheibe(c, 48, 48, 12, 'r');
+  for (let i = 0; i < 12; i++) {                                     // Fugen im Ziegelring
+    const w = i * Math.PI / 6 + 0.26;
+    re(c, 48 + Math.round(Math.cos(w) * 11) - (Math.cos(w) > 0 ? 1 : 0), 48 + Math.round(Math.sin(w) * 11) - (Math.sin(w) > 0 ? 1 : 0), 1, 1, 'R');
+  }
+  scheibe(c, 48, 48, 10, 'S');
+  scheibe(c, 48, 48, 9, 'q');
+  raute(c, 48, 48, 7, 'R');
+  raute(c, 48, 48, 6, 'r');
+  raute(c, 48, 48, 3, 'R');
+  re(c, 47, 47, 2, 2, 'a'); re(c, 47, 47, 1, 1, 'w');
+  for (const [dx, dy] of [[-6, -6], [4, -6], [-6, 4], [4, 4]]) { re(c, 48 + dx, 48 + dy, 2, 2, 'u'); re(c, 48 + dx, 48 + dy, 1, 1, '6'); }
+  /* hinten zwei Stände, vorn rechts ein dritter */
+  for (const [sx, sy, f, fd, waren] of MARKTSTAENDE) marktstand(c, sx, sy, f, fd, waren);
+  /* vorn links: Körbe und Amphoren auf einer Matte */
+  re(c, 4, 59, 29, 22, 'k'); re(c, 5, 60, 27, 20, 't'); rauschen(c, 5, 60, 27, 20, 'T', 0.12, zf);
+  for (let yy = 63; yy < 79; yy += 4) re(c, 5, yy, 27, 1, 'T');
+  for (let xx = 6; xx < 32; xx += 2) re(c, xx, 80, 1, 1, 't');       // Fransen
+  ding(c, KORB, 6, 61, { v: 'v', V: 'V' });
+  ding(c, KORB, 17, 62, { v: 'y', V: 'Y' });
+  ding(c, KORB, 7, 71, { v: 'O', V: 'L' });
+  ding(c, AMPHORE, 19, 67);
+  ding(c, AMPHORE, 26, 53);
+  /* eine Kiste neben dem roten Stand */
+  ding(c, KISTE_KLEIN, 33, 6);
+}
+
+/* ---------- Kaserne (3 × 3) ---------- */
+
+const WAFFEN = [    // Gestell mit drei Speeren und einem Schild
+  '.i...i...i....', '.i...i...i....', '.b...b...b....', '.b...b...b....', '.b...b...b....', '.b...b..kkkkk.', 'kkkkkkkkkmmmkk',
+  'kbbbbbbbkmamkk', 'kkkkkkkkkmmmkk', '.b...b..kkkkk.', '.b...b...b....', 'kkkkkkkkkkkkk.', 'kbbbbbbbbbbbk.', 'kkkkkkkkkkkkk.', '.kk.......kk..'
+];
+
+const KASERNE_TUCH = { emblem: RING, ex: 3, ey: 4 };
+
+function kaserne(c, info) {
+  const zf = info.zufall;
+  /* Haupthaus hinten */
+  kasten(c, 1, 22, 94, 32, 's');
+  quader(c, 2, 23, 92, 30, zf, GRAU);
+  re(c, 2, 23, 92, 3, 'S'); raster(c, 2, 26, 92, 1, 'S');
+  re(c, 38, 27, 20, 4, 'k'); re(c, 39, 28, 18, 2, 'q');              // Türsturz
+  tuer(c, 41, 30, 14, 24, { holz: 'n', hell: 'b', dunkel: 'N', band: 'E' });
+  /* Hof: gestampfter Sand */
+  re(c, 22, 54, 52, 42, 't'); rauschen(c, 22, 54, 52, 42, 'TpP', 0.09, zf);
+  re(c, 22, 54, 52, 2, 'T'); raster(c, 22, 56, 52, 1, 'T');
+  re(c, 44, 60, 8, 1, 'T'); re(c, 46, 70, 6, 1, 'T'); re(c, 43, 78, 9, 1, 'T');   // ausgetretener Pfad zum Tor
+  /* Waffengestell an der Wand, Übungspuppe im Hof */
+  ding(c, WAFFEN, 58, 41);
+  re(c, 58, 56, 14, 1, 'T');
+  ding(c, PUPPE, 60, 59, { t: 'y', T: 'Y', y: 'w' });               // Stroh, hebt sich vom Sand ab
+  re(c, 68, 65, 5, 7, 'k'); re(c, 69, 66, 3, 5, 'm'); re(c, 70, 68, 1, 1, 'a');   // kleiner Schild am Arm der Puppe
+  re(c, 62, 78, 9, 1, 'T');
+  /* Standarte im Hof (das Tuch selbst folgt unten als Kern) */
+  re(c, 29, 24, 3, 52, 'k'); re(c, 30, 24, 1, 51, 'A'); re(c, 30, 24, 1, 20, 'a');
+  re(c, 27, 74, 7, 4, 'k'); re(c, 28, 75, 5, 2, 's'); re(c, 28, 75, 5, 1, 'q');
+  re(c, 24, 28, 13, 3, 'k'); re(c, 25, 29, 11, 1, 'a');
+  ding(c, ADLER_KLEIN, 27, 20);
+  re(c, 26, 19, 10, 1, 'k'); re(c, 26, 25, 3, 1, 'k'); re(c, 32, 25, 4, 1, 'k');
+  haengetuch(c, 25, 30, 11, 14, null, KASERNE_TUCH);
+  /* niedrige Hofmauer mit Tor und zwei Feuerschalen */
+  for (const [mx, mb] of [[22, 16], [58, 16]]) {
+    kasten(c, mx, 83, mb, 13, 's'); quader(c, mx + 1, 86, mb - 2, 9, zf, GRAU, 5, 8);
+    re(c, mx + 1, 84, mb - 2, 2, 'q'); re(c, mx + 1, 86, mb - 2, 1, 'S');
+  }
+  for (const tx of [36, 55]) {
+    kasten(c, tx, 77, 6, 19, 's'); re(c, tx + 1, 78, 4, 2, 'q'); re(c, tx + 1, 80, 1, 15, 'S'); re(c, tx + 1, 86, 4, 1, 'S'); re(c, tx + 1, 91, 4, 1, 'S');
+    ding(c, SCHALE, tx - 2, 72);
+    flamme(c, tx, 67, null);
+  }
+  re(c, 42, 93, 13, 3, 'S'); re(c, 42, 93, 13, 1, 'q');              // Schwelle im Tor
+  /* Ecktürme: Plattform von oben, darunter die Front */
+  for (const x0 of [1, 73]) {
+    kasten(c, x0, 27, 22, 20, 'S');                                  // Plattform
+    re(c, x0 + 1, 28, 20, 2, 'q'); re(c, x0 + 1, 28, 2, 16, 's'); re(c, x0 + 19, 28, 2, 16, 'q');
+    rauschen(c, x0 + 3, 30, 16, 13, 'zs', 0.1, zf);
+    for (const zx of [x0 + 3, x0 + 9, x0 + 15]) { re(c, zx, 26, 5, 4, 'k'); re(c, zx + 1, 27, 3, 2, 'q'); }   // hintere Zinnen
+    kasten(c, x0, 46, 22, 50, 's');                                  // Front
+    quader(c, x0 + 1, 47, 20, 48, zf, GRAU, 6, 10);
+    re(c, x0 + 1, 47, 2, 48, 'S'); re(c, x0 + 20, 47, 1, 44, 'q');
+    for (const zx of [x0, x0 + 8, x0 + 16]) {                         // vordere Zinnen
+      kasten(c, zx, 40, 6, 8, 's'); re(c, zx + 1, 41, 4, 2, 'q'); re(c, zx + 1, 43, 1, 4, 'S');
+    }
+    re(c, x0 + 9, 53, 4, 11, 'k'); re(c, x0 + 10, 54, 2, 9, 'x'); re(c, x0 + 9, 64, 4, 1, 'q');   // Schießscharte
+    ding(c, SCHILD, x0 + 7, 70);
+    re(c, x0 + 10, 68, 1, 2, 'k');
+    re(c, x0 + 1, 90, 20, 5, 'S'); rauschen(c, x0 + 1, 90, 20, 5, 'zs', 0.2, zf); re(c, x0 + 1, 94, 20, 1, 'z');
+    grasbueschel(c, x0 + 3, 95); grasbueschel(c, x0 + 17, 95);
+  }
+  /* Dach des Haupthauses */
+  dach(c, -1, -14, 98, 37, zf, ZIEGEL_ALT, 13);
+}
+
+/* ---------- Forum (4 × 4) ---------- */
+
+/* Stufe 1: Halle aus Fachwerk und Putz mit Schindeldach, davor ein kleiner Vorplatz mit Fahnenmast. */
+const FORUM1_FAHNE = { x: 112, y: 76 };   // linke obere Ecke des Fahnentuchs (weht vor der hellen Wand)
+
+function forum1(c, info) {
+  const zf = info.zufall;
+  /* Vorplatz: gestampfte Erde, Trittsteine, niedriger Zaun */
+  re(c, 7, 106, 114, 22, 'k');
+  re(c, 8, 106, 112, 21, 'e'); rauschen(c, 8, 107, 112, 20, 'dtT', 0.12, zf);
+  re(c, 8, 106, 112, 3, 'd'); raster(c, 8, 109, 112, 1, 'd');
+  for (const [sx, sy, sb] of [[58, 110, 9], [61, 116, 8], [57, 122, 10]]) { re(c, sx, sy, sb, 4, 'S'); re(c, sx, sy, sb, 3, 's'); re(c, sx + 1, sy, sb - 2, 1, 'q'); }
+  for (const [x0, x1] of [[8, 50], [78, 120]]) {
+    re(c, x0, 121, x1 - x0, 3, 'k'); re(c, x0, 122, x1 - x0, 1, 'b');
+    for (let xx = x0; xx <= x1 - 3; xx += 13) { re(c, xx, 116, 4, 12, 'k'); re(c, xx + 1, 117, 2, 10, 'b'); re(c, xx + 2, 117, 1, 10, 'e'); }
+  }
+  /* Wand: Putz zwischen Holzbalken (römisches Fachwerk) */
+  putzwand(c, 3, 70, 122, 37, zf, { sockel: 4, risse: [[16, 80], [110, 84]], ziegel: [[10, 90]] });
+  re(c, 4, 71, 120, 3, 'b'); re(c, 4, 71, 120, 1, 'e'); re(c, 4, 73, 120, 1, 'B');
+  for (const bx of [4, 26, 47, 78, 99, 121]) { re(c, bx, 74, 3, 27, 'b'); re(c, bx, 74, 1, 27, 'B'); }
+  for (let i = 0; i < 12; i++) {                                     // schräge Streben in den äußeren Feldern
+    re(c, 8 + i, 97 - i * 2, 2, 2, 'b'); re(c, 118 - i, 97 - i * 2, 2, 2, 'b');
+  }
+  /* großes Tor mit zwei Flügeln */
+  re(c, 50, 74, 28, 4, 'k'); re(c, 51, 75, 26, 2, 'b'); re(c, 51, 75, 26, 1, 'e');
+  tuer(c, 53, 77, 22, 30, { zwei: true });
+  schwelle(c, 50, 104, 28);
+  /* Fenster */
+  fenster(c, 32, 82, 11, 12, { laden: ['n', 'N'], ladenB: 4 });
+  fenster(c, 85, 82, 11, 12, { laden: ['n', 'N'], ladenB: 4 });
+  /* Dinge: Amphoren, Bank, Opferstein mit Feuer */
+  ding(c, AMPHORE, 9, 95); ding(c, AMPHORE, 15, 97);
+  ding(c, BANK, 83, 100);
+  kasten(c, 28, 110, 13, 10, 's'); re(c, 29, 111, 11, 2, 'q'); re(c, 29, 113, 2, 6, 'S'); re(c, 27, 109, 15, 3, 'k'); re(c, 28, 110, 13, 1, 'q');
+  re(c, 31, 107, 7, 3, 'k'); re(c, 32, 108, 5, 1, 'B');
+  flamme(c, 32, 102, null);
+  /* Schindeldach */
+  dach(c, 0, 5, 128, 66, zf, SCHINDEL, 24);
+  moos(c, 4, 66, 50, zf, 7); moos(c, 90, 66, 30, zf, 4);
+  re(c, 72, 42, 4, 2, 'H'); re(c, 29, 54, 4, 2, 'H'); re(c, 34, 54, 4, 2, 'H');   // frisch ersetzte Schindeln
+  /* Fahnenmast im Vorplatz, das Tuch als Kern */
+  const mx = FORUM1_FAHNE.x - 3;
+  const my = FORUM1_FAHNE.y - 2;
+  re(c, mx, my, 3, 122 - my, 'k'); re(c, mx + 1, my + 1, 1, 120 - my, 'b'); re(c, mx + 1, my + 1, 1, 22, 'e');
+  re(c, mx - 1, my - 2, 5, 3, 'k'); re(c, mx, my - 1, 3, 1, 'a');
+  re(c, mx - 2, 120, 7, 4, 'k'); re(c, mx - 1, 121, 5, 2, 's'); re(c, mx - 1, 121, 5, 1, 'q');
+  fahne(c, FORUM1_FAHNE.x, FORUM1_FAHNE.y, 16, 10, null);
+}
+
+/* Mitten der sechs Säulen (Stufe 2 und 3). Das mittlere Feld ist breiter, damit das Tor frei bleibt. */
+const FORUM_SAEULEN = [12, 30, 48, 80, 98, 116];
+const FORUM2_TUECHER = [35, 84];                       // linke Kante der beiden roten Tücher
+const FORUM2_TUCH = { emblem: RING, ex: 2, ey: 4 };
+
+/* Stufe 2: Steinbau. Vorn eine Säulenhalle mit eigenem Pultdach, dahinter die höhere Halle mit Fensterband. */
+function forum2(c, info) {
+  const zf = info.zufall;
+  /* Rückwand der Säulenhalle, im Schatten */
+  kasten(c, 3, 77, 122, 41, 's');
+  quader(c, 4, 78, 120, 39, zf, GRAU, 6, 12);
+  re(c, 4, 78, 120, 6, 'S'); raster(c, 4, 84, 120, 2, 'S');
+  /* Tor mit Bronzebeschlägen, zwei Fenster, zwei rote Tücher */
+  re(c, 52, 84, 24, 4, 'k'); re(c, 53, 85, 22, 2, 'q');
+  tuer(c, 54, 87, 20, 30, { zwei: true, holz: 'n', hell: 'b', dunkel: 'N', band: 'A' });
+  for (const fx of [17, 103]) { kasten(c, fx, 90, 8, 13, 'q'); re(c, fx + 2, 92, 4, 9, 'x'); re(c, fx + 2, 97, 4, 4, 'N'); re(c, fx + 2, 96, 4, 1, 'E'); re(c, fx + 4, 92, 1, 9, 'E'); }
+  for (const tx of FORUM2_TUECHER) {
+    re(c, tx - 1, 85, 11, 3, 'k'); re(c, tx, 86, 9, 1, 'a');
+    haengetuch(c, tx, 88, 9, 16, null, FORUM2_TUCH);
+  }
+  /* Stufen */
+  for (let i = 0; i < 2; i++) {
+    const x0 = 4 - i * 3, y0 = 117 + i * 5, b = 120 + i * 6;
+    re(c, x0, y0, b, 6, 'k'); re(c, x0 + 1, y0 + 1, b - 2, 2, 'q'); re(c, x0 + 1, y0 + 3, b - 2, 2, 's');
+    for (let xx = x0 + 9 + i * 7; xx < x0 + b - 2; xx += 15) re(c, xx, y0 + 3, 1, 2, 'S');
+    re(c, x0 + 1, y0 + 1, b - 2, 1, 'W');
+  }
+  /* sechs Säulen */
+  for (const m of FORUM_SAEULEN) saeule(c, m - 3, 78, 40, 6, SAEULE_STEIN);
+  /* Gebälk */
+  re(c, 1, 69, 126, 10, 'k'); re(c, 2, 70, 124, 3, 'q'); re(c, 2, 70, 124, 1, 'W'); re(c, 2, 73, 124, 1, 's');
+  re(c, 2, 74, 124, 4, 'q'); re(c, 2, 77, 124, 1, 'S');
+  for (let xx = 3; xx < 125; xx += 4) re(c, xx, 75, 2, 2, 's');      // Zahnschnitt
+  /* Lorbeerkübel an den Stufen */
+  ding(c, LORBEER, -4, 112);
+  ding(c, LORBEER, 123, 112);
+  /* hohe Halle: Fensterband unter dem Hauptdach */
+  kasten(c, 5, 38, 118, 14, 'q');
+  quader(c, 6, 39, 116, 12, zf, TRAVERTIN, 6, 12);
+  re(c, 6, 39, 116, 2, 's'); re(c, 6, 39, 2, 12, 's');
+  for (let i = 0; i < 7; i++) {
+    const fx = 13 + i * 16;
+    re(c, fx, 42, 6, 8, 'k'); re(c, fx + 1, 43, 4, 6, 'x'); re(c, fx + 1, 46, 4, 3, 'N'); re(c, fx - 1, 49, 8, 1, 'k'); re(c, fx, 49, 6, 1, 's');
+  }
+  /* Dächer */
+  dach(c, -2, 50, 132, 21, zf, ZIEGEL, 0);
+  dach(c, 2, -12, 124, 51, zf, ZIEGEL, 19);
+}
+
+/* Stufe 3: Tempelfront aus Marmor mit Giebel, Dach mit First nach hinten, rotes Banner mit Adler, Feuerschalen. */
+const DACH_SCHATTEN = { grund: 'R', hell: 'r', dunkel: 'N' };   // linker Hang, vom Licht abgewandt
+const DACH_LICHT = { grund: 'r', hell: 'o', dunkel: 'R' };      // rechter Hang im Licht
+const FORUM3_BANNER = { x: 54, y: 59, b: 20, h: 20 };
+
+function forum3(c, info) {
+  const zf = info.zufall;
+  const toene = new Map();                                           // je Ziegel eine feste Zufallszahl
+  const ton = nr => { let v = toene.get(nr); if (v === undefined) { v = zf(); toene.set(nr, v); } return v; };
+  /* Dach: zwei Hänge, hinten läuft es zum First spitz zu. Die Ziegelbahnen laufen vom First nach außen,
+     im Bild also senkrecht; jede Bahn ist 6 breit, die Ziegel darin 10 lang und von Bahn zu Bahn versetzt. */
+  for (let x = -2; x < 130; x++) {
+    const links = x < 64, weit = links ? 63 - x : x - 64;
+    const d = Math.floor(weit / 2);
+    const oben = -42 + Math.min(d, 32), unten = 24 + d;
+    const f = links ? DACH_SCHATTEN : DACH_LICHT;
+    const bahn = Math.floor(weit / 6), spalte = weit % 6, versatz = bahn % 2 ? 5 : 0;
+    for (let yy = oben; yy < unten; yy++) {
+      const lage = Math.floor((yy + 100 - versatz) / 10), inLage = (yy + 100 - versatz) % 10;
+      const wahl = ton((links ? 0 : 100000) + bahn * 1000 + lage);   // einzelne hellere und dunklere Ziegel
+      const dunkler = wahl > 0.95 && !links && ton(100000 + bahn * 1000 + lage - 1) <= 0.95;   // nie zwei dunkle untereinander
+      let farbe = wahl < 0.09 ? f.hell : dunkler ? f.dunkel : f.grund;
+      if (spalte === 5 || inLage === 9) farbe = f.dunkel;
+      else if (spalte === 0 && !dunkler) farbe = f.hell;
+      re(c, x, yy, 1, 1, farbe);
+    }
+    if (zf() < 0.7) re(c, x, oben + 3 + Math.floor(zf() * (unten - oben - 5)), 1, 1, links ? 'N' : 'o');
+    re(c, x, oben, 1, 1, 'k'); re(c, x, oben + 1, 1, 1, f.hell);
+  }
+  re(c, -2, -10, 1, 64, 'k'); re(c, 129, -10, 1, 64, 'k');
+  re(c, -1, -9, 1, 62, 'N'); re(c, 128, -9, 1, 62, 'o');
+  re(c, 62, -42, 4, 66, 'k'); re(c, 63, -41, 2, 64, 'o'); re(c, 63, -41, 1, 64, 'r');       // First
+  for (let yy = -37; yy < 22; yy += 7) re(c, 63, yy, 2, 1, 'R');
+  /* Cella: Marmorwand, oben im Schatten der Vorhalle, unten im Licht */
+  kasten(c, 3, 64, 122, 49, '4');
+  re(c, 4, 65, 120, 17, '5'); raster(c, 4, 82, 120, 2, '5');
+  for (let r = 0; r < 5; r++) {
+    const yy = 67 + r * 9, fuge = yy < 80 ? 'S' : '5';
+    if (r < 4) re(c, 4, yy + 8, 120, 1, fuge);
+    for (let xx = 10 + (r % 2) * 9; xx < 124; xx += 18) re(c, xx, yy, 1, 8, fuge);
+  }
+  re(c, 4, 65, 120, 3, 'S'); raster(c, 4, 68, 120, 1, 'S');
+  rauschen(c, 4, 70, 120, 42, '5', 0.03, zf);
+  /* Bronzetor mit vier Feldern und zwei Türringen */
+  re(c, 52, 79, 24, 4, 'k'); re(c, 53, 80, 22, 2, 'W'); re(c, 53, 81, 22, 1, '4');
+  re(c, 54, 82, 20, 31, 'k'); re(c, 55, 83, 18, 30, 'A');
+  for (const tx of [56, 65]) for (const ty of [84, 98]) {
+    re(c, tx, ty, 7, 13, 'k'); re(c, tx + 1, ty + 1, 5, 11, 'a'); re(c, tx + 2, ty + 2, 3, 9, 'A'); re(c, tx + 1, ty + 1, 5, 1, 'w');
+  }
+  re(c, 63, 83, 2, 30, 'k');
+  re(c, 61, 96, 2, 3, 'w'); re(c, 65, 96, 2, 3, 'w'); re(c, 61, 98, 2, 1, 'A'); re(c, 65, 98, 2, 1, 'A');
+  /* Stufen */
+  for (let i = 0; i < 3; i++) {
+    const x0 = 6 - i * 3, y0 = 112 + i * 5, b = 116 + i * 6;
+    re(c, x0, y0, b, 6, 'k'); re(c, x0 + 1, y0 + 1, b - 2, 2, 'W'); re(c, x0 + 1, y0 + 3, b - 2, 2, '4');
+    re(c, x0 + 1, y0 + 4, b - 2, 1, '5');
+    for (let xx = x0 + 8 + i * 6; xx < x0 + b - 2; xx += 17) re(c, xx, y0 + 3, 1, 2, '5');
+  }
+  /* sechs Marmorsäulen mit goldenen Kapitellen */
+  for (const m of FORUM_SAEULEN) saeule(c, m - 4, 64, 49, 8, SAEULE_MARMOR, true);
+  /* Gebälk mit Fries */
+  re(c, 1, 54, 126, 11, 'k');
+  re(c, 2, 55, 124, 5, 'W'); re(c, 2, 59, 124, 1, '4');
+  for (let xx = 6; xx < 124; xx += 8) { re(c, xx, 56, 1, 3, 'a'); re(c, xx + 2, 56, 1, 3, 'a'); }
+  re(c, 2, 60, 124, 4, '4'); re(c, 2, 60, 124, 1, 'W'); re(c, 2, 63, 124, 1, '5');
+  /* Giebel */
+  const dreieck = (spitze, bis, f, schmal = 0) => {
+    for (let yy = spitze; yy <= bis; yy++) { const hb = (yy - spitze) * 2 + 2 - schmal; re(c, 64 - hb, yy, hb * 2, 1, f); }
+  };
+  dreieck(21, 52, 'k');
+  dreieck(22, 52, 'W');
+  dreieck(25, 52, '5');
+  dreieck(26, 52, '4');
+  re(c, 0, 50, 128, 5, 'k'); re(c, 1, 51, 126, 2, 'W'); re(c, 1, 53, 126, 1, '4');
+  rauschen(c, 30, 40, 68, 9, '5W', 0.04, zf);
+  /* Lorbeerkranz im Giebelfeld */
+  const ring = [3, 5, 6, 6, 7, 7, 7, 7, 6, 6, 5, 3];
+  for (let i = 0; i < ring.length; i++) re(c, 64 - ring[i], 34 + i, ring[i] * 2, 1, 'A');
+  for (let i = 1; i < ring.length - 1; i++) re(c, 64 - ring[i] + 1, 34 + i, ring[i] * 2 - 2, 1, 'a');
+  for (let i = 3; i < ring.length - 3; i++) re(c, 64 - ring[i] + 3, 34 + i, ring[i] * 2 - 6, 1, '4');
+  re(c, 63, 33, 2, 2, 'w'); re(c, 62, 46, 4, 2, 'm');
+  /* goldene Zier auf der Giebelspitze und an den Ecken */
+  re(c, 61, 14, 6, 8, 'k'); re(c, 62, 15, 4, 6, 'a'); re(c, 63, 13, 2, 2, 'k'); re(c, 63, 14, 2, 2, 'a'); re(c, 62, 19, 4, 2, 'A'); re(c, 64, 15, 1, 4, 'w');
+  for (const ex of [-2, 124]) { re(c, ex, 44, 6, 7, 'k'); re(c, ex + 1, 45, 4, 5, 'a'); re(c, ex + 1, 48, 4, 2, 'A'); }
+  /* Treppenwangen mit Feuerschalen */
+  for (const wx of [-6, 122]) {
+    kasten(c, wx, 106, 12, 22, 'W'); re(c, wx + 1, 107, 3, 20, '4'); re(c, wx + 1, 124, 10, 3, '5');
+    re(c, wx - 1, 104, 14, 4, 'k'); re(c, wx, 105, 12, 2, 'W'); re(c, wx, 106, 12, 1, '4');
+    ding(c, SCHALE, wx + 1, 99);
+    flamme(c, wx + 3, 94, null);
+  }
+  /* Feldzeichen mit Adler an goldener Stange über dem Tor, als Kern */
+  re(c, 51, 56, 26, 3, 'k'); re(c, 52, 57, 24, 1, 'a'); re(c, 51, 57, 1, 1, 'A'); re(c, 76, 57, 1, 1, 'A');
+  haengetuch(c, FORUM3_BANNER.x, FORUM3_BANNER.y, FORUM3_BANNER.b, FORUM3_BANNER.h, null, FORUM_BANNER);
+}
+
+const FORUM_BANNER = { emblem: ADLER, ex: 4, ey: 4 };
+
+function forumStufe(stufe, variante) {
+  return Math.max(1, Math.min(3, Math.max(Number(stufe) || 1, Number(String(variante || '').slice(1)) || 1)));
+}
+
+/* =====================================================================================
+   Anmeldung
+   ===================================================================================== */
+
+registriereGebaeude('haus', {
+  hoehe: 20, rand: 6,
+  variante(geb) { return 'a' + (geb.id || 0) % HAUS_ARTEN; },
+  zeichne(c, info) { if (info.stufe >= 2) haus2(c, info); else haus1(c, info); },
+  licht(geb) {
+    if ((geb.stufe || 1) >= 2) return [{ x: 15, y: 70, r: 13 }, { x: 80, y: 70, r: 13 }];
+    return [{ x: (geb.id || 0) % HAUS_ARTEN === 1 ? 75 : 21, y: 76, r: 13 }];   // Art 1 hat das Fenster rechts
+  }
+});
+
+registriereGebaeude('taverne', {
+  hoehe: 16, rand: 8,
+  zeichne: taverne,
+  animation(c, geb, t) {
+    laternenlicht(c, 31, 31, t + geb.id);
+    rauch(c, TAVERNE_KAMIN.x, TAVERNE_KAMIN.y, t, geb.id * 0.37);
+  },
+  licht: [{ x: 32, y: 32, r: 10 }, { x: 52, y: 45, r: 9 }, { x: 33, y: 50, r: 9 }]      // klein halten: Lampenlicht, kein Hof über Wand und Dach
+});
+
+registriereGebaeude('lager', { hoehe: 12, rand: 6, zeichne: lager });
+
+registriereGebaeude('auftragstafel', {
+  hoehe: 16, rand: 4,
+  zeichne: auftragstafel,
+  /* Der lose Zettel unten rechts hebt sich ab und zu im Wind: seine untere Hälfte rückt 1 Pixel zur Seite. */
+  animation(c, geb, t) {
+    if (Math.sin(t * 0.9 + geb.id) < 0.75) return;
+    re(c, 22, 11, 1, 3, 'b');
+    re(c, 23, 11, 7, 3, 'k'); re(c, 24, 11, 5, 2, 't'); re(c, 25, 11, 2, 1, 'T');
+  }
+});
+
+registriereGebaeude('marktplatz', {
+  hoehe: 8, rand: 4,
+  zeichne: marktplatz,
+  animation(c, geb, t) { segelWind(c, t + geb.id); }
+});
+
+registriereGebaeude('kaserne', {
+  hoehe: 16, rand: 6,
+  zeichne: kaserne,
+  animation(c, geb, t) {
+    wehendesTuch(c, 'kaserne', 25, 30, 11, 14, t, KASERNE_TUCH, geb.id);
+    flamme(c, 36, 67, t, 0);
+    flamme(c, 55, 67, t, 3);
+  },
+  licht: [{ x: 38, y: 71, r: 11 }, { x: 57, y: 71, r: 11 }, { x: 12, y: 58, r: 7 }, { x: 84, y: 58, r: 7 }]
+});
+
+registriereGebaeude('forum', {
+  hoehe: 44, rand: 8,
+  /* Die Stufe des Forums steht im Spielstand bei z.forum.stufe; das Gebäude selbst muss sie nicht kennen. */
+  variante(geb, z) { return 's' + forumStufe(geb.stufe, 's' + (z?.forum?.stufe || 1)); },
+  zeichne(c, info) {
+    const stufe = forumStufe(info.stufe, info.variante);
+    if (stufe === 3) forum3(c, info); else if (stufe === 2) forum2(c, info); else forum1(c, info);
+  },
+  animation(c, geb, t, z) {
+    const stufe = forumStufe(geb.stufe, 's' + (z?.forum?.stufe || 1));
+    if (stufe === 3) {
+      wehendesTuch(c, 'forum3', FORUM3_BANNER.x, FORUM3_BANNER.y, FORUM3_BANNER.b, FORUM3_BANNER.h, t, FORUM_BANNER);
+      flamme(c, -3, 94, t, 0);
+      flamme(c, 125, 94, t, 3);
+    } else if (stufe === 2) {
+      wehendesTuch(c, 'forum2', FORUM2_TUECHER[0], 88, 9, 16, t, FORUM2_TUCH);
+      wehendesTuch(c, 'forum2', FORUM2_TUECHER[1], 88, 9, 16, t, FORUM2_TUCH, 2.1);
+    } else {
+      wehendeFahne(c, FORUM1_FAHNE.x, FORUM1_FAHNE.y, 16, 10, t);
+      flamme(c, 32, 102, t, 0);
+    }
+  },
+  licht(geb, z) {
+    const stufe = forumStufe(geb.stufe, 's' + (z?.forum?.stufe || 1));
+    if (stufe === 3) return [{ x: 0, y: 97, r: 11 }, { x: 127, y: 97, r: 11 }];
+    if (stufe === 2) return [{ x: 21, y: 96, r: 10 }, { x: 107, y: 96, r: 10 }, { x: 32, y: 46, r: 9 }, { x: 64, y: 46, r: 9 }, { x: 96, y: 46, r: 9 }];
+    return [{ x: 37, y: 88, r: 12 }, { x: 90, y: 88, r: 12 }, { x: 34, y: 106, r: 11 }];
+  }
+});

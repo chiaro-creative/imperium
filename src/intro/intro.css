@@ -1,0 +1,57 @@
+/* Vorgeschichte (src/intro/intro.js). Dunkle Bühne, Pixelbild in der Mitte, Text darunter.
+   Wie die Bedienung: harte Kanten, keine Verläufe, kein Leuchten. */
+
+.intro {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  background: #120b0e;
+  color: #ede0c6;
+  font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: background-color 1.6s linear;
+}
+.intro canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; transition: opacity 1.2s linear; }
+
+.intro-text { position: relative; min-height: 7.6em; transition: opacity 1s linear; }
+.intro-zeile { margin: 0; white-space: pre-line; }
+.intro-text.brief .intro-zeile { font-style: italic; color: #fbf6e6; }
+.intro-tipp { position: absolute; right: 0; bottom: 0; color: #e9bd4c; font-size: 15px; }
+.intro-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; }
+
+.intro-ueberspringen {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
+  min-height: 44px; padding: 6px 14px;
+  font: inherit; font-size: 15px; color: #cbb592;
+  background: transparent; border: 2px solid #4a2616; border-radius: 0;
+  cursor: pointer;
+}
+.intro-ueberspringen:focus { outline: none; }
+.intro-ueberspringen:focus-visible { outline: 2px solid #e9bd4c; outline-offset: 2px; }
+
+/* Ende: Bühne wird durchsichtig, das Dorf erscheint, der Titel steht darüber */
+.intro.endet { background-color: rgba(18, 11, 14, 0); }
+.intro.endet canvas, .intro.endet .intro-text, .intro.endet .intro-ueberspringen { opacity: 0; }
+.intro-ende {
+  position: absolute; left: 0; right: 0; top: 38%;
+  padding: 18px 16px 20px;
+  background: rgba(18, 11, 14, 0.72);
+  border-top: 2px solid #3b2424; border-bottom: 2px solid #3b2424;
+  text-align: center;
+  opacity: 0; transition: opacity 1.2s linear 0.4s;
+}
+.intro.titel .intro-ende { opacity: 1; }
+.intro-name {
+  margin: 0;
+  font: 400 40px/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: 0.32em; padding-left: 0.32em;
+  color: #fbf6e6;
+  text-shadow: 0 3px 0 #2a1a1c;
+}
+.intro-unterzeile { margin: 8px 0 0; font-size: 16px; color: #cbb592; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro, .intro canvas, .intro-text, .intro-ende { transition: none; }
+}

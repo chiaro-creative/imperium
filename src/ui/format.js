@@ -1,0 +1,66 @@
+/* Kleine Helfer, die Zahlen und Absagen in Worte fassen. Ohne Browser (läuft auch in den Tests). */
+
+import { WAREN } from '../daten/waren.js';
+import { GRUPPEN } from '../daten/gebaeude.js';
+import { TAKTE_PRO_TAG } from '../kern/zeit.js';
+import { TAKTE_PRO_SEKUNDE } from '../kern/konstanten.js';
+import { text, hatText } from '../texte.js';
+
+/** Name einer Ware („Holz“). */
+export function warenName(ware) { return WAREN[ware]?.name || ware; }
+
+/** Ganze Zahl zum Anzeigen (Lagerbestände sind ganz, sicherheitshalber abgerundet). */
+export function ganz(n) { return Math.floor(Number(n) || 0); }
+
+/** { holz: 20, stein: 10 } → „20 Holz, 10 Stein“. Leer → ''. */
+export function warenText(waren) {
+  const teile = [];
+  for (const ware in waren || {}) if (waren[ware] > 0) teile.push(Math.ceil(waren[ware]) + ' ' + warenName(ware));
+  return teile.join(', ');
+}
+
+/** Liste von Waren-IDs → „Mehl und Holz“. */
+export function warenNamenText(liste) {
+  const namen = (liste || []).map(warenName);
+  if (namen.length <= 1) return namen.join('');
+  return namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
+}
+
+/** Absage der Spiellogik { ok: false, grund, … } in Worten. Kennt die Zusatzwerte fehlt, abForum, grenze. */
+export function grundText(antwort) {
+  if (!antwort || antwort.ok) return '';
+  const g = antwort.grund;
+  if (g === 'zu-teuer') return antwort.fehlt ? text('grund.zu-teuer', { fehlt: warenText(antwort.fehlt) }) : text('grund.zu-teuer-kurz');
+  if (g === 'forum-stufe') return antwort.abForum ? text('grund.forum-stufe', { abForum: antwort.abForum }) : text('grund.forum-stufe-kurz');
+  if (g === 'zu-viele-soldaten') return text('grund.zu-viele-soldaten', { grenze: antwort.grenze ?? '?' });
+  if (hatText('grund.' + g)) return text('grund.' + g);
+  return text('grund.nicht-moeglich');
+}
+
+/** Dauer in Takten als kurzer Text: „40 s“, „3 Min.“, „2 Tagen“ (für „in …“). */
+export function dauerText(takte) {
+  const t = Math.max(0, takte || 0);
+  if (t >= TAKTE_PRO_TAG * 0.9) {
+    const tage = Math.round(t / TAKTE_PRO_TAG * 2) / 2;          // auf halbe Tage
+    if (tage <= 1) return text('dauer.tag');
+    return text('dauer.tage', { zahl: String(tage).replace('.5', '½').replace(/^0½$/, '½') });
+  }
+  const sekunden = Math.ceil(t / TAKTE_PRO_SEKUNDE);
+  if (sekunden < 90) return text('dauer.sekunden', { zahl: Math.max(1, sekunden) });
+  return text('dauer.minuten', { zahl: Math.round(sekunden / 60) });
+}
+
+/** Anteil 0 … 1 begrenzen (für Balken). */
+export function anteil(wert) {
+  const w = Number(wert);
+  return w > 0 ? Math.min(1, w) : 0;
+}
+
+/** Name einer Gebäudegruppe wie auf den Reitern des Baumenüs (aus GRUPPEN, damit Reiter und Karte gleich heißen). */
+export function gruppeName(id) { return GRUPPEN.find(g => g.id === id)?.name || ''; }
+
+/** „Ein Auftrag hängt aus.“ · „3 Aufträge hängen aus.“ · „Gerade hängt kein Auftrag aus.“ */
+export function tafelText(n) {
+  if (!(n > 0)) return text('karte.tafel-offen-0');
+  return n === 1 ? text('karte.tafel-offen-1') : text('karte.tafel-offen', { zahl: n });
+}

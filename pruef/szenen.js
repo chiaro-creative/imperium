@@ -1,0 +1,117 @@
+/* Prüfszenen: verändern einen frischen Spielstand, damit man bestimmte Dinge sofort sieht.
+   Aufruf: ?pruef&szene=voll */
+
+import { GEBAEUDE } from '../src/daten/gebaeude.js';
+import { erzeugeGebaeude, erzeugeEinwohner, geaendert } from '../src/kern/zustand.js';
+import { KACHEL } from '../src/kern/konstanten.js';
+import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
+import { gebaeudeAuf } from '../src/kern/raster.js';
+
+export const SZENEN = {
+  /* Ein gewachsenes Dorf, wie es ein Spieler nach gut einer Stunde haben könnte: Forum 3, rund 40 Einwohner,
+     Straßen, Wohnviertel, Handwerk, Felder in allen Wachstumsstufen, Palisade mit Tor und Türmen, Soldaten.
+     Am besten mit &takte=300 aufrufen, dann sind alle an ihren Plätzen. */
+  dorf(z) {
+    z.forum.stufe = 3;
+    z.einwohner = [];
+    z.zeit.takt = Math.round(2.25 * TAKTE_PRO_TAG);           // Tag 3, Vormittag
+    Object.assign(z.lager, { holz: 140, stein: 90, bretter: 80, quader: 40, ziegel: 35, weizen: 60, mehl: 20, brot: 160,
+      trauben: 20, most: 10, wein: 18, ton: 30, oliven: 15, oel: 6, eisenerz: 10, eisen: 4, waffen: 2, bogen: 3, muenzen: 85 });
+    for (let x = 12; x <= 39; x++) { z.wege[x + ',28'] = 1; z.wege[x + ',21'] = 1; z.wege[x + ',33'] = 1; }
+    for (let y = 13; y <= 39; y++) if (y < 24 || y > 27) z.wege['26,' + y] = 1;
+    geaendert(z);
+    const plan = [
+      /* Wohnen am Hauptweg (y 28) und am Nordweg (y 21) */
+      ['haus', 13, 25], ['haus', 16, 25], ['haus', 30, 25, 2], ['haus', 33, 25, 2],
+      ['haus', 13, 18], ['haus', 16, 18, 2], ['haus', 19, 18], ['haus', 22, 18, 2], ['haus', 27, 18], ['haus', 30, 18, 2],
+      ['haus', 13, 29], ['haus', 16, 29], ['haus', 34, 29, 2], ['haus', 37, 29],
+      /* Mitte: Taverne, Marktplatz, Brunnen, Kaserne */
+      ['taverne', 29, 29], ['marktplatz', 31, 29], ['brunnen', 22, 22], ['taverne', 28, 22], ['kaserne', 36, 25],
+      ['zypresse', 23, 27], ['zypresse', 28, 27], ['blumenbeet', 25, 23], ['blumenbeet', 27, 23], ['bank', 24, 23], ['busch', 20, 23],
+      ['zypresse', 33, 18], ['busch', 34, 19], ['bank', 21, 27], ['blumenbeet', 22, 27], ['zypresse', 36, 18], ['busch', 37, 22],
+      /* Süden: Felder und Handwerk */
+      ['weizenfeld', 13, 34], ['weizenfeld', 17, 34], ['weinberg', 21, 34], ['olivenhain', 27, 34],
+      ['muehle', 31, 34], ['baeckerei', 33, 34], ['kelterei', 35, 34], ['oelpresse', 37, 34],
+      ['holzfaeller', 13, 37], ['steinbruch', 16, 37], ['saegewerk', 20, 37], ['steinmetz', 22, 37],
+      ['ziegelei', 28, 37], ['lehmgrube', 30, 37], ['schmied', 33, 37], ['schmelze', 35, 37], ['bogner', 37, 37],
+      /* Norden: Felder, Mine, Palisade mit Tor und zwei Türmen */
+      ['weizenfeld', 13, 14], ['weizenfeld', 20, 14], ['saegewerk', 28, 15], ['mine', 36, 15], ['holzfaeller', 31, 15]
+    ];
+    for (const [typ, x, y, stufe] of plan) {
+      const def = GEBAEUDE[typ];
+      let frei = true;
+      for (let dy = 0; dy < def.t && frei; dy++) for (let dx = 0; dx < def.b; dx++) {
+        if (gebaeudeAuf(z, x + dx, y + dy) || z.wege[(x + dx) + ',' + (y + dy)]) { frei = false; break; }
+      }
+      if (!frei) continue;
+      const g = erzeugeGebaeude(z, typ, x, y, 'aktiv');
+      if (stufe) g.stufe = stufe;
+    }
+    for (let x = 12; x <= 39; x++) if (!gebaeudeAuf(z, x, 12)) erzeugeGebaeude(z, x === 26 ? 'tor' : 'palisade', x, 12, 'aktiv');
+    for (const [x, y] of [[17, 13], [33, 13]]) if (!gebaeudeAuf(z, x, y) && !gebaeudeAuf(z, x + 1, y + 1)) erzeugeGebaeude(z, 'wachturm', x, y, 'aktiv');
+    /* Felder in verschiedenen Stufen */
+    const felder = z.gebaeude.filter(g => GEBAEUDE[g.typ].feld);
+    felder.forEach((g, i) => {
+      const reif = GEBAEUDE[g.typ].feld.reifNach;
+      g.feld = { gesaet: true, wuchs: Math.round(reif * [1, 0.2, 0.6, 1, 0.45, 0.85][i % 6]), rest: 0 };
+    });
+    /* Einwohner auf den Straßen verteilen, einige Soldaten */
+    for (let i = 0; i < 40; i++) {
+      const e = erzeugeEinwohner(z, (13 + (i * 5) % 26) * KACHEL + KACHEL / 2, (i % 2 ? 28 : 33) * KACHEL + KACHEL / 2);
+      if (i >= 34) { e.rolle = 'soldat'; e.einheit = ['wache', 'bogenschuetze', 'wache'][i % 3]; }
+    }
+    z.zufriedenheit = { ...z.zufriedenheit, wert: 78, essen: 90, sicherheit: 70, vergnuegen: 72 };
+    geaendert(z);
+  },
+
+  /* Forum Stufe 1 und 2 nebeneinander nicht möglich (einmalig) – darum je eine Szene. */
+  forum1(z) { z.forum.stufe = 1; geaendert(z); },
+  forum2(z) { z.forum.stufe = 2; geaendert(z); },
+
+  /* Alle Gebäudetypen einmal aufgestellt (Forum 3, großes Feld), Lager gefüllt. */
+  voll(z) {
+    z.forum.stufe = 3;
+    for (const ware of ['holz', 'stein', 'bretter', 'quader', 'ziegel', 'weizen', 'mehl', 'brot', 'wein', 'ton', 'eisen', 'waffen', 'bogen', 'trauben', 'oliven']) z.lager[ware] = 100;
+    geaendert(z);
+    let x = 13, y = 13, zeilenHoehe = 0;
+    for (const typ in GEBAEUDE) {
+      const def = GEBAEUDE[typ];
+      if (z.gebaeude.some(g => g.typ === typ) && def.einmalig) continue;
+      for (let versuch = 0; versuch < 400; versuch++) {
+        if (x + def.b > 39) { x = 13; y += zeilenHoehe + 1; zeilenHoehe = 0; }
+        let frei = true;
+        for (let dy = -1; dy <= def.t && frei; dy++) for (let dx = -1; dx <= def.b; dx++) {
+          if (gebaeudeAuf(z, x + dx, y + dy) || z.wege[(x + dx) + ',' + (y + dy)]) { frei = false; break; }
+        }
+        if (frei) break;
+        x++;
+      }
+      if (y + def.t > 39) break;
+      erzeugeGebaeude(z, typ, x, y, 'aktiv');
+      zeilenHoehe = Math.max(zeilenHoehe, def.t);
+      x += def.b + 1;
+    }
+  },
+
+  /* Ein Stück Mauer mit Tor und Türmen, um Nachbarschaften zu prüfen. */
+  mauer(z) {
+    z.forum.stufe = 3;
+    geaendert(z);
+    for (let x = 14; x <= 22; x++) if (x !== 18) erzeugeGebaeude(z, 'steinmauer', x, 34, 'aktiv');
+    erzeugeGebaeude(z, 'tor', 18, 34, 'aktiv');
+    for (let y = 30; y <= 33; y++) erzeugeGebaeude(z, 'steinmauer', 14, y, 'aktiv');
+    for (let x = 28; x <= 36; x++) erzeugeGebaeude(z, 'palisade', x, 34, 'aktiv');
+    for (let y = 30; y <= 33; y++) erzeugeGebaeude(z, 'palisade', 36, y, 'aktiv');
+    erzeugeGebaeude(z, 'wachturm', 23, 33, 'aktiv');
+    for (let x = 14; x <= 20; x++) erzeugeGebaeude(z, 'graben', x, 36, 'aktiv');
+  },
+
+  /* Baustellen in allen Größen. */
+  baustellen(z) {
+    const g1 = erzeugeGebaeude(z, 'haus', 16, 17, 'bau');
+    const g2 = erzeugeGebaeude(z, 'muehle', 20, 17, 'bau'); g2.rest = Math.round(GEBAEUDE.muehle.bauzeit * 0.5);
+    const g3 = erzeugeGebaeude(z, 'taverne', 23, 17, 'bau'); g3.rest = 10;
+    erzeugeGebaeude(z, 'weizenfeld', 26, 17, 'bau');
+    erzeugeGebaeude(z, 'palisade', 31, 17, 'bau');
+  }
+};

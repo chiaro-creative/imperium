@@ -1,0 +1,17 @@
+{
+  "name": "Imperium",
+  "short_name": "Imperium",
+  "description": "Baue ein römisches Dorf und halte dein Volk zufrieden.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#243f2a",
+  "theme_color": "#243f2a",
+  "icons": [
+    { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

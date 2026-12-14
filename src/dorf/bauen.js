@@ -1,0 +1,349 @@
+/* Bauen, Versetzen, Abreißen, Wege, Ausbau. Vertrag: ARCHITEKTUR.md 5.1.
+
+   Jede Aktion hat eine Prüfung „kann…“, die nichts verändert. Beide geben { ok: true, … } oder
+   { ok: false, grund } zurück (Codes: ARCHITEKTUR.md Abschnitt 7) und werfen bei falschen Eingaben keinen Fehler.
+   Alle Zahlen stehen in daten/gebaeude.js, daten/forum.js und daten/regeln.js.
+
+   Zähler für Aufträge und Anzeige: z.statistik.bau = { gebaut: { typ: n }, abgerissen, versetzt, ausgebaut, wege } */
+
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import { FORUM, FORUM_MAX } from '../daten/forum.js';
+import { REGELN } from '../daten/regeln.js';
+import { bus } from '../kern/bus.js';
+import { erzeugeGebaeude, geaendert, gebaeudeNachId } from '../kern/zustand.js';
+import { imBaufeld, gebaeudeAuf, hatWeg } from '../kern/raster.js';
+import { fehlt, nimm, gib } from './lager.js';
+
+const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
+
+/* ------------------------------------------------------------------ Helfer */
+
+function zaehler(z) {
+  let s = z.statistik.bau;
+  if (!s) s = z.statistik.bau = { gebaut: {}, abgerissen: 0, versetzt: 0, ausgebaut: 0, wege: 0 };
+  return s;
+}
+
+/** Prüft eine Grundfläche: alle Kacheln im Baufeld und ohne Gebäude. eigenes = Gebäude, das nicht zählt (beim Versetzen). */
+function pruefeFlaeche(z, def, x, y, eigenes = null) {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return 'ausserhalb';
+  let belegt = false;
+  for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
+    if (!imBaufeld(z, x + dx, y + dy)) return 'ausserhalb';
+    const g = gebaeudeAuf(z, x + dx, y + dy);
+    if (g && g !== eigenes) belegt = true;
+  }
+  return belegt ? 'belegt' : null;
+}
+
+/** Prüft Kosten. Gibt null zurück, wenn alles da ist, sonst die Absage mit dem, was fehlt. */
+function pruefeKosten(z, kosten) {
+  const f = fehlt(z, kosten || {});
+  for (const ware in f) return nein('zu-teuer', { fehlt: f });
+  return null;
+}
+
+/** Entfernt Wege unter einer Grundfläche. */
+function raeumeWege(z, def, x, y) {
+  for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) delete z.wege[(x + dx) + ',' + (y + dy)];
+}
+
+/** Nimmt alle Arbeiter aus einem Gebäude: sie werden wieder freie Einwohner (Dorf B verteilt sie neu). */
+export function gibArbeiterFrei(z, g) {
+  for (const e of z.einwohner) {
+    if (e.arbeit !== g.id) continue;
+    e.arbeit = null;
+    if (e.rolle === 'arbeiter') e.rolle = 'frei';
+    if (e.aktion === 'arbeitet') { e.aktion = 'steht'; e.sichtbar = true; }
+  }
+  g.arbeiter = [];
+}
+
+/** Wer in dem Haus wohnt, hat kein Heim mehr (Dorf B sucht ein neues). */
+function gibBewohnerFrei(z, g) {
+  for (const e of z.einwohner) {
+    if (e.heim !== g.id) continue;
+    e.heim = null;
+    if (e.aktion === 'schlaeft') { e.aktion = 'steht'; e.sichtbar = true; }
+  }
+}
+
+/** Rekruten einer Kaserne werden wieder freie Einwohner, ihre Kosten kommen zurück (Abriss). */
+function loeseAusbildungAuf(z, g) {
+  if (!Array.isArray(g.ausbildung)) return;
+  for (const a of g.ausbildung) {
+    const e = z.einwohner.find(e => e.id === a.einwohner);
+    if (e && e.rolle === 'rekrut') e.rolle = 'frei';
+    for (const ware in a.kosten || {}) gib(z, ware, a.kosten[ware]);
+  }
+  g.ausbildung = [];
+}
+
+/** Dauer des Versetzens in Takten. */
+function umzugTakte(def) {
+  if (def.gruppe === 'deko') return REGELN.umzugDekoTakte;
+  if (def.mauer || def.gruppe === 'verteidigung') return REGELN.umzugMauerTakte;
+  return REGELN.umzugTakte;
+}
+
+/** Was ein Abriss zurückgibt: Anteil der Baukosten samt bezahlter Ausbaustufen, je Ware aufgerundet. */
+function rueckgabe(g, def) {
+  const anteil = g.status === 'bau' ? REGELN.abbruchRueckgabe : REGELN.abrissRueckgabe;
+  const summe = { ...def.kosten };
+  const bezahlt = (g.stufe || 1) - 1 + (g.status === 'ausbau' ? 1 : 0);   // ein laufender Ausbau ist schon bezahlt
+  for (let s = 0; s < bezahlt; s++) {
+    const k = def.stufen?.[s]?.kosten || {};
+    for (const ware in k) summe[ware] = (summe[ware] || 0) + k[ware];
+  }
+  const aus = {};
+  for (const ware in summe) {
+    const n = Math.ceil(summe[ware] * anteil);
+    if (n > 0) aus[ware] = n;
+  }
+  return aus;
+}
+
+function forumGebaeude(z) { return z.gebaeude.find(g => g.typ === 'forum') || null; }
+
+/* ------------------------------------------------------------------ Bauen */
+
+/** Darf dieser Typ mit der linken oberen Ecke auf Kachel x, y gebaut werden? → { ok, kosten } */
+export function kannBauen(z, typ, x, y) {
+  const def = typeof typ === 'string' && Object.prototype.hasOwnProperty.call(GEBAEUDE, typ) ? GEBAEUDE[typ] : null;
+  if (!def) return nein('unbekannt');
+  if (def.nichtBaubar) return nein('nicht-moeglich');
+  if (def.abForum > z.forum.stufe) return nein('forum-stufe', { abForum: def.abForum });
+  if (def.einmalig && z.gebaeude.some(g => g.typ === typ)) return nein('einmalig');
+  const platz = pruefeFlaeche(z, def, x, y);
+  if (platz) return nein(platz);
+  return pruefeKosten(z, def.kosten) || { ok: true, kosten: def.kosten };
+}
+
+/** Baut: nimmt die Kosten und legt das Gebäude als Baustelle an (Bauzeit 0 → sofort fertig). → { ok, gebaeude } */
+export function baue(z, typ, x, y) {
+  const p = kannBauen(z, typ, x, y);
+  if (!p.ok) return p;
+  const def = GEBAEUDE[typ];
+  nimm(z, def.kosten);
+  raeumeWege(z, def, x, y);
+  const g = erzeugeGebaeude(z, typ, x, y, def.bauzeit > 0 ? 'bau' : 'aktiv');
+  const s = zaehler(z);
+  s.gebaut[typ] = (s.gebaut[typ] || 0) + 1;
+  bus.melde('gebaeude-gebaut', { gebaeude: g });
+  if (g.status === 'aktiv') bus.melde('gebaeude-fertig', { gebaeude: g, art: 'bau' });
+  return { ok: true, gebaeude: g };
+}
+
+/* ------------------------------------------------------------------ Versetzen */
+
+/** Darf das Gebäude auf Kachel x, y umziehen? Die eigene alte Fläche zählt als frei. → { ok, takte } (takte = Ausfallzeit) */
+export function kannVersetzen(z, id, x, y) {
+  const g = gebaeudeNachId(z, id);
+  if (!g) return nein('unbekannt');
+  if (g.status !== 'aktiv') return nein('im-bau');
+  const def = GEBAEUDE[g.typ];
+  const platz = pruefeFlaeche(z, def, x, y, g);
+  if (platz) return nein(platz);
+  if (g.x === x && g.y === y) return nein('nicht-moeglich');     // steht schon dort
+  return { ok: true, takte: umzugTakte(def) };
+}
+
+/** Versetzt: Das Gebäude steht sofort am neuen Ort, ist aber für die Umzugszeit außer Betrieb.
+    Arbeiter werden frei, ein Feld verliert seine Saat. → { ok, gebaeude, takte } */
+export function versetze(z, id, x, y) {
+  const p = kannVersetzen(z, id, x, y);
+  if (!p.ok) return p;
+  const g = gebaeudeNachId(z, id), def = GEBAEUDE[g.typ];
+  g.x = x; g.y = y;
+  raeumeWege(z, def, x, y);
+  if (p.takte > 0) {
+    g.status = 'umzug';
+    g.rest = p.takte;
+    gibArbeiterFrei(z, g);
+  }
+  if (g.feld && g.feld.gesaet) {
+    g.feld = { gesaet: false, wuchs: 0, rest: 0 };
+    bus.melde('ernte-verloren', { gebaeude: g, anlass: 'umzug' });
+  }
+  geaendert(z);
+  zaehler(z).versetzt++;
+  bus.melde('gebaeude-versetzt', { gebaeude: g });
+  if (g.status === 'aktiv') bus.melde('gebaeude-fertig', { gebaeude: g, art: 'umzug' });
+  return { ok: true, gebaeude: g, takte: p.takte };
+}
+
+/* ------------------------------------------------------------------ Abreißen */
+
+/** Darf das Gebäude weg? Das Forum nie. → { ok, zurueck: { ware: n } } (was höchstens zurückkommt) */
+export function kannAbreissen(z, id) {
+  const g = gebaeudeNachId(z, id);
+  if (!g) return nein('unbekannt');
+  const def = GEBAEUDE[g.typ];
+  if (g.typ === 'forum') return nein('forum');
+  if (def.nichtAbreissbar) return nein('nicht-moeglich');
+  return { ok: true, zurueck: rueckgabe(g, def) };
+}
+
+/** Reißt ab. → { ok, zurueck: { ware: n } } – was wirklich ins Lager passte. Arbeiter und Bewohner werden frei.
+    Ein angefangener Durchgang eines Betriebs gibt seine Zutaten zurück. */
+export function reisseAb(z, id) {
+  const p = kannAbreissen(z, id);
+  if (!p.ok) return p;
+  const g = gebaeudeNachId(z, id), def = GEBAEUDE[g.typ];
+  gibArbeiterFrei(z, g);
+  gibBewohnerFrei(z, g);
+  loeseAusbildungAuf(z, g);
+  const zutaten = g.prod && def.rezepte?.[g.prod.rezept]?.rein;
+  for (const ware in zutaten || {}) gib(z, ware, zutaten[ware]);
+  z.gebaeude.splice(z.gebaeude.indexOf(g), 1);
+  geaendert(z);                                  // erst jetzt: fällt ein Lager weg, gilt für die Rückgabe schon der kleinere Platz
+  const zurueck = {};
+  for (const ware in p.zurueck) {
+    const n = gib(z, ware, p.zurueck[ware]);
+    if (n > 0) zurueck[ware] = n;
+  }
+  zaehler(z).abgerissen++;
+  bus.melde('gebaeude-abgerissen', { gebaeude: g });
+  return { ok: true, zurueck };
+}
+
+/* ------------------------------------------------------------------ Wege */
+
+/** Darf auf Kachel x, y eine Straße? Nicht unter Gebäuden – auch nicht unter begehbaren (Tor, Marktplatz): dort ist keine nötig. */
+export function kannWegLegen(z, x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !imBaufeld(z, x, y)) return nein('ausserhalb');
+  if (gebaeudeAuf(z, x, y)) return nein('belegt');
+  if (hatWeg(z, x, y)) return nein('schon-weg');
+  return pruefeKosten(z, REGELN.wegKosten) || { ok: true, kosten: REGELN.wegKosten };
+}
+
+export function legeWeg(z, x, y) {
+  const p = kannWegLegen(z, x, y);
+  if (!p.ok) return p;
+  nimm(z, REGELN.wegKosten);
+  z.wege[x + ',' + y] = 1;
+  geaendert(z);
+  zaehler(z).wege++;
+  bus.melde('weg-geaendert', { x, y });
+  return { ok: true };
+}
+
+/** Liegt auf Kachel x, y eine Straße, die man entfernen kann? */
+export function kannWegEntfernen(z, x, y) {
+  return hatWeg(z, x, y) ? { ok: true } : nein('kein-weg');
+}
+
+/** Entfernt die Straße. Es kommt nichts zurück. */
+export function entferneWeg(z, x, y) {
+  const p = kannWegEntfernen(z, x, y);
+  if (!p.ok) return p;
+  delete z.wege[x + ',' + y];
+  geaendert(z);
+  bus.melde('weg-geaendert', { x, y });
+  return { ok: true };
+}
+
+/* Weg-Anschluss je Gebäude merken, bis sich z.rev ändert (wird je Takt für jeden Betrieb gefragt). */
+const anschlussMerker = new WeakMap();
+
+/** Liegt an mindestens einer Seite der Grundfläche eine Straße? (Ecken zählen nicht.) */
+export function hatWegAnschluss(z, g) {
+  let m = anschlussMerker.get(z);
+  if (!m || m.rev !== z.rev) { m = { rev: z.rev, nachId: new Map() }; anschlussMerker.set(z, m); }
+  let hat = m.nachId.get(g.id);
+  if (hat === undefined) {
+    hat = false;
+    const def = GEBAEUDE[g.typ];
+    if (def) {
+      for (let dx = 0; dx < def.b && !hat; dx++) hat = hatWeg(z, g.x + dx, g.y - 1) || hatWeg(z, g.x + dx, g.y + def.t);
+      for (let dy = 0; dy < def.t && !hat; dy++) hat = hatWeg(z, g.x - 1, g.y + dy) || hatWeg(z, g.x + def.b, g.y + dy);
+    }
+    m.nachId.set(g.id, hat);
+  }
+  return hat;
+}
+
+/* ------------------------------------------------------------------ Ausbau */
+
+/** Kann das Gebäude auf die nächste Stufe? Für das Forum gilt kannForumAusbauen. → { ok, kosten, bauzeit, stufe } */
+export function kannAusbauen(z, id) {
+  const g = gebaeudeNachId(z, id);
+  if (!g) return nein('unbekannt');
+  if (g.typ === 'forum') return kannForumAusbauen(z);
+  const def = GEBAEUDE[g.typ];
+  if (g.status !== 'aktiv') return nein('im-bau');
+  if (!def.stufen || !def.stufen.length) return nein('nicht-moeglich');
+  const naechste = def.stufen[g.stufe - 1];
+  if (!naechste) return nein('hoechste-stufe');
+  if ((naechste.abForum || 1) > z.forum.stufe) return nein('forum-stufe', { abForum: naechste.abForum });
+  return pruefeKosten(z, naechste.kosten) || { ok: true, kosten: naechste.kosten, bauzeit: naechste.bauzeit || 0, stufe: g.stufe + 1 };
+}
+
+/** Baut aus: nimmt die Kosten, das Gebäude ist für die Bauzeit 'ausbau' und danach eine Stufe höher. */
+export function baueAus(z, id) {
+  const p = kannAusbauen(z, id);
+  if (!p.ok) return p;
+  const g = gebaeudeNachId(z, id);
+  if (g.typ === 'forum') return baueForumAus(z);
+  nimm(z, p.kosten);
+  starteAusbau(z, g, p.bauzeit);
+  return { ok: true, gebaeude: g };
+}
+
+/** Kann das Forum auf die nächste Stufe? → { ok, kosten, bauzeit, stufe, feld } */
+export function kannForumAusbauen(z) {
+  const g = forumGebaeude(z);
+  if (!g) return nein('unbekannt');
+  if (g.status !== 'aktiv') return nein('im-bau');
+  const stufe = z.forum.stufe;
+  if (stufe >= FORUM.length) return nein('hoechste-stufe');
+  if (stufe >= FORUM_MAX) return nein('spaeter');
+  const naechste = FORUM[stufe];                 // Index 0 = Stufe 1, also ist FORUM[stufe] die nächste
+  return pruefeKosten(z, naechste.kosten) || { ok: true, kosten: naechste.kosten, bauzeit: naechste.bauzeit || 0, stufe: stufe + 1, feld: naechste.feld };
+}
+
+/** Baut das Forum aus. Nach der Bauzeit: z.forum.stufe + 1, größeres Baufeld, Ereignis 'forum-ausgebaut'. */
+export function baueForumAus(z) {
+  const p = kannForumAusbauen(z);
+  if (!p.ok) return p;
+  const g = forumGebaeude(z);
+  nimm(z, p.kosten);
+  starteAusbau(z, g, p.bauzeit);
+  return { ok: true, gebaeude: g };
+}
+
+function starteAusbau(z, g, bauzeit) {
+  g.status = 'ausbau';
+  g.rest = bauzeit;
+  gibArbeiterFrei(z, g);
+  geaendert(z);
+  zaehler(z).ausgebaut++;
+  if (bauzeit <= 0) schliesseAb(z, g);
+}
+
+/* ------------------------------------------------------------------ Takt */
+
+/** Bau, Umzug oder Ausbau ist fertig. */
+function schliesseAb(z, g) {
+  const art = g.status;
+  g.status = 'aktiv';
+  g.rest = 0;
+  if (art === 'ausbau') {
+    if (g.typ === 'forum') { z.forum.stufe++; g.stufe = z.forum.stufe; }
+    else g.stufe = (g.stufe || 1) + 1;
+  }
+  geaendert(z);
+  bus.melde('gebaeude-fertig', { gebaeude: g, art });
+  if (art === 'ausbau' && g.typ === 'forum') bus.melde('forum-ausgebaut', { stufe: z.forum.stufe });
+}
+
+/** Ein Takt: zählt bei Baustellen, Umzügen und Ausbauten die Restzeit herunter. */
+export function taktBauen(z) {
+  const liste = z.gebaeude;
+  for (let i = 0; i < liste.length; i++) {
+    const g = liste[i];
+    if (g.status === 'aktiv') continue;
+    g.rest = (g.rest > 0 ? g.rest : 0) - 1;      // verträgt auch fehlende oder kaputte Restzeit
+    if (g.rest <= 0) schliesseAb(z, g);
+  }
+}

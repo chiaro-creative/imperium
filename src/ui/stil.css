@@ -1,0 +1,567 @@
+/* Aussehen der Bedienung (Bedienung B): Leisten, Karten, Fenster, Meldungen.
+   Teil der Pixelwelt: Pergament, Stein und dunkles Holz aus der Palette (src/grafik/palette.js),
+   2 Pixel dunkler Rand, harte Schatten ohne Unschärfe. Keine Verläufe, kein Glas, kein Leuchten, keine Rundungen.
+   Die Farben stehen einmal oben als Variablen – Name in Klammern = Zeichen in der Palette. */
+
+.hud {
+  --umriss: #3b2424;       /* k */
+  --tief: #2a1a1c;         /* x – harter Schatten */
+  --nacht: #1b2238;        /* X */
+  --perg: #ede0c6;         /* p – Pergament */
+  --perg-hell: #fbf6e6;    /* W */
+  --perg-schatten: #cbb592;/* P */
+  --leinen: #cdb487;       /* t */
+  --leinen-dunkel: #9c825a;/* T */
+  --stein-hell: #e2d8c4;   /* q */
+  --stein: #b9ae9b;        /* s */
+  --stein-dunkel: #8c8070; /* S */
+  --stein-tief: #655a50;   /* z */
+  --marmor: #c9c2b4;       /* 4 */
+  --holz: #6b3a22;         /* n */
+  --holz-dunkel: #4a2616;  /* N */
+  --holz-mittel: #8a5a33;  /* b */
+  --holz-tief: #55321f;    /* D */
+  --rot: #b8302c;          /* m */
+  --rot-dunkel: #7a1d1f;   /* M */
+  --gold: #e9bd4c;         /* a */
+  --gold-dunkel: #a57a28;  /* A */
+  --gruen: #5f9440;        /* g */
+  --gruen-dunkel: #44743a; /* G */
+  --text: #2a1a1c;
+  --text-leise: #655a50;
+
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --rand: 2px solid var(--umriss);
+  --schatten: 0 3px 0 0 var(--tief);
+  --breite: 480px;
+  --oben: env(safe-area-inset-top, 0px);
+  --unten: env(safe-area-inset-bottom, 0px);
+  --links: env(safe-area-inset-left, 0px);
+  --rechts: env(safe-area-inset-right, 0px);
+
+  position: absolute; inset: 0;
+  pointer-events: none;
+  font: 15px/1.3 var(--schrift);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.hud *, .hud *::before, .hud *::after { box-sizing: border-box; }
+.hud [hidden] { display: none !important; }
+.hud h2, .hud h3, .hud p, .hud ul, .hud figure { margin: 0; padding: 0; }
+.hud ul { list-style: none; }
+.hud .zahl { font-variant-numeric: tabular-nums; }
+.hud .spalte { display: flex; flex-direction: column; min-width: 0; }
+
+/* Symbole immer pixelgenau, nur in ganzzahliger Vergrößerung */
+.hud .sym { image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex: none; }
+.hud .sym.s16 { width: 16px; height: 16px; }
+.hud .sym.s32 { width: 32px; height: 32px; }
+.hud .geb-bild { image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex: none; }
+
+/* ------------------------------------------------------------------ Knöpfe */
+
+.hud .knopf {
+  pointer-events: auto;
+  font: inherit; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; min-width: 44px; padding: 6px 12px;
+  background: var(--stein-hell);
+  border: var(--rand); border-radius: 0;
+  box-shadow: var(--schatten);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-appearance: none; appearance: none;
+  transition: transform 80ms linear;
+}
+.hud .knopf:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--tief); }
+.hud .knopf:focus { outline: none; }
+.hud .knopf:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.hud .knopf-text { white-space: nowrap; }
+.hud .knopf-haupt { background: var(--rot); color: var(--perg-hell); }
+.hud .knopf-rot { background: var(--rot); color: var(--perg-hell); }
+.hud .knopf-gefahr .knopf-text { color: var(--rot-dunkel); }
+.hud .knopf.aus { background: var(--marmor); color: var(--stein-tief); box-shadow: none; border-color: var(--stein-dunkel); }
+.hud .knopf.aus .sym { opacity: .45; }
+.hud .knopf.aus .knopf-text { color: var(--stein-tief); }
+.hud .knopf.aus:active { transform: none; }
+.hud .knopf.gedrueckt { background: var(--leinen); box-shadow: inset 0 2px 0 0 var(--leinen-dunkel); transform: translateY(2px); }
+.hud .knopf-klein { min-height: 44px; padding: 4px 10px; font-size: 14px; }
+.hud .knopf-breit { width: 100%; justify-content: flex-start; }
+
+/* Knopf mit Symbol über der Beschriftung (Gebäudekarte) */
+.hud .knopf-senk { flex: 1 1 0; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 2px; min-height: 60px; font-size: 13px; }
+.hud .knopf-senk .knopf-text { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+.hud .knopf-reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+.hud .knopf-reihe > .knopf:not(.knopf-senk) { flex: 1 1 130px; }
+.hud .karte-knoepfe { flex-wrap: nowrap; }
+
+/* Schließen ✕ */
+.hud .knopf-zu { background: transparent; border-color: transparent; box-shadow: none; padding: 0; margin-left: auto; }
+.hud .knopf-zu:active { transform: none; box-shadow: none; }
+
+/* ------------------------------------------------------------------ Oben */
+
+.hud .oben {
+  position: absolute; top: 0; left: 0; right: 0;
+  max-width: var(--breite); margin: 0 auto;
+  padding: calc(var(--oben) + 8px) calc(var(--rechts) + 8px) 0 calc(var(--links) + 8px);
+  display: flex; flex-direction: column; gap: 6px;
+  z-index: 10;
+}
+.hud .oben-reihe { display: flex; gap: 6px; }
+
+.hud .chip {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 4px 8px 4px 4px;
+  background: var(--perg);
+  border: var(--rand); box-shadow: var(--schatten);
+  font: inherit; color: var(--text);
+  min-width: 0;
+}
+.hud .chip.knopf { justify-content: flex-start; }
+.hud .chip-zeit { flex: 1 1 auto; pointer-events: none; }
+.hud .chip-zeit.nacht { background: var(--stein-hell); }
+.hud .zeile-gross { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .zeile-klein { font-size: 13px; color: var(--text-leise); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hud .chip-volk { flex: 0 0 auto; gap: 6px; }
+.hud .chip-volk .balken { width: 56px; }
+.hud .zahl-gross { font-size: 17px; min-width: 2ch; text-align: right; }
+.hud .trend { font-size: 13px; width: 13px; color: var(--gruen-dunkel); line-height: 1; }
+.hud .trend.runter { color: var(--rot); }
+.hud .chip-leute { flex: 0 0 auto; }
+.hud .chip-waren { flex: 1 1 auto; justify-content: space-between; gap: 2px; padding-right: 6px; }
+.hud .ware-oben { display: flex; align-items: center; gap: 2px; font-size: 15px; min-width: 0; }
+.hud .ware-oben .zahl { min-width: 2ch; }
+.hud .ware-oben.knapp .zahl { color: var(--rot); }
+.hud .ware-oben.voll .zahl { color: var(--gold-dunkel); }
+.hud .ware-oben.leer .zahl { color: var(--stein-dunkel); }
+
+/* ------------------------------------------------------------------ Balken */
+
+.hud .balken {
+  position: relative; display: block; height: 12px;
+  background: var(--perg-schatten);
+  border: var(--rand);
+  overflow: hidden; flex: none;
+}
+.hud .balken-fuell { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--gold); }
+.hud .balken.gut .balken-fuell { background: var(--gruen); }
+.hud .balken.schlecht .balken-fuell { background: var(--rot); }
+.hud .balken-gross { height: 16px; }
+.hud .balken-marken { position: absolute; inset: 0; }
+.hud .balken-marken::before, .hud .balken-marken::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: var(--umriss); }
+.hud .balken-marken::before { left: var(--unter); }
+.hud .balken-marken::after { left: var(--ab); }
+
+/* ------------------------------------------------------------------ Meldungen */
+
+.hud .meldungen {
+  position: absolute; left: 0; right: 0;
+  top: calc(var(--oben) + 112px);
+  max-width: var(--breite); margin: 0 auto;
+  padding: 0 calc(var(--rechts) + 8px) 0 calc(var(--links) + 8px);
+  display: flex; flex-direction: column; gap: 6px;
+  z-index: 35;            /* über den Fenstern, unter der Rückfrage */
+  pointer-events: none;
+}
+.hud .meldung {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 4px 10px 4px 4px;
+  background: var(--perg-hell);
+  border: var(--rand); border-left-width: 8px; border-left-color: var(--stein-dunkel);
+  box-shadow: var(--schatten);
+  font-size: 15px;
+  animation: meldung-rein 150ms steps(3, end);
+}
+.hud .meldung-gut { border-left-color: var(--gruen); }
+.hud .meldung-schlecht { border-left-color: var(--rot); }
+.hud .meldung .sym { margin-left: 2px; }
+.hud .meldung-text { flex: 1 1 auto; }
+.hud .meldung-zahl { font-variant-numeric: tabular-nums; color: var(--text-leise); }
+@keyframes meldung-rein { from { transform: translateY(-6px); } to { transform: none; } }
+/* Ist ein Fenster offen, liegt nur die neueste Meldung oben über der (abgedunkelten) Leiste –
+   Kopf und ✕ des Fensters bleiben frei. Bei offener Gebäudekarte ebenfalls nur die neueste,
+   damit das gewählte Gebäude zu sehen bleibt. */
+.hud.fenster-offen .meldungen { top: calc(var(--oben) + 8px); }
+.hud.fenster-offen .meldung:not(:last-child),
+.hud.karte-offen .meldung:not(:last-child) { display: none; }
+/* Niedrige Bildschirme: höchstens zwei Meldungen auf einmal */
+@media (max-height: 700px) { .hud .meldung:nth-last-child(n+3) { display: none; } }
+
+/* ------------------------------------------------------------------ Unten */
+
+.hud .unten {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  max-width: var(--breite); margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px;
+  z-index: 10;
+}
+.hud .unten.aus, .hud.karte-offen .unten, .hud:not([data-modus="normal"]) .unten { display: none; }
+
+.hud .schlaf-reihe { display: flex; justify-content: center; padding: 0 8px; }
+.hud .knopf-schlafen {
+  background: var(--nacht); color: var(--perg-hell);
+  min-height: 52px; padding: 6px 22px 6px 12px; font-size: 17px;
+  border-color: var(--tief);
+}
+
+.hud .unten-ueber { display: flex; align-items: flex-end; gap: 8px; padding: 0 calc(var(--rechts) + 8px) 0 calc(var(--links) + 8px); }
+.hud .ziel {
+  pointer-events: auto; cursor: pointer;
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 52px; padding: 4px 6px 4px 4px;
+  background: var(--perg);
+  border: var(--rand); box-shadow: var(--schatten);
+}
+.hud .ziel.bereit { background: var(--perg-hell); border-left: 8px solid var(--gruen); }
+.hud .ziel .spalte { flex: 1 1 auto; }
+/* Raster statt Zeile: Der Kopf „Senat · Schritt 1 von 11“ läuft über die ganze Breite (auch über „Abholen“),
+   Titel und Stand stehen links neben dem Knopf. */
+.hud .ziel { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; }
+.hud .ziel > .sym { grid-column: 1; grid-row: 1 / span 3; }
+.hud .ziel .spalte { display: contents; }
+.hud .ziel-kopf { grid-column: 2 / 4; grid-row: 1; }
+.hud .ziel-titel { grid-column: 2; grid-row: 2; }
+.hud .ziel-stand { grid-column: 2; grid-row: 3; }
+.hud .ziel .knopf { grid-column: 3; grid-row: 2 / span 2; align-self: center; }
+.hud .ziel-kopf { font-size: 13px; color: var(--rot-dunkel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .ziel-titel { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .ziel-stand { font-size: 13px; color: var(--text-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* Erfüllt, aber Abholen geht nicht (Lager voll): der Grund in Rot, darf umbrechen */
+.hud .ziel-stand.warnung { color: var(--rot-dunkel); white-space: normal; }
+.hud .ziel .knopf { flex: none; }
+.hud .steuer { display: flex; gap: 6px; flex: none; margin-left: auto; }
+.hud .knopf-rund { padding: 4px; background: var(--perg); }
+
+.hud .leiste {
+  pointer-events: auto;
+  display: flex;
+  background: var(--holz-dunkel);
+  border-top: var(--rand);
+  box-shadow: inset 0 2px 0 0 var(--holz);
+  padding: 4px calc(var(--rechts) + 2px) calc(var(--unten) + 2px) calc(var(--links) + 2px);
+}
+.hud .leiste-knopf {
+  position: relative;
+  flex: 1 1 0; min-width: 0;
+  flex-direction: column; gap: 0;
+  min-height: 58px; padding: 4px 0 2px;
+  background: transparent; border-color: transparent; box-shadow: none;
+  color: var(--perg); font-size: 13px;
+}
+.hud .leiste-knopf:active { transform: translateY(1px); box-shadow: none; }
+.hud .leiste-knopf.offen { background: var(--holz); border-color: var(--umriss); }
+.hud .leiste-knopf.gesperrt .sym:first-child { opacity: .5; }
+.hud .leiste-knopf.gesperrt .knopf-text { color: var(--stein); }
+.hud .leiste-knopf .knopf-text { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hud .leiste-schloss { position: absolute; top: 4px; left: calc(50% + 6px); }
+.hud .leiste-knopf[data-id="weltkarte"] .sym:first-child { opacity: .5; }
+.hud .leiste-knopf[data-id="weltkarte"] .knopf-text { color: var(--stein); }
+/* Der Senat wünscht ein Gebäude: Rahmen in Gold um „Bauen“ */
+.hud .leiste-knopf.hinweis { border-color: var(--gold); background: var(--holz); }
+.hud .zaehler {
+  position: absolute; top: 2px; left: calc(50% + 8px);
+  min-width: 20px; height: 20px; padding: 0 4px;
+  background: var(--rot); color: var(--perg-hell);
+  border: var(--rand);
+  font-size: 13px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/* Abblende beim Schlafen */
+.hud .abblende { position: absolute; inset: 0; background: var(--nacht); opacity: 0; pointer-events: none; transition: opacity 180ms linear; z-index: 50; }
+.hud .abblende.an { opacity: 1; pointer-events: auto; }
+
+/* ------------------------------------------------------------------ Gebäudekarte */
+
+.hud .karte {
+  pointer-events: auto;
+  position: absolute; left: 0; right: 0; bottom: 0;
+  max-width: var(--breite); margin: 0 auto;
+  max-height: 34%;
+  background: var(--perg);
+  border-top: var(--rand);
+  box-shadow: 0 -3px 0 0 var(--tief);
+  padding: 6px calc(var(--rechts) + 10px) calc(var(--unten) + 10px) calc(var(--links) + 10px);
+  display: flex; flex-direction: column; gap: 6px;
+  z-index: 15;
+}
+@media (min-width: 481px) { .hud .karte { border: var(--rand); border-bottom: 0; } }
+.hud .karte-kopf { display: flex; align-items: center; gap: 10px; min-height: 48px; flex: none; }
+.hud .karte-mitte {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.hud .karte-knoepfe { flex: none; }
+.hud .karte-kopf .geb-bild { align-self: flex-end; }
+.hud .karte-name { font-size: 19px; font-weight: 400; line-height: 1.15; }
+.hud .karte-stufe { font-size: 13px; color: var(--text-leise); }
+.hud .karte-text { font-size: 14px; color: var(--text-leise); }
+.hud .karte-zustand { display: flex; flex-direction: column; gap: 5px; }
+.hud .karte-zeile { display: flex; align-items: center; gap: 8px; min-height: 22px; flex-wrap: wrap; }
+.hud .zeile-name { font-size: 14px; }
+.hud .zeile-text { font-size: 14px; flex: 1 1 auto; }
+.hud .zeile-text.schlecht { color: var(--rot-dunkel); }
+.hud .karte-zeile > .sym + .zeile-text { flex: 1 1 0; min-width: 0; }   /* langer Satz bricht neben dem Symbol um */
+.hud .karte-zeile .balken { flex: 1 1 60px; min-width: 60px; }
+.hud .karte-zustand > .balken { width: 100%; }
+.hud .karte-status { font-size: 14px; }
+.hud .karte-status.schlecht { color: var(--rot-dunkel); }
+.hud .karte-klein { font-size: 13px; color: var(--text-leise); }
+.hud .karte-grund { font-size: 13px; color: var(--rot-dunkel); }
+.hud .karte-grund:empty { display: none; }
+.hud .karte > .karte-grund { flex: none; }
+.hud .karte-knoepfe { margin-top: 2px; }
+.hud .leute { display: flex; gap: 2px; }
+.hud .leute .sym.leer { opacity: .3; }
+.hud .rezept { display: flex; align-items: center; gap: 4px; }
+.hud .pfeil { color: var(--text-leise); }
+
+/* Kosten: Symbol 16 + Zahl, fehlende rot */
+.hud .kosten { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+.hud .kosten-teil { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.hud .kosten-teil.fehlt .zahl { color: var(--rot); }
+.hud .kostenlos { font-size: 13px; color: var(--gruen-dunkel); }
+
+/* ------------------------------------------------------------------ Fenster */
+
+.hud .fenster-ebene { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.hud .fenster-hinten {
+  pointer-events: auto;
+  position: absolute; inset: 0;
+  background: rgba(42, 26, 28, .35);
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+}
+.hud .fenster {
+  width: 100%; max-width: var(--breite);
+  max-height: calc(100% - var(--oben) - 40px);
+  display: flex; flex-direction: column;
+  background: var(--perg);
+  border-top: var(--rand);
+  box-shadow: 0 -3px 0 0 var(--tief);
+  animation: fenster-rein 140ms steps(4, end);
+}
+.hud .fenster-gross { max-height: 78%; }
+.hud .fenster-hoch { height: 78%; }
+@media (min-width: 481px) { .hud .fenster { border: var(--rand); border-bottom: 0; } }
+@keyframes fenster-rein { from { transform: translateY(24px); } to { transform: none; } }
+.hud .fenster-kopf {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 52px; padding: 2px calc(var(--rechts) + 4px) 2px calc(var(--links) + 10px);
+  background: var(--holz); color: var(--perg-hell);
+  border-bottom: var(--rand);
+  box-shadow: inset 0 -2px 0 0 var(--holz-tief);
+}
+.hud .fenster-titel { font-size: 19px; font-weight: 400; flex: 1 1 auto; }
+.hud .fenster-inhalt {
+  flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 10px calc(var(--rechts) + 10px) calc(var(--unten) + 16px) calc(var(--links) + 10px);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.hud .fenster-hinweis { font-size: 14px; color: var(--text-leise); }
+.hud .fenster-fuss { font-size: 13px; color: var(--text-leise); text-align: center; padding-top: 4px; }
+.hud .fenster-fuss:empty { display: none; }
+.hud .fenster-leer { font-size: 15px; color: var(--text-leise); padding: 12px 0; text-align: center; }
+
+/* Abschnitte in hellerem Kasten */
+.hud .abschnitt, .hud .auftrag, .hud .beduerfnis, .hud .einheit {
+  background: var(--perg-hell);
+  border: 2px solid var(--perg-schatten);
+  padding: 10px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.hud .abschnitt-titel { font-size: 16px; font-weight: 400; }
+.hud .abschnitt-text { font-size: 14px; color: var(--text-leise); }
+.hud .spielstand-text {
+  width: 100%; resize: none;
+  font: 13px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--text);
+  background: var(--perg-hell); border: var(--rand); border-radius: 0; padding: 6px;
+  pointer-events: auto; user-select: text; -webkit-user-select: text;
+}
+.hud .spielstand-text::placeholder { color: var(--stein-dunkel); font-family: var(--schrift); font-size: 14px; }
+
+/* Baumenü */
+.hud .werkzeuge { display: flex; gap: 8px; }
+.hud .knopf-werkzeug { flex: 1 1 0; flex-direction: column; gap: 0; min-height: 64px; padding: 4px 2px; font-size: 14px; min-width: 0; }
+.hud .werkzeug-klein { font-size: 13px; color: var(--text-leise); white-space: nowrap; }
+.hud .reiter {
+  display: flex; gap: 6px; overflow-x: auto; flex: none;
+  margin: 0 -10px; padding: 2px 10px 6px;
+  scrollbar-width: none;
+}
+.hud .reiter::-webkit-scrollbar { display: none; }
+.hud .reiter-knopf { flex: none; padding: 4px 12px; font-size: 14px; background: var(--perg-schatten); box-shadow: none; }
+.hud .reiter-knopf.aktiv { background: var(--holz); color: var(--perg-hell); }
+.hud .reiter-knopf.senat:not(.aktiv) { border-color: var(--gold-dunkel); background: var(--gold); }
+.hud .bau-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.hud .bau-karte {
+  position: relative;
+  flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px;
+  padding: 0 0 8px; text-align: left;
+  background: var(--perg-hell);
+}
+.hud .bau-bild {
+  display: flex; align-items: flex-end; justify-content: center;
+  height: 100px; padding: 6px 4px;
+  background: var(--stein-hell);
+  border-bottom: 2px solid var(--perg-schatten);
+}
+.hud .bau-name { font-size: 15px; padding: 0 8px; }
+.hud .bau-karte .kosten { padding: 0 8px; }
+.hud .bau-schild { font-size: 13px; padding: 0 8px; color: var(--text-leise); min-height: 0; }
+.hud .bau-schild:empty { display: none; }
+.hud .bau-schloss { position: absolute; top: 6px; right: 6px; }
+.hud .bau-karte.gesperrt { background: var(--marmor); box-shadow: none; border-color: var(--stein-dunkel); }
+.hud .bau-karte.gesperrt .geb-bild { opacity: .35; }
+.hud .bau-karte.gesperrt .bau-bild { background: var(--marmor); }
+.hud .bau-karte.gesperrt .bau-name, .hud .bau-karte.gesperrt .kosten, .hud .bau-karte.gesperrt .kosten-teil.fehlt .zahl { color: var(--stein-tief); }
+.hud .bau-karte.vorhanden { box-shadow: none; }
+.hud .bau-karte.vorhanden .geb-bild { opacity: .55; }
+.hud .bau-karte.senat { border-color: var(--gold-dunkel); box-shadow: 0 3px 0 0 var(--gold-dunkel); }
+.hud .bau-karte.senat .bau-schild { color: var(--perg-hell); background: var(--rot); align-self: flex-start; margin-left: 8px; padding: 1px 6px; }
+
+/* Aufträge */
+.hud .auftraege { display: flex; flex-direction: column; gap: 10px; }
+.hud .auftrag.bereit { border-color: var(--gruen); }
+.hud .auftrag-kopf { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--rot-dunkel); }
+.hud .auftrag-titel { font-size: 17px; font-weight: 400; }
+.hud .auftrag-text { font-size: 14px; color: var(--text-leise); }
+.hud .auftrag-ziele { display: flex; flex-direction: column; gap: 4px; }
+.hud .auftrag-ziel { display: grid; grid-template-columns: 16px 1fr auto 72px; align-items: center; gap: 6px; font-size: 14px; }
+.hud .auftrag-ziel.erreicht .ziel-name::after { content: ' ✓'; color: var(--gruen-dunkel); }
+.hud .auftrag-ziel .balken { width: 72px; }
+.hud .auftrag-ziel.erreicht .balken-fuell { background: var(--gruen); }
+.hud .auftrag-fuss { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Lager */
+.hud .lager-liste { display: flex; flex-direction: column; gap: 4px; }
+.hud .lager-bereich { font-size: 14px; font-weight: 400; color: var(--rot-dunkel); padding-top: 6px; border-bottom: 2px solid var(--perg-schatten); padding-bottom: 2px; }
+.hud .lager-zeile { display: grid; grid-template-columns: 32px 1fr auto 72px; align-items: center; gap: 8px; min-height: 36px; }
+.hud .lager-name { font-size: 15px; }
+.hud .lager-zeile .zahl { font-size: 15px; text-align: right; }
+.hud .lager-zeile .balken { width: 72px; }
+.hud .lager-zeile.leer .lager-name, .hud .lager-zeile.leer .zahl { color: var(--stein-dunkel); }
+.hud .lager-zeile.leer .sym { opacity: .5; }
+.hud .lager-zeile.voll .zahl { color: var(--gold-dunkel); }
+
+/* Volk */
+.hud .volk-gesamt { display: flex; align-items: center; gap: 10px; }
+.hud .volk-spalte { flex: 1 1 auto; gap: 4px; }
+.hud .volk-zeile { display: flex; align-items: center; gap: 8px; }
+.hud .volk-zeile .zahl { margin-left: auto; font-size: 17px; }
+.hud .trend-text { font-size: 13px; color: var(--gruen-dunkel); }
+.hud .trend-text.runter { color: var(--rot); }
+.hud .volk-leute { font-size: 14px; }
+.hud .beduerfnis .balken { width: 100%; }
+.hud .gruende { display: flex; flex-direction: column; gap: 3px; }
+.hud .grund { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.hud .grund-marke { width: 10px; height: 10px; flex: none; border: 2px solid var(--umriss); }
+.hud .grund.gut .grund-marke { background: var(--gruen); }
+.hud .grund.schlecht .grund-marke { background: var(--rot); }
+.hud .volk-zahlen { font-size: 13px; color: var(--text-leise); }
+
+/* Kaserne */
+.hud .einheit-kopf { display: flex; align-items: center; gap: 10px; }
+.hud .einheit-kopf .spalte { flex: 1 1 auto; gap: 2px; min-width: 0; }
+.hud .einheit-kopf .zeile-klein { white-space: normal; }
+.hud .einheit-kopf .knopf { flex: none; }
+@media (max-width: 359px) { .hud .einheit-kopf .knopf { padding: 0 10px; } }
+.hud .einheit-name { font-size: 16px; }
+.hud .einheit.gesperrt { background: var(--marmor); }
+.hud .einheit.gesperrt .sym { opacity: .5; }
+.hud .schlange, .hud .dienst { display: flex; flex-direction: column; gap: 6px; }
+.hud .schlange-zeile { display: flex; align-items: center; gap: 10px; }
+.hud .schlange-zeile .spalte { flex: 1 1 auto; gap: 3px; }
+.hud .schlange-zeile .balken { width: 100%; }
+.hud .schlange-zeile .zahl { margin-left: auto; }
+.hud .dienst .schlange-zeile .einheit-name { flex: 1 1 auto; }
+
+/* Hilfe, Begrüßung, Forum */
+.hud .hilfe { display: flex; gap: 10px; align-items: flex-start; }
+.hud .hilfe .spalte { gap: 2px; }
+.hud .begruessung-text { font-size: 15px; }
+.hud .begruessung-start { color: var(--rot-dunkel); }
+.hud .forum-neu { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.hud .forum-neu-teil { background: var(--perg-hell); border: 2px solid var(--perg-schatten); text-align: center; font-size: 13px; padding-bottom: 4px; }
+.hud .forum-neu-teil .bau-bild { height: 64px; }
+
+/* ------------------------------------------------------------------ Rückfrage */
+
+.hud .frage-ebene {
+  pointer-events: auto;
+  position: absolute; inset: 0; z-index: 40;
+  background: rgba(42, 26, 28, .45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.hud .frage {
+  width: 100%; max-width: 360px;
+  background: var(--perg);
+  border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
+  padding: 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.hud .frage-titel { font-size: 18px; font-weight: 400; }
+.hud .frage-text { font-size: 15px; color: var(--text-leise); }
+
+/* ------------------------------------------------------------------ Kleine Bildschirme (iPhone SE) */
+
+@media (max-width: 359px) {
+  .hud { font-size: 14px; }
+  .hud .chip-waren .ware-oben:nth-child(4) { display: none; }
+  .hud .chip-volk .balken { width: 40px; }
+  .hud .knopf-senk { min-height: 48px; }
+  .hud .knopf-senk .sym.s32 { width: 16px; height: 16px; }
+  .hud .karte-kopf .geb-bild { max-height: 40px; width: auto !important; }
+  .hud .meldungen { top: calc(var(--oben) + 110px); }
+  .hud.fenster-offen .meldungen { top: calc(var(--oben) + 8px); }
+  /* Senats-Ziel: „Abholen“ in eine eigene Zeile unter den Text, damit Kopf, Titel und Stand lesbar bleiben */
+  .hud .ziel-titel { grid-column: 2 / 4; }
+  .hud .ziel-stand { grid-column: 2 / 4; }
+  .hud .ziel .knopf { grid-column: 1 / 4; grid-row: 4; margin-top: 4px; }
+}
+@media (max-height: 600px) {
+  .hud .karte { max-height: 42%; }
+  /* große Fenster enden unter der oberen Leiste (zwei Reihen Chips, etwa 112 px), statt sie halb zu verdecken */
+  .hud .fenster, .hud .fenster-gross, .hud .fenster-hoch { max-height: calc(100% - var(--oben) - 116px); }
+  .hud .fenster-hoch { height: calc(100% - var(--oben) - 116px); }
+}
+
+/* ------------------------------------------------------------------ Querformat (Handy gedreht) */
+/* Wenig Höhe: obere Leiste in eine Reihe, unten Leiste ohne Beschriftung, Ziel, Pause und Tempo daneben. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud .oben { max-width: none; flex-direction: row; padding-top: calc(var(--oben) + 6px); }
+  .hud .oben-reihe { flex: 1 1 0; min-width: 0; }
+  .hud .meldungen { top: calc(var(--oben) + 64px); }
+  .hud.fenster-offen .meldungen { top: calc(var(--oben) + 6px); }
+  .hud .meldung:nth-last-child(n+2) { display: none; }
+  .hud .unten {
+    max-width: none; flex-direction: row; align-items: flex-end; gap: 8px;
+    padding: 0 calc(var(--rechts) + 8px) calc(var(--unten) + 6px) calc(var(--links) + 8px);
+  }
+  .hud .leiste { order: 0; flex: none; padding: 0 2px; border: var(--rand); box-shadow: var(--schatten), inset 0 2px 0 0 var(--holz); }
+  .hud .leiste-knopf { flex: none; width: 56px; min-height: 48px; padding: 2px 0; }
+  .hud .leiste-knopf .knopf-text {   /* nur für Vorleser, nicht sichtbar */
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .hud .leiste-schloss { top: 2px; }
+  .hud .unten-ueber { order: 1; flex: 1 1 auto; min-width: 0; padding: 0; }
+  .hud .schlaf-reihe { order: 2; padding: 0; }
+  .hud .knopf-schlafen { min-height: 48px; }
+  .hud .ziel { min-height: 48px; padding-top: 2px; padding-bottom: 2px; }
+  .hud .fenster, .hud .fenster-gross, .hud .fenster-hoch { max-height: calc(100% - var(--oben) - 62px); }
+  .hud .fenster-hoch { height: calc(100% - var(--oben) - 62px); }
+  .hud .karte { max-height: 46%; }
+}
+
+/* Weniger Bewegung, wenn gewünscht */
+@media (prefers-reduced-motion: reduce) {
+  .hud .meldung, .hud .fenster { animation: none; }
+  .hud .knopf, .hud .abblende { transition: none; }
+}

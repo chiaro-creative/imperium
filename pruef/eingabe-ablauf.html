@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="de" class="pruef">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Prüfblatt Eingabe und Baumodi</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2a1a1c; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  /* Das Spiel wie in index.html, aber in einem Rahmen von 390 × 844 Punkten (iPhone) links oben */
+  #spielrahmen { position: absolute; left: 0; top: 0; width: 390px; height: 844px; overflow: hidden; background: #243f2a; }
+  #welt { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; }
+  #ui { position: absolute; inset: 0; pointer-events: none; }
+  #bericht { position: absolute; left: 402px; top: 0; right: 0; bottom: 0; overflow: auto; padding: 8px; color: #ede0c6; }
+  #ergebnis { margin: 0; white-space: pre-wrap; font: 12px/1.45 ui-monospace, monospace; }
+  #ergebnis .ok { color: #8cc25a; } #ergebnis .nein { color: #ff8a7a; font-weight: 700; } #ergebnis .info { color: #c9c2b4; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0 0 6px; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+<link rel="stylesheet" href="../src/ui/stil.css">
+<link rel="stylesheet" href="../src/ui/bau.css">
+</head>
+<body>
+<!-- Prüfblatt von Bedienung A: startet das Spiel selbst (wie index.html, in einem Rahmen von 390 × 844 Punkten wie ein
+     iPhone) und spielt Gesten mit künstlichen PointerEvents vor: Tippen, Ziehen, Nachlauf, Zwei-Finger-Zoom, Mausrad,
+     Tasten, Bauen, Linien, Straße legen und entfernen, Abriss, Versetzen, Ernten. Das Ergebnis steht rechts; was nicht
+     stimmt, zusätzlich in #fehler (dann meldet werkzeug/foto.mjs es).
+     Aufruf: node werkzeug/foto.mjs "spiel/pruef/eingabe-ablauf.html?pruef&steh&zoom=2&x=26&y=27" <bild.png> 1100 900 2 60000
+     (Pixeldichte 2 ist Pflicht: die Wege der Gesten sind dafür gerechnet.)
+     Mit &nur=bauen,linie nur einzelne Gruppen (Namen siehe GRUPPEN unten).
+     Die Adress-Zusätze pruef, steh, zoom, x, y liest das Spiel selbst (src/main.js). -->
+<div id="spielrahmen"><canvas id="welt"></canvas><div id="ui"></div></div>
+<div id="bericht"><pre id="fehler"></pre><pre id="ergebnis"></pre></div>
+<script>
+  var feld = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { feld.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { feld.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  /* Unsichtbarer Edge mit virtueller Zeit zeichnet kaum Bilder (requestAnimationFrame kommt fast nie, und mit
+     Zeitstempeln weit hinter performance.now()). Hier kommt das Bild darum wie auf einem Gerät mit 60 Hz alle 16 ms. */
+  window.requestAnimationFrame = function (fn) { return setTimeout(function () { fn(performance.now()); }, 16); };
+  window.cancelAnimationFrame = function (n) { clearTimeout(n); };
+  var alt = console.error;
+  console.error = function () { feld.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module" src="../src/main.js"></script>
+<script type="module">
+  import { erzeugeGebaeude, geaendert } from '../src/kern/zustand.js';
+  import { holeSpriteFuer } from '../src/grafik/sprites/register.js';
+  import { begrenze } from '../src/ui/kamera.js';
+
+  const aus = document.getElementById('ergebnis');
+  const W = () => window, D = () => document, S = () => window.spiel;
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  let gut = 0, schlecht = 0;
+
+  function zeile(text, klasse) { const s = document.createElement('span'); s.className = klasse; s.textContent = text + '\n'; aus.appendChild(s); }
+  function pruefe(name, bedingung, info = '') {
+    if (bedingung) { gut++; zeile('OK    ' + name + (info ? '  (' + info + ')' : ''), 'ok'); }
+    else { schlecht++; zeile('NEIN  ' + name + (info ? '  (' + info + ')' : ''), 'nein'); feld.textContent += 'Prüfung fehlgeschlagen: ' + name + ' ' + info + '\n'; }
+  }
+  const info = t => zeile('      ' + t, 'info');
+  const titel = t => zeile('\n== ' + t, 'info');
+
+  /* ---------- Gesten ---------- */
+  function schirm(wx, wy) {
+    const k = S().kamera;
+    return { x: ((wx - k.x) * k.zoom + k.breite / 2) / k.dpr, y: ((wy - k.y) * k.zoom + k.hoehe / 2) / k.dpr };
+  }
+  const kachel = (kx, ky) => schirm((kx + 0.5) * 32, (ky + 0.5) * 32);
+  function zeiger(typ, id, p, art = 'touch', knopf = 0) {
+    const PE = W().PointerEvent;
+    const tasten = typ === 'pointerup' || typ === 'pointercancel' ? 0 : (knopf === 2 ? 2 : knopf === 1 ? 4 : 1);
+    D().getElementById('welt').dispatchEvent(new PE(typ, {
+      pointerId: id, pointerType: art, isPrimary: id === 1, clientX: p.x, clientY: p.y,
+      button: typ === 'pointermove' ? -1 : knopf, buttons: tasten, bubbles: true, cancelable: true
+    }));
+  }
+  /* Nach dem Tippen kurz warten: Die Gebäudekarte (Bedienung B) fährt die Kamera evtl. 180 ms lang zum Gebäude */
+  async function tippe(p, art = 'touch') { zeiger('pointerdown', 1, p, art); await warte(60); zeiger('pointerup', 1, p, art); await warte(250); }
+  async function ziehe(von, nach, { schritte = 10, dauer = 200, art = 'touch', knopf = 0, id = 1, los = true, halt = 0 } = {}) {
+    zeiger('pointerdown', id, von, art, knopf);
+    for (let i = 1; i <= schritte; i++) {
+      await warte(dauer / schritte);
+      zeiger('pointermove', id, { x: von.x + (nach.x - von.x) * i / schritte, y: von.y + (nach.y - von.y) * i / schritte }, art, knopf);
+    }
+    if (halt) await warte(halt);
+    if (los) zeiger('pointerup', id, nach, art, knopf);
+    await warte(30);
+  }
+  async function zweiFinger(mitte, abstand0, abstand1, { los = true, verschiebung = { x: 0, y: 0 } } = {}) {
+    const a0 = { x: mitte.x - abstand0 / 2, y: mitte.y }, b0 = { x: mitte.x + abstand0 / 2, y: mitte.y };
+    zeiger('pointerdown', 11, a0); await warte(16); zeiger('pointerdown', 12, b0);
+    for (let i = 1; i <= 10; i++) {
+      await warte(16);
+      const d = abstand0 + (abstand1 - abstand0) * i / 10, vx = verschiebung.x * i / 10, vy = verschiebung.y * i / 10;
+      zeiger('pointermove', 11, { x: mitte.x - d / 2 + vx, y: mitte.y + vy });
+      zeiger('pointermove', 12, { x: mitte.x + d / 2 + vx, y: mitte.y + vy });
+    }
+    const ende = { a: { x: mitte.x - abstand1 / 2 + verschiebung.x, y: mitte.y + verschiebung.y }, b: { x: mitte.x + abstand1 / 2 + verschiebung.x, y: mitte.y + verschiebung.y } };
+    if (los) { zeiger('pointerup', 11, ende.a); zeiger('pointerup', 12, ende.b); }
+    return ende;
+  }
+  /* Kamera auf eine Kachel richten – begrenzt wie im Spiel, damit das nächste Bild nichts verrückt */
+  function kamera(x, y, zoom = 2) { const k = S().kamera; k.x = (x + 0.5) * 32; k.y = (y + 0.5) * 32; k.zoom = zoom; begrenze(S().z); }
+  const gebaeude = (typ, x, y) => S().z.gebaeude.find(g => g.typ === typ && (x === undefined || (g.x === x && g.y === y)));
+  const teile = () => S().ui.vorschau?.teile || [];
+  const leiste = () => D().querySelector('.bauleiste');
+  const lage = () => D().querySelector('.bl-lage-text')?.textContent || '';
+  const ja = () => D().querySelector('.bl-ja');
+  function normal() { S().setzeUi({ modus: 'normal', bauTyp: null, versetzeId: null, vorschau: null, auswahl: null, menue: null }); }
+
+  /* ---------- Gruppen ---------- */
+  const GRUPPEN = {
+    async uhr() {
+      titel('Umgebung: Bildtakt');
+      let n = 0, erste = null, letzte = null;
+      const p0 = performance.now();
+      /* Unsichtbarer Edge mit virtueller Zeit zeichnet kaum Bilder – darum hat eingabe.js eine Ersatz-Uhr */
+      await new Promise(fertig => { const f = t => { n++; erste ??= t; letzte = t; if (performance.now() - p0 < 500) requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(fertig, 500); });
+      info(n + ' Bilder in ' + (performance.now() - p0).toFixed(0) + ' ms · Zeitstempel ' + (erste ?? 0).toFixed(0) + '…' + (letzte ?? 0).toFixed(0) + ' · performance.now ' + performance.now().toFixed(0) + ' · wenig Bewegung: ' + matchMedia('(prefers-reduced-motion: reduce)').matches);
+    },
+
+    async layout() {
+      titel('Bauleiste: Lage auf dem Schirm');
+      S().setzeUi({ modus: 'bauen', bauTyp: 'haus' }); await warte(400);
+      const r = leiste().getBoundingClientRect(), rahmen = D().getElementById('spielrahmen').getBoundingClientRect(), b = rahmen.width, h = rahmen.height;
+      info('Leiste ' + Math.round(r.left) + '…' + Math.round(r.right) + ' × ' + Math.round(r.top) + '…' + Math.round(r.bottom) + ' im Fenster ' + b + ' × ' + h);
+      pruefe('Leiste ganz im Bild', r.left >= 0 && r.right <= b && r.bottom <= h && r.top > h / 2);
+      const knoepfe = [...D().querySelectorAll('.bl-knopf')].filter(k => !k.hidden);
+      pruefe('Knöpfe mindestens 44 × 44', knoepfe.every(k => k.getBoundingClientRect().height >= 44 && k.getBoundingClientRect().width >= 44));
+      pruefe('#ui hat Klasse modus-bauen', D().getElementById('ui').classList.contains('modus-bauen'));
+      normal(); await warte(100);
+      pruefe('Leiste verschwindet im Normalzustand', getComputedStyle(leiste()).display === 'none');
+      pruefe('Klasse modus-normal', D().getElementById('ui').classList.contains('modus-normal'));
+    },
+
+    async tippen() {
+      titel('Tippen im Normalzustand');
+      kamera(26, 28); await warte(50);
+      const lager = gebaeude('lager');
+      await tippe(kachel(21, 30));
+      pruefe('Tippen auf das Lager wählt es', S().ui.auswahl === lager.id);
+      /* Ein Wachturm ragt weit über seine Grundfläche hinaus: oberstes deckendes Pixel suchen und dort tippen.
+         Die Kachel darunter ist leer – getroffen wird nur über das sichtbare Bild. */
+      const turm = erzeugeGebaeude(S().z, 'wachturm', 30, 31, 'aktiv'); geaendert(S().z);
+      kamera(29, 27);
+      const sp = holeSpriteFuer(turm, S().z), daten = sp.bild.getContext('2d').getImageData(0, 0, sp.bild.width, sp.bild.height).data;
+      /* erste Zeile, in der der Turm breit ist (nicht nur die Fahnenstange), und deren Mitte */
+      let px = -1, py = -1;
+      for (let y = 0; y < sp.oy && py < 0; y++) {
+        const deckend = []; for (let x = 0; x < sp.bild.width; x++) if (daten[(y * sp.bild.width + x) * 4 + 3] > 200) deckend.push(x);
+        if (deckend.length >= 20) { py = y + 2; px = deckend[Math.floor(deckend.length / 2)]; }
+      }
+      const wx = turm.x * 32 - sp.ox + px + 0.5, wy = turm.y * 32 - sp.oy + py + 0.5;
+      info('Turm ragt ' + (sp.oy - py) + ' Weltpixel über die Grundfläche, getippt ' + (turm.y * 32 - wy).toFixed(1) + ' darüber');
+      await tippe(schirm(wx, wy));
+      pruefe('Tippen auf die Turmspitze (weit über der Grundfläche) wählt den Turm', S().ui.auswahl === turm.id, 'gewählt: ' + (S().z.gebaeude.find(g => g.id === S().ui.auswahl)?.typ ?? 'nichts'));
+      kamera(29, 27); await warte(30);
+      await tippe(schirm(wx, turm.y * 32 - sp.oy - 30));
+      pruefe('30 Weltpixel über dem Turmbild: nicht mehr der Turm', S().ui.auswahl !== turm.id, 'gewählt: ' + (S().z.gebaeude.find(g => g.id === S().ui.auswahl)?.typ ?? 'nichts'));
+      S().z.gebaeude.splice(S().z.gebaeude.indexOf(turm), 1); geaendert(S().z);
+      await tippe(kachel(33, 31));
+      pruefe('Tippen ins Leere schließt die Auswahl', S().ui.auswahl === null);
+      S().setzeUi({ menue: 'bau' });
+      await tippe(kachel(33, 31));
+      pruefe('Tippen ins Leere schließt das Menü', S().ui.menue === null);
+      /* Maus: Linksklick wählt, Rechtsklick nicht */
+      await tippe(kachel(21, 30), 'mouse');
+      pruefe('Mausklick wählt', S().ui.auswahl === lager.id);
+      normal();
+      zeiger('pointerdown', 1, kachel(21, 30), 'mouse', 2); await warte(40); zeiger('pointerup', 1, kachel(21, 30), 'mouse', 2);
+      pruefe('Rechtsklick wählt nichts', S().ui.auswahl === null);
+    },
+
+    async ziehen() {
+      titel('Ein Finger: Verschieben und Nachlauf');
+      kamera(26, 28); await warte(50);
+      const k = S().kamera, x0 = k.x, y0 = k.y, n = S().z.gebaeude.length;
+      await ziehe({ x: 200, y: 340 }, { x: 120, y: 400 }, { dauer: 400, schritte: 20, halt: 120 });
+      const soll = 80 * k.dpr / k.zoom;
+      info('Kamera x ' + x0.toFixed(1) + ' → ' + k.x.toFixed(1) + ' (erwartet +' + soll.toFixed(1) + ')');
+      pruefe('Karte folgt dem Finger genau', Math.abs(k.x - x0 - soll) < 1.5 && Math.abs(k.y - y0 + 60 * k.dpr / k.zoom) < 1.5, 'y ' + y0.toFixed(1) + ' → ' + k.y.toFixed(1));
+      pruefe('Ziehen wählt nichts und baut nichts', S().ui.auswahl === null && S().z.gebaeude.length === n);
+      const x1 = k.x;
+      await warte(300);
+      pruefe('Langsam/stillgehalten losgelassen: kein Nachlauf', Math.abs(k.x - x1) < 0.5);
+      /* schnell wischen */
+      kamera(26, 28); await warte(30);
+      await ziehe({ x: 250, y: 400 }, { x: 150, y: 400 }, { dauer: 60, schritte: 4 });
+      const losX = k.x;
+      await warte(500);
+      info('nach dem Loslassen weitergelaufen: ' + (k.x - losX).toFixed(1) + ' Weltpixel');
+      pruefe('Schnell gewischt: Nachlauf in Wischrichtung', k.x - losX > 5);
+      const nachX = k.x; await warte(400);
+      pruefe('Nachlauf klingt aus', Math.abs(k.x - nachX) < 1.5);
+      /* Finger auf fahrender Karte hält sie nur an */
+      kamera(26, 28); await warte(30);
+      await ziehe({ x: 250, y: 400 }, { x: 150, y: 400 }, { dauer: 60, schritte: 4 });
+      await warte(40);
+      await tippe(kachel(21, 30));
+      pruefe('Tippen auf fahrende Karte hält an, wählt aber nicht', S().ui.auswahl === null);
+      /* Maus rechts ziehen */
+      const mx = k.x;
+      await ziehe({ x: 200, y: 400 }, { x: 160, y: 400 }, { art: 'mouse', knopf: 2, halt: 100 });
+      pruefe('Rechte Maustaste verschiebt', Math.abs(k.x - mx - 40 * k.dpr / k.zoom) < 1.5);
+    },
+
+    async zoom() {
+      titel('Zwei Finger: Zoomen');
+      kamera(26, 28, 2); await warte(50);
+      const k = S().kamera;
+      const mitte = { x: 195, y: 420 };
+      const weltVorher = { x: k.x + (mitte.x * k.dpr - k.breite / 2) / k.zoom, y: k.y + (mitte.y * k.dpr - k.hoehe / 2) / k.zoom };
+      const ende = await zweiFinger(mitte, 100, 150, { los: false });
+      info('Zoom während der Geste: ' + k.zoom.toFixed(3));
+      pruefe('Zoom folgt stufenlos (2 → 3)', Math.abs(k.zoom - 3) < 0.05);
+      const weltNachher = { x: k.x + (mitte.x * k.dpr - k.breite / 2) / k.zoom, y: k.y + (mitte.y * k.dpr - k.hoehe / 2) / k.zoom };
+      pruefe('Punkt zwischen den Fingern bleibt stehen', Math.hypot(weltNachher.x - weltVorher.x, weltNachher.y - weltVorher.y) < 0.5);
+      zeiger('pointerup', 11, ende.a); zeiger('pointerup', 12, ende.b);
+      await warte(300);
+      pruefe('Nach dem Loslassen ganze Stufe', k.zoom === 3, 'zoom ' + k.zoom);
+      await zweiFinger(mitte, 100, 130);                 // 3 → 3,9
+      await warte(300);
+      pruefe('3,9 rastet auf 4 ein', k.zoom === 4, 'zoom ' + k.zoom);
+      await zweiFinger(mitte, 200, 140);                 // 4 → 2,8
+      await warte(300);
+      pruefe('2,8 rastet auf 3 ein', k.zoom === 3, 'zoom ' + k.zoom);
+      await zweiFinger(mitte, 100, 600);                 // weit über das Höchste
+      await warte(300);
+      pruefe('Über das Höchste hinaus: federt auf Höchststufe zurück', k.zoom === Math.max(3, Math.round(k.dpr * 2)), 'zoom ' + k.zoom);
+      /* Zwei Finger verschieben gemeinsam */
+      kamera(26, 28, 2); await warte(30);
+      const x0 = k.x;
+      await zweiFinger(mitte, 120, 120, { verschiebung: { x: -60, y: 0 } });
+      await warte(300);
+      pruefe('Zwei Finger verschieben die Karte', Math.abs(k.x - x0 - 60 * k.dpr / 2) < 1.5, (k.x - x0).toFixed(1));
+      /* Nach dem Zoomen hebt ein Finger zuerst ab: der andere verschiebt ohne Sprung, tippt aber nicht */
+      kamera(26, 28, 2); await warte(30);
+      const e2 = await zweiFinger(mitte, 100, 150, { los: false });
+      zeiger('pointerup', 12, e2.b); await warte(250);
+      const xa = k.x;
+      zeiger('pointermove', 11, { x: e2.a.x - 1, y: e2.a.y }); await warte(20);
+      pruefe('Übriger Finger: kein Sprung', Math.abs(k.x - xa - 1 * k.dpr / k.zoom) < 0.2);
+      zeiger('pointerup', 11, { x: e2.a.x - 1, y: e2.a.y }); await warte(40);
+      pruefe('Übriger Finger tippt nicht', S().ui.auswahl === null);
+      /* Mausrad */
+      kamera(26, 28, 2); await warte(30);
+      D().getElementById('welt').dispatchEvent(new (W().WheelEvent)('wheel', { deltaY: -100, clientX: 195, clientY: 420, bubbles: true, cancelable: true }));
+      await warte(300);
+      pruefe('Mausrad nach vorn: eine Stufe näher', k.zoom === 3, 'zoom ' + k.zoom);
+      D().getElementById('welt').dispatchEvent(new (W().WheelEvent)('wheel', { deltaY: 100, clientX: 195, clientY: 420, bubbles: true, cancelable: true }));
+      await warte(300);
+      pruefe('Mausrad zurück: eine Stufe weiter weg', k.zoom === 2, 'zoom ' + k.zoom);
+      /* Tasten */
+      const tx = k.x;
+      W().dispatchEvent(new (W().KeyboardEvent)('keydown', { key: 'ArrowRight', bubbles: true }));
+      await warte(200);
+      W().dispatchEvent(new (W().KeyboardEvent)('keyup', { key: 'ArrowRight', bubbles: true }));
+      await warte(50);
+      pruefe('Pfeiltaste rechts verschiebt nach rechts', k.x - tx > 10, (k.x - tx).toFixed(1));
+    },
+
+    async bauen() {
+      titel('Bauen: Haus mit Geist, Weiterbauen');
+      kamera(26, 26, 2); await warte(50);
+      S().setzeUi({ modus: 'bauen', bauTyp: 'haus' }); await warte(100);
+      let t = teile();
+      pruefe('Geist erscheint', t.length === 1 && t[0].typ === 'haus', JSON.stringify(t[0]));
+      pruefe('Geist steht auf freiem Platz (grün)', t[0]?.ok === true, lage());
+      /* Ziehen daneben verschiebt die Karte, nicht den Geist */
+      const k = S().kamera, x0 = k.x, g0 = { ...t[0] };
+      const nebenGeist = kachel(g0.x + 8, g0.y + 6);
+      await ziehe(nebenGeist, { x: nebenGeist.x - 40, y: nebenGeist.y }, { halt: 100 });
+      pruefe('Ziehen neben dem Geist verschiebt die Karte', Math.abs(k.x - x0 - 40 * k.dpr / k.zoom) < 1.5 && teile()[0].x === g0.x);
+      /* Ziehen am Geist: zwei Kacheln nach rechts, eine nach unten */
+      kamera(26, 26, 2); await warte(30);
+      const greif = kachel(g0.x + 1, g0.y + 1);
+      const ziel = { x: greif.x + 2 * 32 * k.zoom / k.dpr, y: greif.y + 1 * 32 * k.zoom / k.dpr };
+      await ziehe(greif, ziel);
+      t = teile();
+      pruefe('Geist folgt dem Finger', t[0].x === g0.x + 2 && t[0].y === g0.y + 1, g0.x + ',' + g0.y + ' → ' + t[0].x + ',' + t[0].y);
+      pruefe('Karte bleibt beim Ziehen am Geist stehen', Math.abs(k.x - (26.5 * 32)) < 0.01);
+      /* Tippen auf eine Kachel setzt den Geist dorthin (mittig) */
+      await tippe(kachel(31, 19));
+      t = teile();
+      pruefe('Tippen setzt den Geist mittig auf die Kachel', t[0].x === 30 && t[0].y === 18, t[0].x + ',' + t[0].y);
+      /* Tippen auf belegten Platz: rot, Grund in Worten */
+      await tippe(kachel(25, 25));
+      t = teile();
+      pruefe('Auf dem Forum: rot mit Grund', t[0].ok === false && /steht schon/.test(lage()) && ja().disabled, lage());
+      /* Am Rand des Feldes bleibt der Geist im Feld */
+      await tippe(kachel(16, 16));
+      t = teile();
+      pruefe('Geist bleibt im Baufeld', t[0].x >= 16 && t[0].y >= 16, t[0].x + ',' + t[0].y);
+      /* Bauen */
+      await tippe(kachel(31, 19));
+      const holz = S().z.lager.holz, n = S().z.gebaeude.length;
+      ja().click(); await warte(50);
+      const neu = gebaeude('haus', 30, 18);
+      pruefe('✓ baut das Haus als Baustelle', !!neu && neu.status === 'bau' && S().z.gebaeude.length === n + 1);
+      pruefe('Kosten genommen', S().z.lager.holz === holz - 20, holz + ' → ' + S().z.lager.holz);
+      pruefe('Modus bleibt an (Weiterbauen)', S().ui.modus === 'bauen');
+      t = teile();
+      pruefe('Geist rückt auf den nächsten freien Platz', t.length === 1 && t[0].ok && !(t[0].x === 30 && t[0].y === 18), t[0].x + ',' + t[0].y);
+      info('Leiste: ' + lage() + ' · Knopf links: ' + D().querySelector('.bl-nein span').textContent);
+      /* Zu teuer: Grund in Worten, Kosten rot */
+      const vorher = { ...S().z.lager };
+      S().z.lager.holz = 5; await warte(400);
+      pruefe('Zu teuer: Grund nennt, was fehlt', /15 Holz/.test(lage()) && ja().disabled, lage());
+      pruefe('Fehlende Ware rot markiert', !!D().querySelector('.bl-ware.fehlt'));
+      Object.assign(S().z.lager, vorher); await warte(300);
+      /* Escape beendet */
+      W().dispatchEvent(new (W().KeyboardEvent)('keydown', { key: 'Escape', bubbles: true }));
+      pruefe('Esc beendet den Baumodus', S().ui.modus === 'normal' && !S().ui.vorschau);
+      /* Einmaliges Gebäude: nach dem Bauen ist Schluss */
+      const tafel = gebaeude('auftragstafel');
+      S().z.gebaeude.splice(S().z.gebaeude.indexOf(tafel), 1); geaendert(S().z);
+      S().setzeUi({ modus: 'bauen', bauTyp: 'auftragstafel' }); await warte(50);
+      await tippe(kachel(33, 22));
+      ja().click(); await warte(50);
+      pruefe('Einmaliges Gebäude: Modus endet nach dem Bauen', S().ui.modus === 'normal' && !!gebaeude('auftragstafel', 33, 22));
+    },
+
+    async linie() {
+      titel('Linie: Palisade');
+      kamera(20, 23, 2); await warte(50);
+      S().setzeUi({ modus: 'bauen', bauTyp: 'palisade' }); await warte(100);
+      pruefe('Vor dem Ziehen: Hinweis, kein Geist', teile().length === 0 && /Linie/.test(lage()), lage());
+      const k = S().kamera, x0 = k.x;
+      await ziehe(kachel(17, 21), kachel(22, 21));
+      let t = teile();
+      pruefe('Ein Finger zieht eine Linie (6 Stücke)', t.length === 6 && t.every(s => s.ok && s.typ === 'palisade' && s.y === 21), t.length + ' Teile');
+      pruefe('Karte bewegt sich im Linienmodus nicht mit einem Finger', Math.abs(k.x - x0) < 0.01);
+      pruefe('Leiste zeigt Anzahl und Gesamtkosten', /6 Stück/.test(D().querySelector('.bl-zusatz').textContent) && /18/.test(D().querySelector('.bl-kosten').textContent), D().querySelector('.bl-zusatz').textContent + ' · ' + D().querySelector('.bl-kosten').textContent);
+      pruefe('Stücke in der Vorschau verbunden', t[0].variante === '2' && t[1].variante === '10' && t[5].variante === '8', t.map(s => s.variante).join(' '));
+      /* schräg gezogen: wird gerade */
+      await ziehe(kachel(17, 21), kachel(19, 26));
+      t = teile();
+      pruefe('Schräg gezogen wird eine gerade senkrechte Linie', t.length === 6 && t.every(s => s.x === 17), t.map(s => s.x + ',' + s.y).join(' '));
+      /* Ende anfassen verlängert */
+      await ziehe(kachel(17, 26), kachel(17, 27));
+      t = teile();
+      pruefe('Ende anfassen verlängert die Linie', t.length === 7 && t[0].y === 21, t.length + ' Teile');
+      /* zweiter Finger bricht die angefangene Linie ab und zoomt */
+      await ziehe(kachel(20, 18), kachel(23, 18), { los: false });
+      pruefe('(neue Linie während des Ziehens sichtbar)', teile().length === 4);
+      zeiger('pointerdown', 2, { x: 300, y: 500 }); await warte(30);
+      pruefe('Zweiter Finger: angefangene Linie verworfen, alte zurück', teile().length === 7 && teile()[0].x === 17);
+      zeiger('pointermove', 2, { x: 320, y: 520 }); await warte(30);
+      zeiger('pointerup', 1, kachel(23, 18)); zeiger('pointerup', 2, { x: 320, y: 520 }); await warte(300);
+      pruefe('Danach nichts gebaut', !S().z.gebaeude.some(g => g.typ === 'palisade'));
+      /* pointercancel (System nimmt die Geste) bricht ebenfalls ab */
+      kamera(20, 23, 2); await warte(30);
+      await ziehe(kachel(20, 18), kachel(23, 18), { los: false });
+      zeiger('pointercancel', 1, kachel(23, 18)); await warte(30);
+      pruefe('pointercancel verwirft die angefangene Linie', teile().length === 7 && teile()[0].x === 17);
+      /* Linie über ein Haus: Teile rot, der Rest baubar */
+      await ziehe(kachel(17, 26), kachel(23, 26));
+      t = teile();
+      const rot = t.filter(s => !s.ok).length;
+      pruefe('Über das Haus: belegte Stücke rot, Rest grün', rot === 3 && t.length === 7, rot + ' rot von ' + t.length);
+      info('Leiste: ' + lage());
+      const holz = S().z.lager.holz;
+      ja().click(); await warte(50);
+      const gebaut = S().z.gebaeude.filter(g => g.typ === 'palisade').length;
+      pruefe('✓ baut nur die freien Stücke', gebaut === 4, gebaut + ' gebaut');
+      pruefe('Kosten 4 × 3 Holz', S().z.lager.holz === holz - 12);
+      pruefe('Modus bleibt an, Linie leer', S().ui.modus === 'bauen' && teile().length === 0);
+      /* nicht genug Holz für die ganze Linie */
+      S().z.lager.holz = 7; await warte(300);
+      await ziehe(kachel(17, 20), kachel(21, 20));
+      t = teile();
+      pruefe('Zu wenig Holz: die ersten 2 grün, der Rest rot', t.filter(s => s.ok).length === 2 && t.length === 5, lage());
+      S().z.lager.holz = 100;
+      /* Maus: links zieht Linie, rechts verschiebt */
+      const mx = k.x;
+      await ziehe({ x: 200, y: 300 }, { x: 150, y: 300 }, { art: 'mouse', knopf: 2, halt: 100 });
+      pruefe('Im Linienmodus verschiebt die rechte Maustaste', Math.abs(k.x - mx - 50 * k.dpr / k.zoom) < 1.5);
+      await zweiFinger({ x: 195, y: 400 }, 120, 120, { verschiebung: { x: -40, y: 0 } }); await warte(300);
+      pruefe('Im Linienmodus verschieben zwei Finger', Math.abs(k.x - mx - 90 * k.dpr / k.zoom) < 2, (k.x - mx).toFixed(1));
+      normal();
+    },
+
+    async weg() {
+      titel('Straße legen und entfernen');
+      kamera(20, 22, 2); await warte(50);
+      S().setzeUi({ modus: 'weg' }); await warte(100);
+      const stein = S().z.lager.stein;
+      await ziehe(kachel(18, 22), kachel(23, 22));
+      pruefe('Linie aus 6 Feldern', teile().length === 6 && teile().every(s => s.ok && s.typ === null));
+      ja().click(); await warte(50);
+      let wege = [18, 19, 20, 21, 22, 23].filter(x => S().z.wege[x + ',22']).length;
+      pruefe('✓ legt 6 Felder Straße', wege === 6 && S().z.lager.stein === stein - 6);
+      /* über vorhandene Straße: zählt nicht doppelt */
+      await ziehe(kachel(16, 22), kachel(19, 22));
+      pruefe('Vorhandene Straße kostet nichts', /2 Felder/.test(D().querySelector('.bl-zusatz').textContent), D().querySelector('.bl-zusatz').textContent);
+      /* umschalten auf Entfernen */
+      const umschalter = D().querySelector('.bl-umschalter');
+      pruefe('Umschalter Legen | Entfernen sichtbar', !umschalter.hidden, umschalter.textContent);
+      umschalter.querySelector('[data-entfernen="1"]').click(); await warte(50);
+      pruefe('Entfernen gewählt: Knopf heißt Entfernen', /Entfernen/.test(ja().textContent) && umschalter.querySelector('[data-entfernen="1"]').getAttribute('aria-pressed') === 'true', ja().textContent);
+      await ziehe(kachel(17, 22), kachel(21, 22));
+      pruefe('Nur Felder mit Straße markiert (4)', teile().length === 4, teile().length + ' Teile');
+      ja().click(); await warte(50);
+      wege = [18, 19, 20, 21, 22, 23].filter(x => S().z.wege[x + ',22']).length;
+      pruefe('✓ entfernt 4 Felder', wege === 2);
+      normal();
+    },
+
+    async abriss() {
+      titel('Abriss');
+      kamera(24, 28, 2); await warte(50);
+      S().setzeUi({ modus: 'abriss' }); await warte(100);
+      pruefe('Hinweis: tippen', /Tippe/.test(lage()), lage());
+      const lager = gebaeude('lager');
+      const k = S().kamera, x0 = k.x;
+      await ziehe({ x: 200, y: 400 }, { x: 160, y: 400 }, { halt: 100 });
+      pruefe('Im Abriss verschiebt ein Finger die Karte', Math.abs(k.x - x0 - 40 * k.dpr / k.zoom) < 1.5);
+      kamera(24, 28, 2); await warte(30);
+      await tippe(kachel(21, 30));
+      const t = teile();
+      pruefe('Tippen markiert das Lager rot (3 × 3)', t.length === 1 && t[0].ok === false && t[0].b === 3 && t[0].t === 3 && t[0].x === lager.x);
+      pruefe('Leiste zeigt, was zurückkommt', /\+15/.test(D().querySelector('.bl-kosten').textContent) && /\+5/.test(D().querySelector('.bl-kosten').textContent), D().querySelector('.bl-kosten').textContent);
+      await tippe(kachel(25, 25));
+      pruefe('Forum: Grund in Worten, ✓ gesperrt', /Forum/.test(lage()) && ja().disabled, lage());
+      await tippe(kachel(21, 30));
+      const holz = S().z.lager.holz;
+      ja().click(); await warte(50);
+      pruefe('✓ reißt ab, Hälfte zurück', !gebaeude('lager') && S().z.lager.holz === holz + 15, holz + ' → ' + S().z.lager.holz);
+      pruefe('Modus bleibt an, Markierung weg', S().ui.modus === 'abriss' && teile().length === 0);
+      info('Rückmeldung: ' + lage());
+      await tippe(kachel(30, 28));
+      pruefe('Straße antippen markiert ein Feld', teile().length === 1 && teile()[0].b === 1);
+      ja().click(); await warte(50);
+      pruefe('✓ entfernt das Straßenfeld', !S().z.wege['30,28']);
+      normal();
+    },
+
+    async versetzen() {
+      titel('Versetzen');
+      kamera(24, 24, 2); await warte(50);
+      const haus = gebaeude('haus', 19, 25);
+      S().setzeUi({ auswahl: haus.id }); await warte(300);          // die Gebäudekarte fährt die Kamera evtl. hin
+      kamera(24, 24, 2);
+      S().setzeUi({ modus: 'versetzen', versetzeId: haus.id }); await warte(100);
+      let t = teile();
+      pruefe('Geist mit Bild des Hauses am alten Platz', t.length === 1 && t[0].typ === 'haus' && t[0].x === 19 && t[0].y === 25);
+      pruefe('Leiste nennt Ausfallzeit', /½ Tag/.test(D().querySelector('.bl-zusatz').textContent), D().querySelector('.bl-zusatz').textContent);
+      pruefe('Am alten Platz: ✓ gesperrt, Hinweis statt Fehler', ja().disabled && /Ziehe/.test(lage()), lage());
+      const k = S().kamera;
+      const greif = kachel(20, 26);
+      await ziehe(greif, { x: greif.x, y: greif.y - 5 * 32 * k.zoom / k.dpr });
+      t = teile();
+      pruefe('Geist folgt dem Finger', t[0].x === 19 && t[0].y === 20, t[0].x + ',' + t[0].y);
+      ja().click(); await warte(50);
+      pruefe('✓ versetzt: neuer Platz, Umzug läuft', haus.x === 19 && haus.y === 20 && haus.status === 'umzug');
+      pruefe('Danach Normalzustand mit Auswahl des Hauses', S().ui.modus === 'normal' && S().ui.auswahl === haus.id);
+    },
+
+    async ernten() {
+      titel('Reifes Feld antippen: ernten');
+      const z = S().z;
+      const f = erzeugeGebaeude(z, 'weizenfeld', 30, 31, 'aktiv');
+      f.feld = { gesaet: true, wuchs: 99999, rest: 0 };
+      geaendert(z);
+      kamera(30, 30, 2); normal(); await warte(100);
+      const weizen = z.lager.weizen || 0;
+      await tippe(kachel(32, 32));
+      pruefe('Tippen erntet sofort', (z.lager.weizen || 0) === weizen + 48, weizen + ' → ' + z.lager.weizen);
+      pruefe('Zahl steigt am Finger auf', !!D().querySelector('.bau-schwebe'), D().querySelector('.bau-schwebe')?.textContent);
+      pruefe('Feld danach leer, keine Karte geöffnet', !f.feld?.gesaet && S().ui.auswahl === null, JSON.stringify(f.feld) + ' auswahl ' + S().ui.auswahl);
+      await tippe(kachel(32, 32));
+      pruefe('Leeres Feld antippen: Karte öffnet sich', S().ui.auswahl === f.id);
+      normal();
+    }
+  };
+
+  /* Standbilder (nur mit &nur=bild…): ein Modus mitten in der Bedienung, ohne Prüfungen.
+     Der Spielrahmen ist genau 390 × 844 – foto.mjs mit Breite 390 schneidet die Seite passend ab. */
+  const BILDER = {
+    async bildBauen() { kamera(26, 25, 2); S().setzeUi({ modus: 'bauen', bauTyp: 'haus' }); await warte(100); await tippe(kachel(31, 21)); },
+    async bildRot() { kamera(26, 25, 2); S().setzeUi({ modus: 'bauen', bauTyp: 'muehle' }); await warte(100); await tippe(kachel(25, 25)); },
+    async bildTeuer() { kamera(26, 25, 2); S().z.lager.holz = 4; S().setzeUi({ modus: 'bauen', bauTyp: 'haus' }); await warte(100); await tippe(kachel(31, 21)); },
+    async bildLinie() { kamera(21, 25, 2); S().setzeUi({ modus: 'bauen', bauTyp: 'palisade' }); await warte(100); await ziehe(kachel(16, 24), kachel(23, 24)); },
+    async bildWeg() { kamera(22, 24, 2); S().setzeUi({ modus: 'weg' }); await warte(100); await ziehe(kachel(21, 20), kachel(21, 27)); },
+    async bildWegEntfernen() { kamera(22, 27, 2); S().setzeUi({ modus: 'weg' }); await warte(100); D().querySelector('.bl-umschalter [data-entfernen="1"]').click(); await ziehe(kachel(18, 28), kachel(23, 28)); },
+    async bildAbriss() { kamera(22, 27, 2); S().setzeUi({ modus: 'abriss' }); await warte(100); await tippe(kachel(21, 30)); },
+    async bildVersetzen() { kamera(22, 24, 2); const h = gebaeude('haus', 19, 25); S().setzeUi({ modus: 'versetzen', versetzeId: h.id }); await warte(100); const g = kachel(20, 26); await ziehe(g, kachel(20, 21)); },
+    async bildErnte() { const f = erzeugeGebaeude(S().z, 'weizenfeld', 29, 31, 'aktiv'); f.feld = { gesaet: true, wuchs: 99999, rest: 0 }; geaendert(S().z); kamera(29, 29, 2); await warte(100); zeiger('pointerdown', 1, kachel(31, 32)); await warte(60); zeiger('pointerup', 1, kachel(31, 32)); await warte(120); }
+  };
+
+  async function los() {
+    for (let i = 0; i < 200 && !(W()?.spiel?.z && D()?.querySelector('.bauleiste')); i++) await warte(50);
+    if (!W()?.spiel?.z) { pruefe('Spiel geladen', false); return; }
+    /* Alle Wege und Zoomstufen sind für ein Gerät mit doppelter Pixeldichte gerechnet (wie ein iPhone mit 2×) */
+    if (devicePixelRatio !== 2) { pruefe('Prüfblatt braucht Pixeldichte 2 (foto.mjs … 1100 900 2 60000)', false, 'ist ' + devicePixelRatio); return; }
+    await warte(300);
+    const nur = new URLSearchParams(location.search).get('nur');
+    S().ui.tempo = 1;
+    const alle = { ...GRUPPEN, ...BILDER };
+    for (const name of Object.keys(alle)) {
+      if (nur ? !nur.split(',').includes(name) : name.startsWith('bild')) continue;
+      try { await alle[name](); } catch (fehler) { pruefe('Gruppe ' + name + ' ohne Absturz', false, fehler.stack || String(fehler)); }
+    }
+    zeile('\n' + gut + ' gut, ' + schlecht + ' schlecht', schlecht ? 'nein' : 'ok');
+    document.title = 'fertig';
+  }
+  los();
+</script>
+</body>
+</html>

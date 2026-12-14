@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Sprites D (Mauern, Tor, Turm, Deko, Baustelle)</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  canvas { image-rendering: pixelated; display: block; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<canvas id="bild"></canvas>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt der Gruppe D: stellt kleine Dörfer aus Zeichen-Plänen auf und zeichnet sie wie das Spiel
+     (flache Dinge zuerst, dann alles nach der Unterkante sortiert), mit Figuren als Maßstab.
+     ?bild=mauer|holz|tor|imbau|deko|bau|bauflach|misch    welcher Plan (Standard: mauer)
+     &zoom=3            Vergrößerung
+     &t=2.5             Zeitpunkt der Bewegung in Sekunden (Banner, Wasser, Fackel)
+     &nacht=1           Nacht (Fackeln brennen), Bild wird abgedunkelt
+     &raster=1          Kachelgrenzen einzeichnen
+     &weg=1             unter dem Plan ein Streifen Pflaster zum Vergleich (nur grob nachgeahmt)
+     &ax=2&ay=1&ab=6&ah=5   nur diesen Ausschnitt zeigen (Kacheln im Plan: links, oben, Breite, Höhe)
+
+     Zeichen im Plan (eine Kachel je Zeichen):
+       S Steinmauer · P Palisade · T Tor · W Wachturm (linke obere Kachel, die drei anderen als w)
+       G Graben · Z Zypresse · B Busch · F Blumenbeet · K Bank · R Brunnen (linke obere Kachel, sonst r)
+       f Figur steht hier · s/p/t: Mauer/Palisade/Tor noch im Bau
+       0 1 2: Baustelle in dieser Bauphase (Größe steht in BAU unten) */
+  import '../src/grafik/sprites/gruppe-d.js';
+  import { holeSpriteFuer, holeSprite, spriteArt } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { px, spr } from '../src/grafik/pixel.js';
+  import { neuerZustand, erzeugeGebaeude, erzeugeEinwohner, geaendert } from '../src/kern/zustand.js';
+  import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
+
+  const PLAENE = {
+    mauer: [
+      '...................',
+      '.SSSSTSSSS..S..SSS.',
+      '.S.......S.....S...',
+      '.S.f.....T..S..SSS.',
+      '.S.....W.S..S...S..',
+      '.SSSSSSwwSS.S..SSS.',
+      '....f.....f........',
+      '.SSS...S...S..S....',
+      '..S...SSS..SS.SS...',
+      '..S....S...S...S...',
+      '...................'
+    ],
+    holz: [
+      '...................',
+      '.PPPPTPPPP..P..PPP.',
+      '.P.......P.....P...',
+      '.P.f.....T..P..PPP.',
+      '.P.....W.P..P...P..',
+      '.PPPPPPwwPP.P..PPP.',
+      '....f.....f........',
+      '.PPP...P...P..P....',
+      '..P...PPP..PP.PP...',
+      '..P....P...P...P...',
+      '...................'
+    ],
+    imbau: [
+      '..............',
+      '.SSsssSS.PPppP',
+      '.S.....S.P...P',
+      '.s.....s.p...t',
+      '.s.f...S.p...P',
+      '.SStSSSS.PPPPP',
+      '..............'
+    ],
+    tor: [
+      '.............',
+      '.SSTSS.PPTPP.',
+      '.S.f.S.P.f.P.',
+      '.T...T.T...T.',
+      '.S...S.P...P.',
+      '.SSTSS.PPTPP.',
+      '...f.....f...',
+      '.T..STS..PTP.',
+      '..f.....T....',
+      '.............'
+    ],
+    misch: [
+      '...............',
+      '.W.SSSSPPPPW...',
+      '.wwS......Pww..',
+      '.S.........P...',
+      '.S..R.Z.K..T...',
+      '.T..rr.B.F.P...',
+      '.S.........P...',
+      '.W.SSTSSPPPW...',
+      '.ww.......fww..',
+      '.GGGG.GGGGGGG..',
+      '...............'
+    ],
+    deko: [
+      '..............',
+      '.Z.B.F.K.R....',
+      '....f....rr...',
+      '.ZZ.BB.FF.KK..',
+      '..............',
+      '.G.GGG.G..GG..',
+      '.......G..GG..',
+      '.GGG..GGG..G..',
+      '.G.G...G..GGG.',
+      '.GGG.......G..',
+      '..............'
+    ]
+  };
+
+  const q = new URLSearchParams(location.search);
+  const zoom = Number(q.get('zoom') || 3);
+  const t = Number(q.get('t') || 0);
+  const nacht = q.get('nacht') === '1';
+  const name = q.get('bild') || 'mauer';
+
+  const z = neuerZustand(7);
+  z.gebaeude = []; z.einwohner = []; z.wege = {};
+  if (nacht) z.zeit.takt = Math.round(TAKTE_PRO_TAG * 0.88);
+  geaendert(z);
+  const figuren = [];
+  let breite = 0, hoehe = 0;
+  const X0 = 4, Y0 = 6;                                  // Platz in der Karte (Kacheln)
+
+  if (name === 'bau' || name === 'bauflach') {
+    /* Baustellen: je Zeile eine Größe, je Spalte eine Bauphase */
+    const groessen = name === 'bau' ? [['zypresse', 1, 1], ['muehle', 2, 2], ['steinbruch', 3, 2], ['haus', 3, 3], ['forum', 4, 4]]
+      : [['graben', 1, 1], ['marktplatz', 3, 3], ['weizenfeld', 4, 3]];
+    let y = Y0 + 1;
+    for (const [typ, b, tt] of groessen) {
+      let x = X0 + 1;
+      for (const phase of name === 'bau' ? [0, 1, 2] : [0]) {
+        const g = erzeugeGebaeude(z, typ, x, y, 'bau');
+        const bauzeit = GEBAEUDE[typ].bauzeit || 100;
+        if (!GEBAEUDE[typ].bauzeit) { g.status = 'umzug'; g.rest = 50; g._phase = phase; }
+        else g.rest = Math.round(bauzeit * (1 - (phase + 0.5) / 3));
+        figuren.push([(x + b) * 32 + 8, (y + tt) * 32 - 2]);
+        x += b + 1;
+        breite = Math.max(breite, x - X0);
+      }
+      y += tt + 1;
+    }
+    hoehe = y - Y0;
+  } else {
+    const plan = PLAENE[name] || PLAENE.mauer;
+    const TYP = { S: 'steinmauer', P: 'palisade', T: 'tor', W: 'wachturm', G: 'graben', Z: 'zypresse', B: 'busch', F: 'blumenbeet', K: 'bank', R: 'brunnen',
+      s: 'steinmauer', p: 'palisade', t: 'tor' };
+    plan.forEach((zeile, j) => [...zeile].forEach((zch, i) => {
+      if (zch === 'f') figuren.push([(X0 + i) * 32 + 16, (Y0 + j) * 32 + 20]);
+      else if (TYP[zch]) {
+        const g = erzeugeGebaeude(z, TYP[zch], X0 + i, Y0 + j, zch === zch.toLowerCase() ? 'bau' : 'aktiv');
+        if (g.status === 'bau') g.rest = Math.round(GEBAEUDE[g.typ].bauzeit * (1 - (((i + j) % 3) + 0.5) / 3));   // alle drei Bauphasen zeigen
+      }
+    }));
+    breite = plan[0].length; hoehe = plan.length;
+  }
+  for (const [fx, fy] of figuren) { const e = erzeugeEinwohner(z, fx, fy); e.aussehen = figuren.indexOf(figuren.find(f => f[0] === fx && f[1] === fy)) % 8; }
+
+  const ax = Number(q.get('ax') || 0), ay = Number(q.get('ay') || 0);
+  const ab = Number(q.get('ab') || breite - ax), ah = Number(q.get('ah') || hoehe - ay);
+  const l = document.getElementById('bild');
+  l.width = ab * 32 * zoom; l.height = ah * 32 * zoom;
+  const c = l.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.scale(zoom, zoom);
+  c.translate(-(X0 + ax) * 32, -(Y0 + ay) * 32);
+
+  /* Wiese mit ein paar Halmen, damit man Ränder beurteilen kann */
+  px(c, X0 * 32, Y0 * 32, breite * 32, hoehe * 32, 'g');
+  for (let n = 0; n < breite * hoehe * 14; n++) {
+    const x = X0 * 32 + (n * 7919) % (breite * 32), y = Y0 * 32 + (n * 104729 + (n >> 3) * 31) % (hoehe * 32);
+    px(c, x, y, 1, 2, n % 3 ? 'G' : 'h');
+  }
+  if (q.get('weg') === '1') {
+    /* grob nachgeahmtes Pflaster (das echte zeichnet das Welt-Team): helle Sandplatten mit erdigen Fugen */
+    const y = (Y0 + hoehe - 1) * 32;
+    px(c, X0 * 32, y, breite * 32, 32, 'P');
+    for (let yy = 0; yy < 32; yy += 8) for (let xx = (yy % 16 ? 5 : 0); xx < breite * 32; xx += 11 + (xx * 7 + yy) % 5) {
+      px(c, X0 * 32 + xx, y + yy, 1, 8, 'T'); px(c, X0 * 32 + xx + 1, y + yy, 6, 1, 'p');
+    }
+    for (let yy = 7; yy < 32; yy += 8) px(c, X0 * 32, y + yy, breite * 32, 1, 'T');
+  }
+  if (q.get('raster') === '1') {
+    c.fillStyle = 'rgba(255,255,255,0.25)';
+    for (let i = 0; i <= breite; i++) c.fillRect((X0 + i) * 32, Y0 * 32, 1 / zoom, hoehe * 32);
+    for (let j = 0; j <= hoehe; j++) c.fillRect(X0 * 32, (Y0 + j) * 32, breite * 32, 1 / zoom);
+  }
+
+  /* zeichnen wie render-dorf.js: flach zuerst, dann nach Unterkante sortiert */
+  let zeichneFigur = null;
+  try { ({ zeichneFigur } = await import('../src/grafik/figuren.js')); } catch (fehler) { console.error('Figuren fehlen noch: ' + fehler); }
+  const ERSATZFIGUR = ['..kkkkkkkk..', '.knnnnnnnnk.', '.knnnnnnffk.', '.knnnfffffk.', '.knnffffkfk.', '.knnffffkfk.', '.knfffffffk.',
+    '.kkFfffffFk.', '..kkkkkkkk..', '..kttttttk..', '..kttTTttk..', '..kttTTttk..', '..kbbffbbk..', '..ktttttTk..', '.kffk.kffk..', '.kbbk.kbbk..', '.kkkk.kkkk..'];
+
+  function bildVon(g) {
+    if (g._phase !== undefined) return holeSprite('baustelle', 1, String(g._phase), GEBAEUDE[g.typ].b, GEBAEUDE[g.typ].t);
+    return holeSpriteFuer(g, z);
+  }
+  function zeichneGeb(g) {
+    const s = bildVon(g);
+    c.drawImage(s.bild, g.x * 32 - s.ox, g.y * 32 - s.oy);
+    const art = spriteArt(g.typ);
+    if (g.status === 'aktiv' && art?.animation) { c.save(); c.translate(g.x * 32, g.y * 32); art.animation(c, g, t, z); c.restore(); }
+  }
+  const liste = [];
+  for (const g of z.gebaeude) {
+    const def = GEBAEUDE[g.typ];
+    if (def.flach) zeichneGeb(g); else liste.push({ y: (g.y + def.t) * 32, g });
+  }
+  for (const e of z.einwohner) liste.push({ y: e.y, e });
+  liste.sort((a, b) => a.y - b.y);
+  for (const n of liste) {
+    if (n.g) zeichneGeb(n.g);
+    else if (zeichneFigur) { try { zeichneFigur(c, n.e, n.e.x, n.e.y, t, z); } catch (fehler) { spr(c, ERSATZFIGUR, n.e.x - 6, n.e.y - 17); } }
+    else spr(c, ERSATZFIGUR, n.e.x - 6, n.e.y - 17);
+  }
+  if (nacht) {
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = '#5a6aa0';
+    c.fillRect(X0 * 32, Y0 * 32, breite * 32, hoehe * 32);
+    c.globalCompositeOperation = 'source-over';
+    /* Fackeln und Lichter noch einmal hell darüber, damit man sie beurteilen kann */
+    for (const g of z.gebaeude) {
+      const art = spriteArt(g.typ);
+      if (g.status === 'aktiv' && art?.animation && art.licht) { c.save(); c.translate(g.x * 32, g.y * 32); art.animation(c, g, t, z); c.restore(); }
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Natur</title>
+<style>
+  body { margin: 0; background: #44743a; font: 12px sans-serif; color: #fff; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 12px; align-items: flex-end; }
+  canvas { image-rendering: pixelated; display: block; }
+  h2 { margin: 6px 12px 0; font-size: 13px; font-weight: normal; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="blatt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+</script>
+<script type="module">
+  /* Prüfblatt des Welt-Teams: alle Natur-Bilder in allen vier Jahreszeiten.
+     ?zoom=4   Vergrößerung · &jz=0,1,2,3   nur diese Jahreszeiten */
+  import { naturSprite } from '../src/grafik/welt/natur-sprites.js';
+  const p = new URLSearchParams(location.search);
+  const zoom = Number(p.get('zoom') || 4);
+  const zeiten = (p.get('jz') || '0,1,2,3').split(',').map(Number);
+  const NAMEN = ['Frühling', 'Sommer', 'Herbst', 'Winter'];
+  const GRUND = ['#44743a', '#44743a', '#4e6b36', '#5d7460'];
+  const ARTEN = [['eiche', 3], ['pinie', 2], ['oelbaum', 2], ['baeumchen', 2], ['strauch', 3], ['fels', 4], ['stumpf', 1], ['stamm', 1], ['grenzstein', 1], ['eckstein', 1]];
+  const blatt = document.getElementById('blatt');
+  for (const jz of zeiten) {
+    const h = document.createElement('h2'); h.textContent = NAMEN[jz]; blatt.append(h);
+    const reihe = document.createElement('div'); reihe.className = 'reihe'; reihe.style.background = GRUND[jz]; blatt.append(reihe);
+    for (const [typ, n] of ARTEN) for (let v = 0; v < n; v++) {
+      const s = naturSprite(typ, v, jz);
+      const l = document.createElement('canvas');
+      l.width = s.b * zoom; l.height = s.h * zoom;
+      const c = l.getContext('2d'); c.imageSmoothingEnabled = false;
+      c.drawImage(s.leinwand, 0, 0, l.width, l.height);
+      reihe.append(l);
+    }
+  }
+</script>
+</body>
+</html>
