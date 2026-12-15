@@ -5,7 +5,9 @@
      (welche Nachbarn fehlen, wie viel Gunst fehlt). Bei Verbündeten ein Satz.
    - Geschenk-Fenster über der Karte: Münzen, die gesuchten Waren (zählen doppelt) und die wertvollsten übrigen Waren.
      Je Zeile −/+ und „Schenken +n“; die Menge steht anfangs auf dem, was bis zum Ziel fehlt (Bündnis-Schwelle oder
-     Frieden), höchstens ein Geschenk voll. Der Balken oben zeigt, wohin das Geschenk die Gunst bringt.
+     Frieden), höchstens ein Geschenk voll. Die Zeile, die damit am meisten bringt, steht oben (geschenkZeilen).
+     Der Balken oben zeigt, wohin das Geschenk die Gunst bringt. Unten angeschnitten: ein Rand zeigt „es geht weiter“
+     (mehrUnten).
    - Kopfzeile der Weltkarte: rivaleKopf(knopfEl, z) – Bild des Anführers und „Rivale: Name · n Völker“.
    - Tafel des Rivalen: rivaleTeil(z, v) – Bild, Name, Reich, nächster Plan.
    - Meldungen: Bündnis, Frieden, der Rivale spricht (nur bei Meilensteinen, höchstens eine in zwei Tagen – das
@@ -17,11 +19,13 @@
 import { spiel } from '../kern/aktuell.js';
 import { bus } from '../kern/bus.js';
 import { text } from '../texte.js';
-import { volkDef } from '../daten/voelker.js';
+import { volkDef, nachbarnVon, SPIELER } from '../daten/voelker.js';
+import { TAKTE_PRO_TAG } from '../kern/zeit.js';
 import { DIPLOMATIE } from '../daten/diplomatie.js';
 import { WELT } from '../daten/welt.js';
 import {
-  diplomatieInfo, geschenkListe, kannSchenken, schenke, bieteBuendnis, mengeFuer, gunst as gunstVon, istVerbuendet, stand as diploStand
+  diplomatieInfo, geschenkListe, kannSchenken, schenke, bieteBuendnis, mengeFuer, gunst as gunstVon, istVerbuendet, stand as diploStand,
+  preisJePunkt, stueckWert
 } from '../welt/diplomatie.js';
 import { rivaleInfo, stand as rivaleStand } from '../welt/rivale.js';
 import { anfuehrerBild } from '../grafik/anfuehrer.js';
@@ -79,12 +83,14 @@ export function starteDiplomatie(uiEl) {
   }, 400);
 }
 
-/* Prüfen: Der Rivale bekommt n Untertanen (die schwächsten Nachbarn seines Reichs), ohne dass Zeit vergeht. */
-function zeigeRivalen(z, n) {
+/* Prüfen: Der Rivale bekommt n Untertanen (die schwächsten Nachbarn seines Reichs), ohne dass Zeit vergeht. Wie im Spiel
+   (welt/rivale.js unterwirf) bleiben die Nachbarn deines Dorfs bis Tag WELT.ki.nachbarnSicherBisTag verschont. */
+export function zeigeRivalen(z, n) {
   const r = rivaleStand(z), w = z.welt;
+  const geschuetzt = Math.floor(z.zeit.takt / TAKTE_PRO_TAG) < WELT.ki.nachbarnSicherBisTag ? nachbarnVon(SPIELER.id) : [];
   for (let i = 0; i < n; i++) {
     const reich = [r.volk, ...Object.keys(w.voelker).filter(id => w.voelker[id].herr === r.volk)];
-    const ziel = Object.keys(w.voelker).filter(id => !reich.includes(id) && w.voelker[id].herr === null && w.voelker[id].haltung !== 'tribut'
+    const ziel = Object.keys(w.voelker).filter(id => !reich.includes(id) && !geschuetzt.includes(id) && w.voelker[id].herr === null && w.voelker[id].haltung !== 'tribut'
       && reich.some(h => (volkDef(h)?.nachbarn || []).includes(id))).sort((a, b) => w.voelker[a].staerke - w.voelker[b].staerke)[0];
     if (!ziel) break;
     w.voelker[ziel].herr = r.volk;
@@ -238,6 +244,14 @@ export function rivaleTeil(z, v) {
 
 export function geschenkOffen() { return !!offen; }
 
+/** Scroll-Zeichen (Tafel der Karte, Geschenk-Fenster): Klasse „mehr-unten“, solange unten noch etwas versteckt ist –
+    das CSS zeichnet dann am unteren Rand einen schlichten Streifen in Pergament-Farben. */
+export function mehrUnten(e) {
+  if (!e || !e.isConnected) return;
+  const mehr = e.scrollHeight - e.scrollTop - e.clientHeight > 4;
+  if (e.classList.contains('mehr-unten') !== mehr) e.classList.toggle('mehr-unten', mehr);
+}
+
 /* runde Schrittweite: 1, 2, 5, 10, 20, 50 … */
 function rundeSchritt(n) {
   if (n <= 1) return 1;
@@ -250,6 +264,23 @@ function zielPlus(i) {
   const ziel = i.feindlich ? i.friedenAb : i.schwelle;
   const fehlt = ziel - i.gunst;
   return Math.max(1, Math.min(DIPLOMATIE.geschenkHoechstens, DIPLOMATIE.hoechstens - i.gunst, fehlt > 0 ? fehlt : DIPLOMATIE.geschenkHoechstens));
+}
+
+/** Zeilen des Geschenk-Fensters (ohne Browser, getestet): jede Ware aus geschenkListe mit der vorbelegten Menge
+    (so viel, wie bis zum Ziel fehlt, höchstens ein volles Geschenk, nie mehr als im Lager) und dem Plus, das sie damit
+    bringt (dieselbe Rechnung wie welt/diplomatie.js kannSchenken, auch wenn heute nicht geschenkt werden kann). Die Zeile mit dem größten Plus steht oben – so verschenkt der erste rote Knopf nie den Tag für einen Punkt
+    (bei gleichem Plus bleibt die Reihenfolge: Münzen, Gesuchtes, Wertvollstes).
+    → [ { ware, sucht, bestand, menge, plus } ] */
+export function geschenkZeilen(z, volkId) {
+  const i = diplomatieInfo(z, volkId);
+  if (!i) return [];
+  const ziel = zielPlus(i), preis = preisJePunkt(z, volkId);
+  const erlaubt = Math.max(0, Math.min(DIPLOMATIE.geschenkHoechstens, DIPLOMATIE.hoechstens - i.gunst));
+  return geschenkListe(z, volkId).map((r, nr) => {
+    const menge = Math.min(Math.max(Math.floor(r.bestand), 0), mengeFuer(z, volkId, r.ware, ziel));
+    const plus = preis > 0 ? Math.min(erlaubt, Math.floor(menge * stueckWert(volkId, r.ware) / preis + 1e-9)) : 0;
+    return { ...r, menge, plus, nr };
+  }).sort((a, b) => b.plus - a.plus || a.nr - b.nr).map(({ nr, ...r }) => r);
 }
 
 /** Öffnet das Geschenk-Fenster für ein Volk (über der Weltkarte). nachher() nach einem Geschenk. */
@@ -271,14 +302,14 @@ export function oeffneGeschenk(volkId, nachher = () => {}) {
   offen.absage = el('p', 'geschenk-absage');
   inhalt.append(kopf, offen.absage);
   const liste = el('div', 'geschenk-liste');
-  const i = diplomatieInfo(z, volkId);
-  for (const r of geschenkListe(z, volkId)) {
-    offen.mengen[r.ware] = Math.min(Math.max(r.bestand, 0), mengeFuer(z, volkId, r.ware, zielPlus(i)));
+  for (const r of geschenkZeilen(z, volkId)) {
+    offen.mengen[r.ware] = r.menge;
     liste.appendChild(baueZeile(r));
   }
   inhalt.appendChild(liste);
   offen.rueckEl = el('p', 'geschenk-rueck');
   inhalt.append(offen.rueckEl, el('p', 'geschenk-hinweis', text('gunst.einmal', { zahl: DIPLOMATIE.geschenkHoechstens })));
+  inhalt.addEventListener('scroll', () => mehrUnten(inhalt), { passive: true });
   aktualisiere();
   uhr = setInterval(aktualisiere, 400);
 }
@@ -371,4 +402,5 @@ function aktualisiere() {
   setzeText(offen.rueckEl, offen.rueck ? offen.rueck.text : '');
   setzeKlasse(offen.rueckEl, 'gut', !!offen.rueck?.gut);
   setzeKlasse(offen.rueckEl, 'schlecht', !!offen.rueck && !offen.rueck.gut);
+  mehrUnten(offen.rahmen.inhalt);
 }

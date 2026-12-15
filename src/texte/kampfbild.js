@@ -16,6 +16,7 @@ export const TEXTE_KAMPFBILD = {
   'kampfbild.marke-stuermt': 'stürmt',
   'kampfbild.marke-aufgerieben': 'aufgerieben',
   'kampfbild.marke-prozent': '{zahl} %',
+  'kampfbild.vorbei': 'Kampf vorbei',               // Kopf nach dem Ende (statt „Runde x von 4“)
 
   /* ---------- Sprung-Knöpfe ---------- */
   'kampfbild.zur-vorhut': 'Vorhut',

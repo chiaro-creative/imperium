@@ -23,7 +23,12 @@
 .hud .diplo-ebene { position: absolute; inset: 0; pointer-events: none; z-index: 45; }
 .hud .diplo-ebene:empty { display: none; }
 .hud .fenster-geschenk { max-width: min(640px, 100%); }
-.hud .fenster-geschenk .fenster-inhalt { gap: 5px; padding-top: 4px; }
+.hud .fenster-geschenk .fenster-inhalt { gap: 5px; padding: 4px 10px 12px; }
+/* Scroll-Zeichen (mehrUnten): unten geht es weiter → schlichter Streifen am unteren Rand, wie an der Tafel der Karte */
+.hud .fenster-geschenk .fenster-inhalt.mehr-unten::after {
+  content: ''; flex: none; position: sticky; bottom: -12px; z-index: 1;
+  margin: 0 -10px -12px; height: 5px; background: var(--perg-schatten); border-top: 2px solid var(--leinen-dunkel);
+}
 .hud .geschenk-kopf { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; }
 .hud .geschenk-kopf .gunst-balken { grid-column: 2; }
 .hud .geschenk-ziel { grid-column: 1 / -1; font-size: 13px; color: var(--text-leise); }

@@ -520,6 +520,7 @@ export const TEXTE = {
   'fenster.volk-faellt': 'fällt',
   'fenster.volk-regel': 'Über {ab} ziehen Bürger zu, unter {unter} ziehen sie weg und arbeiten langsamer.',
   'fenster.volk-brot': 'Brot reicht für {tage} Tage.',
+  'fenster.volk-brot-1': 'Brot reicht für einen Tag.',
   'fenster.volk-brot-kein': 'Kein Brot im Lager.',
   'fenster.volk-sicherheit-zahl': 'Schutz {ist}, nötig sind {soll}.',
   'fenster.volk-einwohner': '{zahl} Einwohner · {plaetze} Wohnplätze · {frei} ohne Arbeit',

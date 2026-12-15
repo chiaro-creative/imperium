@@ -435,7 +435,7 @@ export function szeneFrontSichtbar(S, seite, B, H) {
 
 /* ------------------------------------------------------------------ Befehle der Oberfläche */
 
-const lebt = u => u.stand !== 'weg' && u.stand !== 'faellt';
+const lebt = u => u.stand !== 'weg' && u.stand !== 'faellt' && u.stand !== 'verwundet';
 const kaempft = u => u.stand === 'kampf';
 
 export function szeneStart(S) {
@@ -670,7 +670,20 @@ export function szeneSchritt(S, dt) {
     const eigen = u.seite === 'e', fr = F[u.front];
     if (u.stand === 'faellt') {
       u.fall -= dt;
-      if (u.fall <= 0) { u.stand = 'weg'; const [x, y] = welt(u.front, u.x, u.y); S.marken.push({ x, y, seite: u.seite, art: u.art, t: 0 }); }
+      if (u.fall <= 0) {
+        u.stand = 'weg'; const [x, y] = welt(u.front, u.x, u.y);
+        /* eigene Gefallene bleiben bis zum Ende liegen (sonst verblassen sie nach 9 s): danach stehen die Verwundeten auf,
+           und was liegt, sind genau die Toten der Ergebnis-Karte (szeneVerwundete) */
+        const eigen = S.eigenesDorf ? u.seite === 'g' : u.seite === 'e';
+        u.marke = { x, y, seite: u.seite, art: u.art, t: 0, eigen }; u.gefallen = S.zeit;
+        S.marken.push(u.marke);
+      }
+      continue;
+    }
+    if (u.stand === 'verwundet') {                                                   // humpelt langsam aus dem Bild
+      const schritt = Math.sin(S.zeit * 7 + u.takt) > -0.2;
+      if (!schritt) { u.aktion = 'steht'; continue; }
+      if (geheZu(u, u.zx, u.zy, dt, GEHEN * 0.45)) u.stand = 'weg'; else u.aktion = 'geht';
       continue;
     }
     if (u.stolpert > 0) { u.stolpert -= dt; u.aktion = 'steht'; continue; }          // Überfall: in eine Falle getreten
@@ -800,6 +813,15 @@ export function szeneSchritt(S, dt) {
     }
     if (fiel) S.fallPause = S.phase === 'ende' ? 0.05 : 0.22;
   }
+  /* Verwundete stehen auf, wenn nach dem Ende niemand mehr fällt (kurz liegen sie alle) */
+  const vp = S.verwundetPlan;
+  if (vp && !vp.fertig && S.phase === 'ende') {
+    const offen = S.einheiten.some(u => u.stand === 'faellt')
+      || Object.keys(S.gruppen).some(n => S.einheiten.filter(u => u.gruppe === n && lebt(u)).length > (S.soll[n] ?? Infinity))
+      || S.einheiten.filter(u => u.seite === 'g' && lebt(u)).length > S.sollG;
+    vp.warte = offen ? 0 : vp.warte + dt;
+    if (vp.warte >= 0.7) stehenVerwundeteAuf(S);
+  }
 
   /* Pfeile, Steine, Funken, Staub, Rauch, Kamera */
   for (let i = S.pfeile.length - 1; i >= 0; i--) {
@@ -821,7 +843,7 @@ export function szeneSchritt(S, dt) {
   for (const liste of [S.funken, S.staub, S.marken, S.qualm]) for (const o of liste) o.t += dt;
   S.funken = S.funken.filter(o => o.t < (o.ab ? 0.3 : 0.14));
   S.staub = S.staub.filter(o => o.t < o.dauer);
-  S.marken = S.marken.filter(o => o.t < 9 || o.art === 'rammbock' || o.art === 'katapult' || o.art === 'splitter');
+  S.marken = S.marken.filter(o => o.t < 9 || o.eigen || o.art === 'rammbock' || o.art === 'katapult' || o.art === 'splitter');
   S.qualm = S.qualm.filter(o => o.t < o.dauer);
   for (const r of S.rauch) {
     r.rest -= dt;
@@ -846,6 +868,40 @@ function faellt(liste, z) {
   u.stand = 'faellt'; u.fall = 0.5; u.aktion = 'steht';
 }
 
+/** Nach dem Ende (W13): Nicht jede Figur, die im Kampf umgefallen ist, ist tot – die Rechnung lässt nur einen Teil der
+    Verluste sterben, der Rest kommt verwundet heim. Von den gefallenen Figuren einer Seite bleiben je Gruppe so viele
+    liegen, wie es dem Anteil der Toten entspricht (die zuerst Gefallenen); die übrigen stehen auf und humpeln langsam
+    weg (beim Feldzug nach draußen, beim Überfall ins Dorf). So stimmen liegende Figuren und Ergebnis-Karte überein.
+    seite: 'e' (Feldzug, eigenes Heer) | 'g' (Überfall, eigene Soldaten); tot: { gruppe: Zahl Figuren } – beim Überfall
+    gilt der Schlüssel 'alle'. Das geschieht, sobald nach dem Ende alle Figuren gefallen sind (szeneSchritt). */
+export function szeneVerwundete(S, seite, tot) {
+  if (S && !S.verwundetPlan) S.verwundetPlan = { seite, tot: tot || {}, warte: 0 };
+}
+
+function stehenVerwundeteAuf(S) {
+  const { seite, tot } = S.verwundetPlan;
+  S.verwundetPlan.fertig = true;
+  const z = S.zufall, je = {};
+  for (const u of S.einheiten) {
+    if (u.seite !== seite || u.gefallen == null || u.stand !== 'weg' || u.belagerung || u.rolle === 'volk') continue;
+    (je[u.gruppe || 'alle'] ||= []).push(u);
+  }
+  let n = 0;
+  for (const g in je) {
+    const liste = je[g].sort((a, b) => a.gefallen - b.gefallen || a.id - b.id);
+    const bleiben = Math.max(0, Math.min(liste.length, Math.round((tot && tot[g]) || 0)));
+    for (const u of liste.slice(bleiben)) {
+      if (!S.marken.includes(u.marke)) continue;               // längst verblasst: nicht aus dem Nichts aufstehen
+      S.marken = S.marken.filter(m => m !== u.marke);
+      u.stand = 'verwundet'; u.aktion = 'steht'; u.reserve = false; u.hiebZeit = 0;
+      const raus = seite === 'e' ? !S.eigenesDorf : !!S.eigenesDorf;
+      u.zx = raus ? WX0 - (12 + z() * 2) * K : WX1 + (4 + z() * 2) * K; u.zy = TY + (z() - 0.5) * 50;
+      n++;
+    }
+  }
+  return n;
+}
+
 /** Zahlen für Prüfläufe. */
 export function szeneStand(S) {
   geo(S);
@@ -856,6 +912,7 @@ export function szeneStand(S) {
     gruppen[name] = { seite: g.seite, formation: g.formation, figuren: g.figuren, stehen: n(u => u.gruppe === name && lebt(u)), soll: S.soll[name], wartet: n(u => u.gruppe === name && u.reserve && lebt(u)) };
   }
   return {
+    verwundet: n(u => u.stand === 'verwundet'), liegen: n(u => u.gefallen != null && u.stand === 'weg' && S.marken.includes(u.marke)),
     phase: S.phase, eigene: n(u => u.seite === 'e' && lebt(u) && !u.reserve), reserve: n(u => u.reserve && lebt(u)),
     gegner: n(u => u.seite === 'g' && lebt(u)), pfeile: S.pfeile.length, steine: S.steine.length,
     torOffen: Object.values(S.offen).some(Boolean), offen: { ...S.offen }, fronten: [...S.fronten], gruppen,
@@ -980,7 +1037,7 @@ export function zeichneSzene(c, S, B, H, t) {
       c.fillStyle = PAL.B; c.fillRect(x, y + m.h - 1, m.b, 1);
       continue;
     }
-    c.globalAlpha = m.t > 7 ? Math.max(0, (9 - m.t) / 2) : 1;
+    c.globalAlpha = m.t > 7 && !m.eigen ? Math.max(0, (9 - m.t) / 2) : 1;
     const x = Math.round(m.x) - 3, y = Math.round(m.y) - 2;
     const feind = S.eigenesDorf ? m.seite === 'e' : m.seite === 'g';       // beim Überfall sind die Rollen getauscht
     c.fillStyle = PAL.k; c.fillRect(x, y, 6, 3);

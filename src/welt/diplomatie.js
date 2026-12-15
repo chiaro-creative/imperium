@@ -26,6 +26,7 @@
 
 import { DIPLOMATIE as D } from '../daten/diplomatie.js';
 import { WARENWERT } from '../daten/handel.js';
+import { WELT } from '../daten/welt.js';
 import { VOLK_IDS, SPIELER, volkDef, nachbarnVon } from '../daten/voelker.js';
 import { TAKTE_PRO_TAG } from '../kern/zeit.js';
 import { bus } from '../kern/bus.js';
@@ -161,6 +162,17 @@ export function mengeFuer(z, id, ware, plus) {
   return Math.ceil(plus * preisJePunkt(z, id) / einzel - 1e-9);
 }
 
+/* Eintrag in den Berichten der Karte (dieselbe Liste und Nummerierung wie welt.js neuerBericht): Bündnis und Frieden
+   stehen dort neben Kämpfen und Tribut. */
+function bericht(w, b) {
+  if (!Array.isArray(w.berichte)) w.berichte = [];
+  if (!zahl(w.naechsterBericht)) w.naechsterBericht = w.berichte.length + 1;
+  b.id = w.naechsterBericht++;
+  w.berichte.unshift(b);
+  if (w.berichte.length > WELT.berichteHoechstens) w.berichte.length = WELT.berichteHoechstens;
+  return b;
+}
+
 /** Schenkt einem Volk etwas. → { ok, menge (genommen), plus, gunst, frieden (true = das Volk ist jetzt nicht mehr feindlich) }
     oder Absage wie kannSchenken. */
 export function schenke(z, id, ware, anzahl) {
@@ -179,6 +191,7 @@ export function schenke(z, id, ware, anzahl) {
   if (v.haltung === 'feindlich' && p.gunst >= D.friedenAb) {
     v.haltung = 'neutral';
     frieden = true;
+    bericht(w, { art: 'frieden', takt: z.zeit.takt, volk: id });
     bus.melde('frieden', { volk: id });
   }
   return { ok: true, menge: p.menge, plus: p.plus, gunst: p.gunst, frieden };
@@ -217,6 +230,7 @@ export function bieteBuendnis(z, id) {
   const st = z.statistik || (z.statistik = {});
   const s = obj(st.diplomatie) ? st.diplomatie : (st.diplomatie = { geschenke: 0, wert: 0, buendnisse: 0 });
   s.buendnisse = (s.buendnisse || 0) + 1;
+  bericht(w, { art: 'buendnis', takt: z.zeit.takt, volk: id });
   bus.melde('buendnis', { volk: id });
   if (!w.geeint && alleTributpflichtig(z)) {                    // wie welt.js pruefeGeeint
     w.geeint = { takt: z.zeit.takt, tag: tagVon(z) };
