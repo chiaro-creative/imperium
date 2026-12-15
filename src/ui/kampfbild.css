@@ -1,1 +1,45 @@
 /* Kampfbild und Verteidigung. Eigene Datei, damit sich die Bereiche nicht in stil.css begegnen. */
+
+/* Das Bild lässt sich ziehen: der Browser soll dabei nicht scrollen oder zoomen */
+.hud .kampf-bild { touch-action: none; cursor: grab; }
+.hud .kampf-bild:active { cursor: grabbing; }
+
+/* Marken der Gruppen unter dem Kopf */
+.hud .kampf-marken {
+  position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--oben) + 42px);
+  display: flex; gap: 6px; pointer-events: none; max-width: calc(100% - 16px);
+}
+.hud .kampf-marken[hidden] { display: none; }
+.hud .kampf-marke {
+  display: flex; align-items: baseline; gap: 5px; padding: 2px 8px; min-height: 22px; box-sizing: border-box; white-space: nowrap;
+  background: var(--perg); border: var(--rand); box-shadow: var(--schatten); font-size: 13px; line-height: 1.3;
+}
+.hud .kampf-marke-seite { color: var(--stein-tief); }
+.hud .kampf-marke-wert { font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+.hud .kampf-marke.aus { opacity: .6; }
+.hud .kampf-ereignis { top: calc(var(--oben) + 74px); }
+
+/* Unten: Rückzug links, Sprung-Knöpfe in der Mitte, Reserve rechts – eine Reihe, die sich nie überlappt */
+.hud .kampf-unten {
+  position: absolute; left: calc(var(--voll-links) + 4px); right: calc(var(--voll-rechts) + 4px); bottom: calc(var(--unten) + 10px);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; pointer-events: none;
+}
+.hud .kampf-unten > * { pointer-events: auto; }
+.hud .kampf-unten .kampf-knopf { position: static; flex: 0 0 auto; }
+.hud .kampf-unten .kampf-reserve { max-width: 214px; font-size: 14px; padding: 4px 12px; }
+.hud .kampf-sprung { display: flex; gap: 6px; margin: 0 auto; }
+.hud .kampf-sprung[hidden] { display: none; }
+.hud .kampf-sprung-knopf { min-height: 44px; min-width: 44px; padding: 4px 12px; font-size: 14px; background: var(--perg); }
+.hud .kampf-sprung-knopf.hier { background: var(--tief); }
+.hud .kampf-sprung-knopf.hier .knopf-text { color: var(--perg-hell); }
+
+/* Startkarte: eine Zeile je Gruppe */
+.hud .kampf-karte.vor { width: min(500px, calc(100% - 32px)); gap: 4px; }
+.hud .kampf-gruppe { font-size: 14px; line-height: 1.3; padding-left: 10px; border-left: 4px solid var(--stein); }
+.hud .kampf-gruppe.vorhut { border-left-color: var(--stein-tief); }
+.hud .kampf-gruppe.haupt { border-left-color: var(--rot); }
+.hud .kampf-gruppe.reserve { border-left-color: var(--stein); }
+@media (max-height: 400px) {
+  .hud .kampf-karte { max-height: calc(100% - 56px); transform: translate(-50%, -50%); }
+  .hud .kampf-karte .kampf-zeile.leise { font-size: 13px; line-height: 1.25; }
+}
