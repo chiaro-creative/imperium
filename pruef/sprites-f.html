@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Sprites F</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  canvas { image-rendering: pixelated; display: block; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<canvas id="bild"></canvas>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Sammelbild der Gruppe F (Stall, Werkstatt, Badehaus, Theater, Triumphbogen, Balliste, Fallen) neben alten Bauten.
+     ?modus=sammel   (Standard) neue Bauten in allen Stufen und Zuständen, dazu Haus, Taverne, Kaserne, Wachturm als Maßstab
+     ?modus=forum    Forum Stufe 1 bis 8 nebeneinander
+     &nacht          zweite Hälfte bei Nacht (Tönung wie im Spiel, Lichter aus spriteArt().licht)
+     &zoom=2         Vergrößerung
+     &t=3.2          Zeitpunkt der Bewegung (Fahnen, Flammen, Dampf) */
+  import '../src/grafik/sprites/alle.js';
+  import { holeSprite, spriteArt } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+
+  const p = new URLSearchParams(location.search);
+  const zoom = Number(p.get('zoom') || 2), t = Number(p.get('t') || 3.2), modus = p.get('modus') || 'sammel';
+  const nacht = p.has('nacht');
+  const z = { lager: { holz: 20, stoff: 20 }, forum: { stufe: 1 }, zeit: { takt: 0 } };
+
+  let liste;
+  if (modus === 'forum') liste = [1, 2, 3, 4, 5, 6, 7, 8].map(s => ({ typ: 'forum', stufe: 1, fs: s, name: 'Forum ' + s }));
+  else liste = [
+    { typ: 'haus', stufe: 1, name: 'Haus (alt)' }, { typ: 'taverne', stufe: 2, name: 'Taverne (alt)' },
+    { typ: 'kaserne', stufe: 1, name: 'Kaserne (alt)' }, { typ: 'wachturm', stufe: 1, name: 'Wachturm (alt)' },
+    { typ: 'stall', stufe: 1, name: 'Stall' }, { typ: 'werkstatt', stufe: 1, name: 'Werkstatt' },
+    { typ: 'badehaus', stufe: 1, name: 'Badehaus' }, { typ: 'theater', stufe: 1, variante: '', name: 'Theater leer' },
+    { typ: 'theater', stufe: 1, variante: 'v', name: 'Theater gespielt' }, { typ: 'triumphbogen', stufe: 1, name: 'Triumphbogen' },
+    { typ: 'balliste', stufe: 1, name: 'Balliste' },
+    { typ: 'fallen', stufe: 1, variante: 'a0', name: 'Fallen' }, { typ: 'fallen', stufe: 1, variante: 'a1', name: '' }, { typ: 'fallen', stufe: 1, variante: 'a2', name: '' },
+    { typ: 'steinmauer', stufe: 1, variante: '10', name: 'Mauer 1' }, { typ: 'steinmauer', stufe: 2, variante: '10', name: 'Mauer 2' }
+  ];
+
+  /* Anordnung: Reihen von links nach rechts, Fußlinie gemeinsam */
+  const breiteMax = 1500 / zoom, luft = 10;
+  const teile = [];
+  let x = luft, reihe = [], reihen = [];
+  for (const e of liste) {
+    const variante = e.variante ?? (e.typ === 'forum' ? 's' + e.fs : '');
+    const s = holeSprite(e.typ, e.stufe, variante);
+    const w = s.bild.width;
+    if (x + w > breiteMax && reihe.length) { reihen.push(reihe); reihe = []; x = luft; }
+    reihe.push({ ...e, variante, s, x }); x += w + luft;
+  }
+  if (reihe.length) reihen.push(reihe);
+  let y = 4;
+  for (const r of reihen) {
+    const h = Math.max(...r.map(e => e.s.bild.height));
+    for (const e of r) teile.push({ ...e, y: y + h - e.s.bild.height });
+    y += h + 16;
+  }
+  const hoeheHaelfte = y;
+  const l = document.getElementById('bild');
+  l.width = Math.ceil(breiteMax * zoom); l.height = Math.ceil(hoeheHaelfte * (nacht ? 2 : 1) * zoom);
+  const c = l.getContext('2d');
+  c.imageSmoothingEnabled = false;
+
+  function male(oy, istNacht) {
+    c.setTransform(zoom, 0, 0, zoom, 0, oy * zoom);
+    c.fillStyle = PAL.g; c.fillRect(0, 0, breiteMax, hoeheHaelfte);
+    for (const e of teile) {
+      c.drawImage(e.s.bild, e.x, e.y);
+      const art = spriteArt(e.typ);
+      const geb = { id: 1, typ: e.typ, x: 0, y: 0, stufe: e.stufe, status: 'aktiv', arbeiter: e.variante === '' && e.typ === 'theater' ? [] : [1] };
+      const zz = { ...z, forum: { stufe: e.fs || 1 } };
+      if (art?.animation) { c.save(); c.translate(e.x + e.s.ox, e.y + e.s.oy); art.animation(c, geb, t, zz); c.restore(); }
+      c.fillStyle = '#fff'; c.font = '7px sans-serif'; c.fillText(e.name, e.x, e.y + e.s.bild.height + 8);
+    }
+    if (!istNacht) return;
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgb(70,80,140)'; c.fillRect(0, 0, breiteMax, hoeheHaelfte);
+    c.globalCompositeOperation = 'lighter';
+    for (const e of teile) {
+      const art = spriteArt(e.typ);
+      let li = art?.licht;
+      if (typeof li === 'function') li = li({ id: 1, typ: e.typ, stufe: e.stufe, arbeiter: [1] }, { ...z, forum: { stufe: e.fs || 1 } });
+      for (const q of li || []) {
+        const r = Math.min(12, Math.max(3, Math.round(q.r * 0.9)));
+        for (const [rr, f] of [[r, 'rgba(62,38,18,0.4)'], [r * 0.7, 'rgba(150,98,46,0.4)'], [r * 0.35, 'rgba(255,204,128,0.4)']]) {
+          c.fillStyle = f; c.beginPath(); c.ellipse(e.x + e.s.ox + q.x, e.y + e.s.oy + q.y, rr, rr * 0.8, 0, 0, 7); c.fill();
+        }
+      }
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+  male(0, false);
+  if (nacht) male(hoeheHaelfte, true);
+  window.fertig = true;
+</script>
+</body>
+</html>

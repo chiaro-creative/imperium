@@ -1,4 +1,4 @@
-/* Grafik-Gruppe A: Forum (3 Stufen), Haus (2 Stufen), Lager, Taverne und Kaserne (je 3 Stufen), Auftragstafel, Marktplatz.
+/* Grafik-Gruppe A: Forum (8 Stufen), Haus (2 Stufen), Lager, Taverne und Kaserne (je 3 Stufen), Auftragstafel, Marktplatz.
 
    Aufbau der Datei:
      1. Bausteine  – Wände, Dächer, Türen, Fenster, Säulen (kleine Zeichenfunktionen)
@@ -1099,7 +1099,7 @@ const DACH_SCHATTEN = { grund: 'R', hell: 'r', dunkel: 'N' };   // linker Hang, 
 const DACH_LICHT = { grund: 'r', hell: 'o', dunkel: 'R' };      // rechter Hang im Licht
 const FORUM3_BANNER = { x: 54, y: 59, b: 20, h: 20 };
 
-function forum3(c, info) {
+function forum3(c, info, stufe = 3) {
   const zf = info.zufall;
   const toene = new Map();                                           // je Ziegel eine feste Zufallszahl
   const ton = nr => { let v = toene.get(nr); if (v === undefined) { v = zf(); toene.set(nr, v); } return v; };
@@ -1153,7 +1153,7 @@ function forum3(c, info) {
     for (let xx = x0 + 8 + i * 6; xx < x0 + b - 2; xx += 17) re(c, xx, y0 + 3, 1, 2, '5');
   }
   /* sechs Marmorsäulen mit goldenen Kapitellen */
-  for (const m of FORUM_SAEULEN) saeule(c, m - 4, 64, 49, 8, SAEULE_MARMOR, true);
+  for (const m of stufe >= 7 ? FORUM_SAEULEN_ACHT : FORUM_SAEULEN) saeule(c, m - 4, 64, 49, 8, SAEULE_MARMOR, true);
   /* Gebälk mit Fries */
   re(c, 1, 54, 126, 11, 'k');
   re(c, 2, 55, 124, 5, 'W'); re(c, 2, 59, 124, 1, '4');
@@ -1191,9 +1191,95 @@ function forum3(c, info) {
 }
 
 const FORUM_BANNER = { emblem: ADLER, ex: 4, ey: 4 };
+const FORUM_MAX_BILD = 8;
 
 function forumStufe(stufe, variante) {
-  return Math.max(1, Math.min(3, Math.max(Number(stufe) || 1, Number(String(variante || '').slice(1)) || 1)));
+  return Math.max(1, Math.min(FORUM_MAX_BILD, Math.max(Number(stufe) || 1, Number(String(variante || '').slice(1)) || 1)));
+}
+
+/* Stufe 4 bis 8: der Tempel der Stufe 3 wird Stufe für Stufe prächtiger (alles kommt zur Stufe davor dazu).
+     4  zwei Marmorstatuen mit goldenen Speeren zwischen den äußeren Säulen
+     5  Giebelschmuck: goldene liegende Figuren neben dem Kranz, große goldene Akrotere auf den Ecken
+     6  zwei Fahnenmasten auf dem Dach (Fahnen wehen, siehe animation)
+     7  acht statt sechs Säulen, vergoldeter First, goldene Stirnziegel an der Traufe
+     8  goldene Siegesgöttin auf der Giebelspitze, Adler auf dem First, Lorbeergirlanden, roter Teppich auf der Treppe */
+const FORUM_SAEULEN_ACHT = [8, 21, 34, 47, 81, 94, 107, 120];
+const FORUM_STATUEN = [5, 109];                         // linke Kante der Statuen (Stufe 4), vor den äußeren Säulen
+const FORUM_MASTEN = [{ mx: 18, fuss: 12, y: -34 }, { mx: 108, fuss: 12, y: -34 }];   // Stufe 6: Mast, Fahne rechts oben daran
+const LIEGEND = [   // goldene liegende Figur im Giebelfeld (Stufe 5), schaut zur Mitte
+  '.....kk.........', '....kaak..kkkkk.', 'kkkkkaakkkaaaaak', 'kaaaaaaaaaaAAAak', 'kAAaaaaaaaaaaaak', '.kkkkkkkkkkkkkk.'
+];
+const AKROTER = [
+  '...kk...', '..kaak..', '.kawaak.', '.kaaaak.', 'kaakkaak', 'kakaakak', 'kaaaaaak', '.kaAAak.', '..kaak..', '.kkAAkk.', '.kAAAAk.', 'kkkkkkkk'
+];
+
+/** Bronzestatue (grüne Patina) mit goldenem Speer und rotem Schild auf einem Marmorsockel. x, y = linke obere Ecke
+    (14 breit, 34 hoch). Grün hebt sich vom Marmor ab. */
+function forumStatue(c, x, y, spiegeln) {
+  const X = (a, w) => spiegeln ? x + 13 - a - w + 1 : x + a;
+  const teile = [[5, 1, 4, 5], [3, 6, 8, 13], [10, 2, 2, 7], [4, 19, 6, 4]];
+  for (const [a, b, w, h] of teile) re(c, X(a, w) - 1, y + b - 1, w + 2, h + 2, 'k');
+  re(c, X(5, 4), y + 1, 4, 5, 'L'); re(c, X(5, 4), y + 1, 4, 1, 'O');                           // Kopf mit Helm
+  re(c, X(3, 8), y + 6, 8, 13, 'O'); re(c, X(3, 2), y + 6, 2, 13, '7'); re(c, X(9, 2), y + 6, 2, 13, 'L');
+  re(c, X(5, 1), y + 9, 1, 9, '7'); re(c, X(7, 1), y + 10, 1, 8, '7'); re(c, X(3, 8), y + 12, 8, 1, '7');   // Falten, Gürtel
+  re(c, X(10, 2), y + 2, 2, 7, 'L'); re(c, X(4, 6), y + 19, 6, 4, '7');
+  re(c, X(12, 1), y - 4, 1, 26, 'A'); re(c, X(12, 1), y - 5, 1, 2, 'w');                         // Speer
+  kasten(c, X(1, 5), y + 9, 5, 9, 'm'); re(c, X(2, 3), y + 12, 3, 2, 'a');                      // Schild
+  kasten(c, x - 1, y + 23, 16, 11, '4'); re(c, x, y + 24, 14, 2, 'W'); re(c, x, y + 31, 14, 2, '5'); re(c, x + 4, y + 27, 6, 2, 'a');
+}
+
+function forumPracht(c, info, stufe) {
+  if (stufe >= 4) FORUM_STATUEN.forEach((sx, i) => forumStatue(c, sx, 86, i === 1));
+  if (stufe >= 5) {
+    spr(c, LIEGEND, 34, 43); spr(c, LIEGEND, 78, 43, { spiegeln: true });
+    spr(c, AKROTER, -3, 38); spr(c, AKROTER, 123, 38);
+    re(c, 1, 51, 126, 1, 'a');                                                       // goldene Leiste am Gesims
+  }
+  if (stufe >= 6) for (const m of FORUM_MASTEN) {
+    re(c, m.mx - 1, m.y - 3, 3, m.fuss - m.y + 3, 'k'); re(c, m.mx, m.y - 2, 1, m.fuss - m.y + 1, 'b'); re(c, m.mx, m.y - 2, 1, 12, 'e');
+    re(c, m.mx - 2, m.y - 6, 5, 4, 'k'); re(c, m.mx - 1, m.y - 5, 3, 2, 'a');
+    re(c, m.mx - 3, m.fuss - 1, 7, 3, 'k'); re(c, m.mx - 2, m.fuss, 5, 1, 's');
+    fahne(c, m.mx + 2, m.y, 16, 10, null);
+  }
+  if (stufe >= 7) {
+    re(c, 63, -41, 2, 54, 'a'); re(c, 63, -41, 1, 54, 'w');                          // vergoldeter First
+    for (let yy = -37; yy < 13; yy += 7) re(c, 63, yy, 2, 1, 'A');
+    for (let xx = 2; xx < 126; xx += 8) { re(c, xx, 47, 3, 3, 'k'); re(c, xx + 1, 48, 1, 2, 'a'); }   // Stirnziegel
+  }
+  if (stufe >= 8) {
+    /* roter Teppich die Treppe hinab */
+    re(c, 55, 112, 18, 16, 'k'); re(c, 56, 112, 16, 15, 'm'); re(c, 56, 112, 2, 15, 'M');
+    re(c, 57, 112, 1, 15, 'a'); re(c, 70, 112, 1, 15, 'a');
+    for (const yy of [117, 122]) re(c, 56, yy, 16, 1, 'M');
+    /* Lorbeergirlanden unter dem Gebälk */
+    const s8 = FORUM_SAEULEN_ACHT;
+    for (let i = 0; i + 1 < s8.length; i++) {
+      if (i === 3) continue;                                                         // über dem Tor das Feldzeichen
+      const a = s8[i] + 1, b = s8[i + 1];
+      for (let x = a; x < b; x++) {
+        const d = Math.round(Math.sin(Math.PI * (x - a + 0.5) / (b - a)) * 5);
+        re(c, x, 64 + d, 1, 4, 'k'); re(c, x, 65 + d, 1, 2, (x + d) % 3 ? 'g' : 'h'); if (x % 3 === 0) re(c, x, 66 + d, 1, 1, 'G');
+      }
+      re(c, a - 1, 63, 2, 4, 'm');
+    }
+    /* goldene Siegesgöttin auf der Giebelspitze: Flügel schräg nach oben, Kranz hoch erhoben */
+    re(c, 60, 13, 8, 9, 'k'); re(c, 61, 14, 6, 7, 'A');                                    // Sockel statt der kleinen Zier
+    for (let k = 0; k < 7; k++) {
+      const hoch = 10 - k, y0 = 1 - k;
+      re(c, 59 - k - 1, y0 - 1, 1, hoch + 2, 'k'); re(c, 69 + k, y0 - 1, 1, hoch + 2, 'k');
+      re(c, 59 - k, y0 - 1, 1, 1, 'k'); re(c, 68 + k, y0 - 1, 1, 1, 'k');
+      re(c, 59 - k, y0, 1, hoch, 'A'); re(c, 68 + k, y0, 1, hoch, 'a');
+      if (k % 2) { re(c, 59 - k, y0 + hoch - 2, 1, 1, 'Y'); re(c, 68 + k, y0 + 1, 1, 1, 'w'); }
+    }
+    for (const [a2, b2, w, h] of [[61, -3, 6, 5], [60, 2, 8, 12]]) re(c, a2 - 1, b2 - 1, w + 2, h + 2, 'k');
+    re(c, 61, -3, 6, 5, 'a'); re(c, 64, -2, 2, 1, 'w');
+    re(c, 60, 2, 8, 12, 'a'); re(c, 60, 2, 2, 12, 'A'); re(c, 65, 4, 1, 9, 'w');
+    re(c, 66, -9, 2, 7, 'k'); re(c, 67, -8, 1, 6, 'a');                                     // erhobener Arm
+    spr(c, ['.kkkk.', 'kaaaak', 'ka..ak', 'kaaaak', '.kkkk.'], 64, -14);                 // Kranz
+    /* goldener Adler auf dem First */
+    re(c, 60, -45, 8, 4, 'k'); re(c, 61, -44, 6, 2, 'A');
+    re(c, 57, -54, 14, 10, 'k'); spr(c, ADLER, 58, -53);
+  }
 }
 
 /* =====================================================================================
@@ -1258,16 +1344,17 @@ registriereGebaeude('kaserne', {
 });
 
 registriereGebaeude('forum', {
-  hoehe: 44, rand: 8,
+  hoehe: 58, rand: 8,                                 // Stufe 8: Adler auf dem First reicht bis 54 über die Grundfläche
   /* Die Stufe des Forums steht im Spielstand bei z.forum.stufe; das Gebäude selbst muss sie nicht kennen. */
   variante(geb, z) { return 's' + forumStufe(geb.stufe, 's' + (z?.forum?.stufe || 1)); },
   zeichne(c, info) {
     const stufe = forumStufe(info.stufe, info.variante);
-    if (stufe === 3) forum3(c, info); else if (stufe === 2) forum2(c, info); else forum1(c, info);
+    if (stufe >= 3) { forum3(c, info, stufe); forumPracht(c, info, stufe); } else if (stufe === 2) forum2(c, info); else forum1(c, info);
   },
   animation(c, geb, t, z) {
     const stufe = forumStufe(geb.stufe, 's' + (z?.forum?.stufe || 1));
-    if (stufe === 3) {
+    if (stufe >= 6) for (const [i, m] of FORUM_MASTEN.entries()) wehendeFahne(c, m.mx + 2, m.y, 16, 10, t + i * 1.3 + geb.id);
+    if (stufe >= 3) {
       wehendesTuch(c, 'forum3', FORUM3_BANNER.x, FORUM3_BANNER.y, FORUM3_BANNER.b, FORUM3_BANNER.h, t, FORUM_BANNER);
       flamme(c, -3, 94, t, 0);
       flamme(c, 125, 94, t, 3);
@@ -1281,7 +1368,7 @@ registriereGebaeude('forum', {
   },
   licht(geb, z) {
     const stufe = forumStufe(geb.stufe, 's' + (z?.forum?.stufe || 1));
-    if (stufe === 3) return [{ x: 0, y: 97, r: 11 }, { x: 127, y: 97, r: 11 }];
+    if (stufe >= 3) return [{ x: 0, y: 97, r: 11 }, { x: 127, y: 97, r: 11 }];
     if (stufe === 2) return [{ x: 21, y: 96, r: 10 }, { x: 107, y: 96, r: 10 }, { x: 32, y: 46, r: 9 }, { x: 64, y: 46, r: 9 }, { x: 96, y: 46, r: 9 }];
     return [{ x: 37, y: 88, r: 12 }, { x: 90, y: 88, r: 12 }, { x: 34, y: 106, r: 11 }];
   }
