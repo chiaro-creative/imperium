@@ -12,6 +12,7 @@ import { EINHEITEN } from '../src/daten/einheiten.js';
 import { FORUM_MAX } from '../src/daten/forum.js';
 import { AUFTRAEGE } from '../src/daten/auftraege.js';
 import { richteWeltEin } from '../src/welt/welt.js';
+import { stand as rivaleStand } from '../src/welt/rivale.js';
 import { text, hatText } from '../src/texte.js';
 import {
   HINWEISE, HINWEIS_PAUSE, naechsterHinweis, merkeHinweis, hinweisStand, hinweisGesehen, aufstiegInhalt, AUFSTIEG,
@@ -57,8 +58,13 @@ test('Hinweise: jeder hat ein bis drei Blasen, alle Texte da, keine Platzhalter 
   const weide = erzeugeGebaeude(z, 'weide', 18, 10, 'aktiv');
   const lagen = {
     'kampf-gruppen': { ort: 'kampf', kampfVor: true, kampfSprung: true },
-    planer: { ort: 'welt', weltModus: 'volk', planerKnopf: true, spaeherKnopf: true, feldzugFertig: true }
+    planer: { ort: 'welt', weltModus: 'volk', planerKnopf: true, spaeherKnopf: true, feldzugFertig: true },
+    gunst: { ort: 'welt', weltModus: 'volk', gunstTeil: true },                 // Diplomatie (KONZEPT 14.1)
+    rivale: { ort: 'welt', weltModus: 'volk' }                                  // Rivale (KONZEPT 14.2)
   };
+  const rv = rivaleStand(z);                                                    // der Rivale hat sein erstes Volk
+  const opfer = (z.welt.voelker[rv.volk] && Object.keys(z.welt.voelker).find(id => id !== rv.volk && z.welt.voelker[id].haltung !== 'tribut'));
+  z.welt.voelker[opfer].herr = rv.volk;
   for (const h of HINWEISE) {
     if (h.id === 'wahl') {
       for (const g of [schmied, mine, weide]) {

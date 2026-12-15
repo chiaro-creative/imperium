@@ -6,11 +6,11 @@ Leitsatz: zeigen, wenn es dran ist – kurz, einmal, am Ort. Höchstens drei Bla
 
 - `HINWEISE` – Liste in Rangfolge. Jeder Eintrag: `{ id, amOrt?, hoch?, auchWelt?, eilig?, wann(z, lage), zeilen(z, lage) }`.
   `zeilen` liefert 1–3 Blasen `{ schluessel, werte?, zeigeAuf?, feld? }` (wie die Tutorial-Phasen).
-  - am Ort (kommen, sobald man dort ist): `kampf-gruppen`, `planer`, `wahl`
+  - am Ort (kommen, sobald man dort ist): `kampf-gruppen`, `planer`, `gunst`, `rivale`, `wahl` (`gunst`/`rivale`: doku/diplomatie.md)
   - nach Zustand (nur im Dorf ohne offenes Fenster oder Auswahl): `ueberfall` (auch auf der Karte, wartet nicht), `hafen-baubar`,
     `hafen-fertig`, `werkzeug`, `luxus`, `handel`, `triumphbogen`, `geeint`
 - `naechsterHinweis(z, lage, { seitStart, seitLetztem }, nur?)` → `{ id, hoch, zeilen } | null`.
-  `lage` = `{ ort: 'dorf'|'welt'|'kampf'|'anderes', auswahl, weltModus, planerKnopf, spaeherKnopf, feldzugFertig, kampfVor, kampfSprung }`.
+  `lage` = `{ ort: 'dorf'|'welt'|'kampf'|'anderes', auswahl, weltModus, planerKnopf, spaeherKnopf, gunstTeil, feldzugFertig, kampfVor, kampfSprung }`.
 - Pausen: `HINWEIS_PAUSE = { nachStart, zustand, amOrt }` (ms). Nach dem Laden kommt nichts sofort, zwischen zwei
   Zustands-Hinweisen liegt eine lange Pause – alte Spielstände bekommen sie so einzeln.
 - Vermerk im Spielstand: `z.statistik.bedienung.hinweise = { <id>: 1 }` (`hinweisStand`, `hinweisGesehen`, `merkeHinweis`).

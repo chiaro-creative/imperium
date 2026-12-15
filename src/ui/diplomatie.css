@@ -1,0 +1,75 @@
+/* Diplomatie und Rivale (KONZEPT 14.1, 14.2): Gunst auf der Tafel, Geschenk-Fenster, Rivale in der Kopfzeile.
+   Eigene Datei, damit sich die Bereiche nicht in stil.css begegnen. Nur Farben der Palette (stil.css :root). */
+
+/* ------------------------------------------------------------------ Gunst auf der Tafel eines Volks */
+.hud .gunst-teil { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px 6px; background: var(--perg); border: var(--rand); }
+.hud .gunst-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.hud .gunst-zahl { font-size: 14px; font-variant-numeric: tabular-nums; }
+.hud .gunst-balken {
+  position: relative; height: 12px; overflow: hidden;
+  background: var(--stein-hell); border: 2px solid var(--umriss);
+}
+.hud .gunst-fuell { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--gold); }
+.hud .gunst-balken.reicht .gunst-fuell { background: var(--gruen); }
+.hud .gunst-vor { position: absolute; top: 0; bottom: 0; width: 0; background: var(--leinen); border-left: 1px solid var(--umriss); }
+.hud .gunst-vor[style*="width: 0%"] { border-left: 0; }
+.hud .gunst-marke { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--rot-dunkel); }
+.hud .gunst-knoepfe { display: flex; gap: 6px; }
+.hud .gunst-knoepfe .knopf { flex: 1 1 0; min-height: 44px; padding: 2px 6px; font-size: 14px; justify-content: center; }
+.hud .gunst-knoepfe .knopf .sym { width: 24px; height: 24px; }
+.hud .gunst-grund { margin: 0; }
+
+/* ------------------------------------------------------------------ Geschenk-Fenster (über der Weltkarte) */
+.hud .diplo-ebene { position: absolute; inset: 0; pointer-events: none; z-index: 45; }
+.hud .diplo-ebene:empty { display: none; }
+.hud .fenster-geschenk { max-width: min(640px, 100%); }
+.hud .fenster-geschenk .fenster-inhalt { gap: 5px; padding-top: 4px; }
+.hud .geschenk-kopf { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; }
+.hud .geschenk-kopf .gunst-balken { grid-column: 2; }
+.hud .geschenk-ziel { grid-column: 1 / -1; font-size: 13px; color: var(--text-leise); }
+.hud .geschenk-absage { margin: 0; padding: 3px 8px; font-size: 14px; color: var(--rot-dunkel); background: var(--perg-hell); border-left: 6px solid var(--rot); }
+.hud .geschenk-liste { display: flex; flex-direction: column; gap: 4px; }
+.hud .geschenk-zeile {
+  display: flex; align-items: center; gap: 6px; padding: 1px 6px;
+  background: var(--perg-hell); border: 2px solid var(--perg-schatten);
+}
+.hud .geschenk-zeile.sucht { border-left: 6px solid var(--gruen); }
+.hud .geschenk-zeile.gewaehlt { border-color: var(--umriss); }
+.hud .geschenk-zeile .sym { flex: none; }
+.hud .geschenk-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.hud .geschenk-ware { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .geschenk-klein { font-size: 13px; color: var(--text-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.hud .geschenk-schritt { flex: none; min-width: 44px; min-height: 44px; padding: 2px 4px; font-size: 18px; justify-content: center; }
+.hud .geschenk-menge { flex: none; width: 48px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.hud .geschenk-tun { flex: none; width: 128px; min-height: 44px; padding: 2px 8px; font-size: 14px; justify-content: space-between; }
+.hud .geschenk-plus { font-variant-numeric: tabular-nums; padding-left: 6px; border-left: 1px solid var(--rot-dunkel); }
+.hud .geschenk-plus:empty { display: none; }
+.hud .geschenk-rueck { margin: 0; font-size: 14px; min-height: 1em; }
+.hud .geschenk-rueck:empty { display: none; }
+.hud .geschenk-rueck.gut { color: var(--gruen-dunkel); }
+.hud .geschenk-rueck.schlecht { color: var(--rot-dunkel); }
+.hud .geschenk-hinweis { margin: 0; font-size: 13px; color: var(--text-leise); }
+@media (max-height: 420px) {
+  .hud .geschenk-zeile .sym { width: 24px; height: 24px; }
+  .hud .geschenk-tun { width: 112px; }
+}
+
+/* ------------------------------------------------------------------ Rivale: Kopfzeile der Weltkarte und Tafel */
+.hud .welt-rivale {
+  min-height: 44px; padding: 2px 10px 2px 4px; gap: 6px; font-size: 14px; background: var(--perg);
+  max-width: 40%; overflow: hidden;
+}
+.hud .welt-rivale .rivale-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.hud .welt-rivale.besiegt .rivale-text { color: var(--gruen-dunkel); }
+.hud .rivale-bild {
+  flex: none; display: block; width: 28px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges;
+  background: var(--stein-hell); border: 2px solid var(--umriss);
+}
+.hud .rivale-bild.gross { width: 42px; height: 48px; }
+.hud .rivale-kasten { border-left: 6px solid var(--rot-dunkel); }
+.hud .rivale-tafel-kopf { display: flex; align-items: center; gap: 8px; }
+.hud .rivale-spalte { display: flex; flex-direction: column; min-width: 0; }
+.hud .rivale-name { font-size: 14px; line-height: 1.2; }
+@media (max-width: 720px) {
+  .hud .welt-rivale { max-width: 34%; padding-right: 6px; }
+}

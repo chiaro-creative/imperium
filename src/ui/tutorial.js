@@ -260,7 +260,8 @@ function hinweisLage(z) {
   const w = weltStand();
   if (w && w.offen) {
     return { ort: 'welt', weltModus: w.modus, feldzugFertig: bedienStand(z).feldzug === 'fertig',
-      planerKnopf: !!uiEl.querySelector('.welt-tafel .planer-oeffnen'), spaeherKnopf: !!uiEl.querySelector('.welt-tafel .planer-spaeher-knopf') };
+      planerKnopf: !!uiEl.querySelector('.welt-tafel .planer-oeffnen'), spaeherKnopf: !!uiEl.querySelector('.welt-tafel .planer-spaeher-knopf'),
+      gunstTeil: !!uiEl.querySelector('.welt-tafel .gunst-teil') };     // Diplomatie (ui/diplomatie.js)
   }
   if (ui.menue || ui.modus !== 'normal') return { ort: 'anderes' };
   return { ort: 'dorf', auswahl: ui.auswahl ?? null };

@@ -234,7 +234,8 @@ test('KI: Völker wachsen (gedeckelt), unterwerfen sich gegenseitig, es entstehe
     try { for (let tag = 1; tag <= 240; tag++) { z.zeit.takt = tag * TAKTE_PRO_TAG; taktWelt(z); } } finally { ab(); }
     const info = weltInfo(z);
     assert.ok(info.reiche.length <= WELT.ki.reicheHoechstens);
-    for (const r of info.reiche) assert.ok(r.mitglieder.length - 1 <= WELT.ki.untertanenHoechstens);
+    const rivale = z.welt.rivale && z.welt.rivale.volk;          // der Rivale wächst nach eigenem Plan (KONZEPT 14.2, test/diplomatie.test.js)
+    for (const r of info.reiche) if (r.herr !== rivale) assert.ok(r.mitglieder.length - 1 <= WELT.ki.untertanenHoechstens);
     reicheGesehen += info.reiche.length;
     for (const u of unterworfen) {
       assert.ok(u.tag >= WELT.ki.unterwerfungAbTag);
@@ -242,7 +243,7 @@ test('KI: Völker wachsen (gedeckelt), unterwerfen sich gegenseitig, es entstehe
     }
     for (const v of VOELKER) {
       const s = z.welt.voelker[v.id].staerke;
-      assert.ok(s <= v.staerke * WELT.ki.hoechstFaktor + 0.01, v.id + ' wächst nicht über den Deckel');
+      if (v.id !== rivale) assert.ok(s <= v.staerke * WELT.ki.hoechstFaktor + 0.01, v.id + ' wächst nicht über den Deckel');
     }
     assert.deepEqual(JSON.parse(JSON.stringify(z.welt)), z.welt);
   }

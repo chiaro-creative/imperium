@@ -48,6 +48,9 @@ import { gebaeudeMitte } from '../kern/raster.js';
 import { menge, nimm, gib } from '../dorf/lager.js';
 import { soldaten } from '../dorf/militaer.js';
 import { leuteJe } from '../daten/einheiten.js';
+import { DIPLOMATIE, RIVALE } from '../daten/diplomatie.js';          // KONZEPT 14.1/14.2
+import { taeglichDiplomatie } from './diplomatie.js';
+import { taeglichRivale, rivaleFaellt } from './rivale.js';
 import {
   kaempfe, armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis,
   gruppenWerte, GRUPPEN, SEITEN
@@ -976,7 +979,9 @@ export function beendeGefecht(z, G) {
     v.seiten = neueSeiten(w.saat, f.ziel, v.seitenNr);                           // die Seiten werden neu verteilt …
     v.erkundetBis = 0;                                                           // … und was der Späher sah, gilt nicht mehr
     bericht.seitenNeu = true;
-    for (const u of untertanen(w, f.ziel)) w.voelker[u].herr = null;            // ein besiegter Herr verliert sein Reich
+    const befreit = untertanen(w, f.ziel);
+    for (const u of befreit) w.voelker[u].herr = null;                          // ein besiegter Herr verliert sein Reich
+    rivaleFaellt(z, f.ziel, befreit);                                            // war es der Rivale: Untertanen frei (welt/rivale.js)
     if (alterHerr && w.voelker[alterHerr].haltung !== 'tribut') w.voelker[alterHerr].haltung = 'feindlich';
   } else {
     v.staerke = zwei(v.staerke * Math.max(0.5, k.gegnerAnteil + (1 - k.gegnerAnteil) * 0.5));
@@ -1115,6 +1120,7 @@ function taeglich(z, w, tag) {
   if (tag > 0 && tag % ZEIT.tageProJahreszeit === 0) tribut(z, w);
   loyalitaet(z, w);
   if (tag >= K.unterwerfungAbTag) { unterwerfung(z, w); bedroheTribut(z, w); }
+  taeglichDiplomatie(z); taeglichRivale(z, tag);           // Gunst sinkt, der Rivale wächst (welt/diplomatie.js, welt/rivale.js)
   pruefeGeeint(z, w);
   if (tag >= K.feindlichAbTag) werdenFeindlich(z, w);
   planeUeberfall(z, w, tag);
@@ -1172,7 +1178,9 @@ function unterwerfung(z, w) {
   const frei = VOLK_IDS.filter(id => w.voelker[id].herr === null && w.voelker[id].haltung !== 'tribut');
   const herren = frei.filter(id => untertanen(w, id).length > 0);
   let kandidaten = herren.length >= K.reicheHoechstens ? herren : frei;
-  kandidaten = kandidaten.filter(id => untertanen(w, id).length < K.untertanenHoechstens);
+  const rivale = obj(w.rivale) && !w.rivale.besiegt ? w.rivale.volk : null;     // der Rivale wächst nach Plan (welt/rivale.js) …
+  const hoechstens = rivale ? Math.min(K.untertanenHoechstens, RIVALE.andereReicheHoechstens) : K.untertanenHoechstens;   // … die anderen bleiben klein
+  kandidaten = kandidaten.filter(id => untertanen(w, id).length < hoechstens && id !== rivale);
   if (!kandidaten.length) return;
   /* Angreifer: zufällig, Starke häufiger */
   let summe = 0;
@@ -1186,7 +1194,7 @@ function unterwerfung(z, w) {
   const ziele = [...grenze].filter(id => {
     const v = w.voelker[id];
     return v && id !== angreifer && v.herr === null && v.haltung !== 'tribut' && untertanen(w, id).length === 0
-      && kraft >= v.staerke * K.unterwerfungUeberlegen && !geschuetzt.includes(id);
+      && kraft >= v.staerke * K.unterwerfungUeberlegen && !geschuetzt.includes(id) && id !== rivale;
   }).sort();
   if (!ziele.length) return;
   const ziel = ziele[Math.floor(rnd(w) * ziele.length)];
@@ -1236,6 +1244,7 @@ function werdenFeindlich(z, w) {
   for (const id of grenzVoelker(z)) {
     const v = w.voelker[id];
     if (v.haltung !== 'neutral' || v.staerke * WELT.ueberfall.anteil < vert * K.feindlichUeberlegen) continue;
+    if ((w.diplomatie?.gunst?.[id] || 0) >= DIPLOMATIE.friedenAb) continue;      // wer dich mag, wird nicht feindlich (KONZEPT 14.1)
     if (rnd(w) >= K.feindlichChance) continue;
     v.haltung = 'feindlich';
     bus.melde('volk-feindlich', { volk: id });
