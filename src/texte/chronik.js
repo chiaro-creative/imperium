@@ -13,6 +13,7 @@ export const TEXTE_CHRONIK = {
   'veteranen.davon-veteran': 'davon {zahl} Veteranen',
   'veteranen.davon-erfahren': '{zahl} erfahren',
   'veteranen.davon-nur-erfahren': 'davon {zahl} erfahren',
+  'veteranen.mannschaft-erfahren': '{zahl} der Mannschaft erfahren',   // Planer und Angriffs-Tafel: Rammbock, Katapult
 
   /* ---------- Berichte und Ergebniskarten ---------- */
   'veteranen.gefallen': 'Gefallen: {namen}',

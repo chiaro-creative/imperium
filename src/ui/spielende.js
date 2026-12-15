@@ -56,7 +56,7 @@ export function zeigeSiegbild() {
   const seite = el('div', 'sieg-seite');
   seite.append(el('h2', 'sieg-titel', text('sieg.titel')), el('p', 'sieg-satz', text('sieg.satz')));
   const zahlen = el('dl', 'sieg-zahlen');
-  for (const [name, wert] of [['sieg.tage', s.tage], ['sieg.kaempfe', s.kaempfe], ['sieg.einwohner', s.einwohner], ['sieg.forum', s.forum],
+  for (const [name, wert] of [[s.tage === 1 ? 'sieg.tag' : 'sieg.tage', s.tage], [s.kaempfe === 1 ? 'sieg.kampf' : 'sieg.kaempfe', s.kaempfe],['sieg.einwohner', s.einwohner], ['sieg.forum', s.forum],
     ['sieg.bogen', text(s.bogen ? 'sieg.bogen-ja' : 'sieg.bogen-nein')]]) {
     const z2 = el('div', 'sieg-zahl');
     z2.append(el('dd', '', String(wert)), el('dt', '', text(name)));

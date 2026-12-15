@@ -17,7 +17,9 @@
 .hud .kampf-marke-seite { color: var(--stein-tief); }
 .hud .kampf-marke-wert { font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 .hud .kampf-marke.aus { opacity: .6; }
-.hud .kampf-ereignis { top: calc(var(--oben) + 74px); }
+/* Satz-Band („Vom Wachturm fliegen Pfeile.“) unten über der Knopfreihe: oben stehen die hinteren Reihen der Kämpfer
+   gleich unter dem Kopf, unten liegen meist nur Mauer, Tor und Boden (vorher top: oben + 74px, über den Figuren) */
+.hud .kampf-ereignis { top: auto; bottom: calc(var(--unten) + 70px); }
 
 /* Unten: Rückzug links, Sprung-Knöpfe in der Mitte, Reserve rechts – eine Reihe, die sich nie überlappt */
 .hud .kampf-unten {

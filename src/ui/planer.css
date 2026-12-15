@@ -100,6 +100,8 @@
 .hud .planer-trupp-name > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud .planer-trupp-frei { font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 .hud .planer-trupp-frei.null { color: var(--stein-dunkel); }
+.hud .planer-trupp-rang { font-size: 13px; color: var(--holz); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .planer-trupp-rang:empty { display: none; }
 .hud .planer-stufe { flex: none; width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; box-shadow: 0 2px 0 0 var(--tief); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hud .planer-trupp-zahl { flex: none; width: 30px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
 .hud .planer-alle { flex: none; width: 58px; min-width: 0; min-height: 44px; padding: 0 2px; font-size: 13px; background: var(--perg); box-shadow: 0 2px 0 0 var(--tief); }
@@ -142,12 +144,14 @@
 .hud .planer-los:disabled .knopf-text { color: var(--stein-tief); }
 .hud .planer-los:disabled .sym { opacity: .45; }
 
-/* „mehr ▾“: die Truppenliste hat unten noch Zeilen */
+/* „mehr ▾“: die Truppenliste hat unten noch Zeilen. Ein schmaler Streifen über die ganze Breite am unteren Rand –
+   er deckt nur den unteren Teil der angeschnittenen Zeile, ihr Name bleibt lesbar (vorher ein Knopf über dem Namen). */
 .hud .planer-mehr {
-  position: absolute; left: 0; bottom: 2px; min-height: 30px; min-width: 0; padding: 0 10px;
-  font-size: 13px; background: var(--holz); color: var(--perg-hell); box-shadow: none;
+  position: absolute; left: 0; right: 0; bottom: 1px; min-height: 20px; height: 20px; min-width: 0; padding: 0 10px;
+  justify-content: center; font-size: 13px; line-height: 1; background: var(--perg-schatten); color: var(--text);
+  border: 0; border-top: 2px solid var(--leinen-dunkel); box-shadow: none;
 }
-.hud .planer-mehr::after { content: ''; position: absolute; inset: -8px -4px; }
+.hud .planer-mehr::after { content: ''; position: absolute; left: 0; right: 0; top: -12px; bottom: -12px; }
 .hud .planer-mehr[hidden] { display: none; }
 
 /* kleines Handy: Truppenzeilen und Reiter enger */

@@ -17,6 +17,12 @@ const BEDUERFNISSE = [
   { id: 'luxus', symbol: 'kaese', codes: ['luxus', 'luxus-fehlt'] }
 ];
 
+/* „Brot reicht für 2,5 Tage.“ – bei genau einem Tag in der Einzahl */
+function brotSatz(tage) {
+  const zahl = tage < 10 ? String(Math.floor(tage * 10) / 10).replace('.', ',') : String(Math.floor(tage));
+  return zahl === '1' ? text('fenster.volk-brot-1') : text('fenster.volk-brot', { tage: zahl });
+}
+
 export const VOLK_FENSTER = {
   titel: () => text('fenster.volk'),
   symbol: 'einwohner',
@@ -100,7 +106,7 @@ export const VOLK_FENSTER = {
           }
         }
         let zt = '';
-        if (bl.bd.id === 'essen') zt = zahlen.brotTage == null ? '' : zahlen.brotTage > 0 ? text('fenster.volk-brot', { tage: zahlen.brotTage < 10 ? String(Math.floor(zahlen.brotTage * 10) / 10).replace('.', ',') : Math.floor(zahlen.brotTage) }) : text('fenster.volk-brot-kein');
+        if (bl.bd.id === 'essen') zt = zahlen.brotTage == null ? '' : zahlen.brotTage > 0 ? brotSatz(zahlen.brotTage) : text('fenster.volk-brot-kein');
         if (bl.bd.id === 'sicherheit' && zahlen.sicherheitsBedarf != null) zt = text('fenster.volk-sicherheit-zahl', { ist: Math.round(zahlen.sicherheitsPunkte), soll: Math.round(zahlen.sicherheitsBedarf) });
         setzeText(bl.zahlen, zt);
         setzeVerborgen(bl.zahlen, !zt);

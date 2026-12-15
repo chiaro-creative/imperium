@@ -37,11 +37,11 @@ import { kampfschirmOffen } from './kampfschirm.js';
 import { starteHandel, wegText, handelTeil, zielInhalt, handelSig, schliesseHandel } from './handel.js';
 import { starteSpielende } from './spielende.js';
 import { hatHafen } from '../welt/welt.js';
-import { startePlaner, oeffnePlaner, schliessePlaner, spaeherTeil, spaeherSig } from './planer.js';
+import { startePlaner, oeffnePlaner, schliessePlaner, spaeherTeil, spaeherSig, erfahreneJe, erfahrenText } from './planer.js';
 import { text } from '../texte.js';
 import { WELT } from '../daten/welt.js';
 import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
-import { starteDiplomatie, gunstTeil, gunstSig, haltungText, rivaleKopf, rivaleSig, rivaleTeil, schliesseGeschenk } from './diplomatie.js';
+import { starteDiplomatie, gunstTeil, gunstSig, haltungText, rivaleKopf, rivaleSig, rivaleTeil, schliesseGeschenk, mehrUnten } from './diplomatie.js';
 import { rivaleInfo } from '../welt/rivale.js';
 import { istVerbuendet } from '../welt/diplomatie.js';
 import { istWinter } from '../welt/winter.js';                         // Jahreszeiten (KONZEPT 14.8)
@@ -88,6 +88,7 @@ export function starteWeltschirm(uiEl) {
   kopf.append(zielEl, rivaleKnopf, berichteKnopf, zu);
   tafel = el('div', 'welt-tafel');
   tafel.addEventListener('pointerdown', e => e.stopPropagation());
+  tafel.addEventListener('scroll', () => mehrUnten(tafel), { passive: true });
   schirm.append(leinwand, namenEl, kopf, tafel);
   hud.appendChild(schirm);
 
@@ -151,6 +152,7 @@ function oeffne(auswahl = null) {
   modus = 'volk';
   tafelSig = ''; namenSig = '';
   passeAn(true);
+  if (auswahl) zeigeVolk(auswahl);      // per Adresse, Warnung oder Knopf gewählt: das Volk ins Bild holen, nicht unter Kopf und Tafel
   requestAnimationFrame(zeichne);
   takt();
 }
@@ -358,6 +360,7 @@ function takt() {
   zielInhalt(zielEl, z, tribut, info.voelker.length);
   rivaleKopf(rivaleKnopf, z);
   baueTafel(z, info, u);
+  mehrUnten(tafel);                     // Scroll-Zeichen unten an der Tafel
 }
 
 function zeile(klasse, inhalt) { return el('p', 'welt-zeile ' + (klasse || ''), inhalt); }
@@ -416,6 +419,8 @@ function baueTafel(z, info, u) {
   marken.appendChild(haltung);
   if (herrName) marken.appendChild(el('span', 'welt-marke', TW('karte.untertan', { herr: herrName })));
   tafel.appendChild(marken);
+  /* Drohung eines Reichs gleich unter der Haltung: sie ist eilig und soll ohne Scrollen zu sehen sein */
+  if (v.droht) tafel.appendChild(zeile('warn', TW('karte.droht', { herr: v.droht.name, wann: v.droht.tage <= 0 ? TW('karte.droht-heute') : v.droht.tage === 1 ? TW('karte.droht-morgen') : TW('karte.droht-tage', { zahl: v.droht.tage }) })));
   if (v.eigenheit) tafel.appendChild(zeile('', v.eigenheit));
   tafel.appendChild(zeile('zahl', (rund(v.staerkeVon) === rund(v.staerkeBis) ? TW('karte.staerke-genau', { zahl: rund(v.staerkeVon) }) : TW('karte.staerke', { von: rund(v.staerkeVon), bis: rund(v.staerkeBis) })) + ' · ' + wegText(v)));
   for (const m of v.merkmale || []) {
@@ -425,7 +430,6 @@ function baueTafel(z, info, u) {
   }
   if (v.tribut) tafel.appendChild(zeile('leise', TW('karte.tribut', { waren: warenText(v.tribut) })));
   if (v.haltung === 'tribut' && v.loyalitaet != null) tafel.appendChild(zeile('zahl', TW('karte.loyalitaet', { zahl: Math.round(v.loyalitaet) })));
-  if (v.droht) tafel.appendChild(zeile('warn', TW('karte.droht', { herr: v.droht.name, wann: v.droht.tage <= 0 ? TW('karte.droht-heute') : v.droht.tage === 1 ? TW('karte.droht-morgen') : TW('karte.droht-tage', { zahl: v.droht.tage }) })));
 
   const p = kannAngreifen(z, v.id);
   if (p.ok || p.grund === 'keine-truppen' || p.grund === 'zu-wenig-soldaten') {
@@ -461,6 +465,9 @@ function marschText(tage) { return tage === 1 ? TW('karte.reisetag') : TW('karte
 
 function rund(n) { return Math.round(n || 0); }
 
+/** Satz mit Schlusspunkt: „Gefallen: Kaeso, dazu 3 Soldaten.“ (steht schon ein Zeichen am Ende, bleibt es so) */
+export function mitPunkt(s) { s = String(s || '').trimEnd(); return !s || /[.!?:…]$/.test(s) ? s : s + '.'; }
+
 function tafelEigenes(z, u) {
   const vt = verteidigungInfo(z), sol = soldaten(z);
   const trupp = {}; for (const id of EINHEITEN_IDS) trupp[id] = sol[id] || 0;
@@ -482,13 +489,16 @@ function wert(name, zahl) {
 
 function tafelAngriff(z, v, sol) {
   tafel.append(el('div', 'welt-titel', 'Angriff auf die ' + v.name));
+  for (const id of EINHEITEN_IDS) trupps[id] = Math.max(0, Math.min(sol[id] || 0, trupps[id] || 0));
+  const erfahren = erfahreneJe(z, trupps);              // Veteranen, die mitziehen (KONZEPT 14.5): „davon 3 erfahren“
   for (const id of EINHEITEN_IDS) {
     const max = sol[id] || 0;
     if (!max && !trupps[id]) continue;
-    trupps[id] = Math.max(0, Math.min(max, trupps[id] || 0));
     const reihe = el('div', 'welt-trupp');
     const aendere = d => { trupps[id] = Math.max(0, Math.min(max, (trupps[id] || 0) + d)); tafelSig = ''; takt(); };
-    reihe.append(el('span', 'welt-trupp-name', EINHEITEN[id].name),
+    const name = el('span', 'welt-trupp-name', EINHEITEN[id].name);
+    if (erfahren[id]) name.appendChild(el('small', 'welt-trupp-rang', erfahrenText(id, erfahren[id])));
+    reihe.append(name,
       knopf('welt-stufe', '−', null, () => aendere(-1)),
       el('span', 'welt-trupp-zahl', trupps[id] + ' / ' + max),
       knopf('welt-stufe', '+', null, () => aendere(1)));
@@ -554,11 +564,11 @@ function tafelAngriff(z, v, sol) {
 
 /* ------------------------------------------------------------------ Berichte */
 
-function berichtTitel(b) {
+export function berichtTitel(b) {
   const name = b.volk ? volkDef(b.volk)?.name || b.volk : '';
   if (b.art === 'unterwerfung') return TW('bericht.unterwerfung', { herr: volkDef(b.herr)?.name || b.herr, volk: name });
   if (b.art === 'abfall') return TW('bericht.abfall', { volk: name });
-  return TW('bericht.' + b.art, { volk: name });
+  return TW('bericht.' + b.art, { volk: name, volkDat: name.endsWith('n') ? name : name + 'n' });   // Bündnis, Frieden: Dativ
 }
 
 function tafelBerichte(z) {
@@ -566,7 +576,8 @@ function tafelBerichte(z) {
   const liste = berichte(z);
   if (!liste.length) { tafel.appendChild(zeile('leise', 'Noch ist nichts geschehen.')); return; }
   for (const b of liste.slice(0, 14)) {
-    const k = knopf('welt-bericht' + (b.sieg === false ? ' schlecht' : b.sieg === true ? ' gut' : ''), berichtTitel(b), null, () => { berichtId = b.id; modus = 'bericht'; tafelSig = ''; takt(); });
+    const gut = b.sieg === true || b.art === 'buendnis' || b.art === 'frieden';
+    const k = knopf('welt-bericht' + (b.sieg === false ? ' schlecht' : gut ? ' gut' : ''), berichtTitel(b), null, () => { berichtId = b.id; modus = 'bericht'; tafelSig = ''; takt(); });
     if (b.sieg != null) k.appendChild(el('small', '', b.sieg ? TW('bericht.sieg') : TW('bericht.niederlage')));
     tafel.appendChild(k);
   }
@@ -600,7 +611,8 @@ export function fuelleBericht(ziel, b, ablauf) {
   const gruppen = Object.entries(b.gruppen || {});      /* Verluste je Gruppe (Auftrag Militär), nur wenn es mehrere gab */
   if (gruppen.length > 1) for (const [n, g] of gruppen) fakten.push(TW('bericht.gruppe', { gruppe: TW('gruppe.' + n), seite: TW('seite.' + g.seite), zahl: Object.values(g.verluste || {}).reduce((s, x) => s + x, 0) }));
   if (b.feindlich) fakten.push(TW('bericht.feindlich', { volk: volkName(b.volk) }));
-  for (const f of fakten) danach.appendChild(zeile('', f));
+  if (b.art === 'buendnis' || b.art === 'frieden') fakten.push(TW('bericht.' + b.art + '-satz'));   // Diplomatie (KONZEPT 14.1)
+  for (const f of fakten) danach.appendChild(zeile('', mitPunkt(f)));
 
   const schritte = Array.isArray(b.verlauf) ? b.verlauf : [];
   if (!schritte.length) { ziel.appendChild(danach); return; }

@@ -34,13 +34,14 @@ import { VOELKER } from '../daten/voelker.js';
 import { beginneGefecht, beendeGefecht, schickeArmee, zugewandteSeite, istAngreifbar, beginneUeberfall, beendeUeberfall } from '../welt/welt.js';
 import { gefechtRunde, sendeReserve, zieheZurueck, soldatenIn, leuteIn, reserveAus, rufeMiliz, inDieHaeuser, kannMiliz } from '../welt/kampf.js';
 import { richtungVon } from '../daten/voelker.js';
+import { stand as rivaleStand } from '../welt/rivale.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { text, hatText } from '../texte.js';
 import { ui, setzeUi, beendeModus } from './uizustand.js';
 import { tutorialHaken } from './tutorial-haken.js';
 import { textWelt } from '../welt/texte-welt.js';
 import {
-  neueSzene, szeneStart, szeneSoll, szeneReserve, szeneEreignis, szeneEnde, szeneSchritt, zeichneSzene, szeneStand,
+  neueSzene, szeneStart, szeneSoll, szeneReserve, szeneEreignis, szeneEnde, szeneSchritt, zeichneSzene, szeneStand, szeneVerwundete,
   szeneZiehe, szeneSpringe, szeneZoom, szeneFrontSichtbar, szeneMiliz
 } from '../grafik/kampfszene.js';
 import { el, knopf, setzeText, setzeKlasse } from './dom.js';
@@ -48,6 +49,8 @@ import { warenText } from './format.js';
 import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
 
 const TW = textWelt;
+/* Satz mit Schlusspunkt (wie ui/weltschirm.js mitPunkt) */
+const mitPunkt = s => { s = String(s || '').trimEnd(); return !s || /[.!?:…]$/.test(s) ? s : s + '.'; };
 const RUNDE_S = 10;          // Sekunden je Runde
 const ANLAUF_S = 1.6;        // nach „Angriff“: so lange laufen die Reihen aufeinander zu
 const FINALE_S = 3.4;        // nach dem Ende: Flucht oder Sturm, dann das Ergebnis
@@ -147,6 +150,7 @@ export function starteKampfschirm(uiEl) {
 
 /* Prüfen: stellt Soldaten ins Dorf, schickt sie los und lässt sie sofort ankommen. */
 function pruefKampf(param) {
+  rivaleStand(spiel.z);        // den Rivalen festlegen, bevor der Kampf den Zufall der Welt weiterdreht (sonst ein anderer als ohne &kampf)
   const z = spiel.z, zahl = (name, sonst) => param.has(name) ? Math.max(0, Number(param.get(name)) || 0) : sonst;
   const trupps = { wache: zahl('wachen', 9), bogenschuetze: zahl('bogen', 0), speertraeger: zahl('speer', 0),
     legionaer: zahl('legio', 0), reiter: zahl('reiter', 0), rammbock: zahl('ramm', 0), katapult: zahl('katapult', 0) };
@@ -349,10 +353,18 @@ function beende() {
   K.phase = 'finale'; K.zeit = 0;
   knopfReserve.hidden = knopfRueckzug.hidden = true;
   knopfRueckzug.classList.remove('sicher');
+  setzeText(rundeEl, TW('kampfbild.vorbei'));        // nicht weiter „Runde x von 4“
   aktualisiereKopf(1);
   szeneEnde(K.S, K.ausgang);
   zeigeEreignis(TW('ereignis.' + (K.ausgang === 'sieg' ? 'gegner-flieht' : 'rueckzug')));
   K.bericht = beendeGefecht(spiel.z, G);
+  /* W13: von den umgefallenen Figuren bleiben nur so viele liegen, wie Soldaten gefallen sind – der Rest humpelt heim */
+  const tot = {};
+  for (const n in (K.bericht && K.bericht.gruppen) || {}) {
+    const g = K.bericht.gruppen[n], fig = K.S.gruppen[n]?.figuren || 0, alle = soldatenIn(g.trupps || {});
+    tot[n] = alle > 0 ? Math.round(fig * Math.min(1, soldatenIn(g.verluste || {}) / alle)) : 0;
+  }
+  szeneVerwundete(K.S, 'e', tot);
 }
 
 function zeigeErgebnis() {
@@ -372,7 +384,7 @@ function zeigeErgebnis() {
     karte.append(el('p', 'kampf-zeile leise', TW('kampfbild.je-gruppe', { liste })));
   }
   if (b.reserveZahl > 0 && b.reserve !== 'da') karte.append(el('p', 'kampf-zeile', TW('kampf.reserve-unversehrt')));
-  if (b.beute && Object.keys(b.beute).length) karte.append(el('p', 'kampf-zeile gut', TW('bericht.beute', { waren: warenText(b.beute) })));
+  if (b.beute && Object.keys(b.beute).length) karte.append(el('p', 'kampf-zeile gut', mitPunkt(TW('bericht.beute', { waren: warenText(b.beute) }))));
   karte.append(knopf('knopf-haupt kampf-los', TW('kampf.heim'), 'ok', schliesse));
   karte.hidden = false;
   ereignisEl.hidden = true;
@@ -584,9 +596,14 @@ function beendeVerteidigung() {
   K.phase = 'finale'; K.zeit = 0;
   knopfReserve.hidden = knopfRueckzug.hidden = true;
   knopfRueckzug.classList.remove('sicher');
+  setzeText(rundeEl, TW('kampfbild.vorbei'));        // nicht weiter „Runde x von 4“
   aktualisiereKopf(1);
   K.bericht = beendeUeberfall(spiel.z, G);
   szeneEnde(K.S, K.ausgang, { brennt: (K.bericht && K.bericht.beschaedigt) || [] });
+  /* W13: wie beim Feldzug – liegen bleiben nur die Toten, Verwundete stehen auf und gehen ins Dorf */
+  const eigene = K.S.einheiten.filter(u => u.seite === 'g' && u.rolle !== 'volk' && !u.belagerung).length;
+  const alle = (G.vert && G.vert.soldatenZahl) || 0;
+  szeneVerwundete(K.S, 'g', { alle: alle > 0 ? Math.round(eigene * Math.min(1, soldatenIn((K.bericht && K.bericht.verluste) || {}) / alle)) : 0 });
   zeigeEreignis(T('ueberfall.ende.' + K.ausgang));
 }
 
@@ -617,11 +634,11 @@ function zeigeUeberfallErgebnis() {
     /* höchstens fünf Waren (die größten Mengen), der Rest als Zahl – sonst wird die Karte zu lang */
     const liste = Object.entries(b.gepluendert).sort((a, c) => c[1] - a[1]);
     const waren = warenText(Object.fromEntries(liste.slice(0, 5))) + (liste.length > 6 ? T('ueberfall.weitere', { zahl: liste.length - 5 }) : liste.length === 6 ? T('ueberfall.weitere-1') : '');
-    karte.append(el('p', 'kampf-zeile schlecht', TW('bericht.gepluendert', { waren })));
+    karte.append(el('p', 'kampf-zeile schlecht', mitPunkt(TW('bericht.gepluendert', { waren }))));
   }
   if (b.beschaedigt && b.beschaedigt.length) karte.append(el('p', 'kampf-zeile schlecht', T('ueberfall.beschaedigt', { liste: gebaeudeListe(b.beschaedigt) })));
-  if (b.ernteVerloren && b.ernteVerloren.length) karte.append(el('p', 'kampf-zeile', TW('bericht.ernte-verloren', { zahl: b.ernteVerloren.length })));
-  if (b.beute && Object.keys(b.beute).length) karte.append(el('p', 'kampf-zeile gut', TW('bericht.beute', { waren: warenText(b.beute) })));
+  if (b.ernteVerloren && b.ernteVerloren.length) karte.append(el('p', 'kampf-zeile', mitPunkt(TW('bericht.ernte-verloren', { zahl: b.ernteVerloren.length }))));
+  if (b.beute && Object.keys(b.beute).length) karte.append(el('p', 'kampf-zeile gut', mitPunkt(TW('bericht.beute', { waren: warenText(b.beute) }))));
   if (b.befehle && b.befehle.mauer) karte.append(el('p', 'kampf-zeile leise', T('ueberfall.kosten-mauer', { zahl: b.miliz ? b.miliz.leute : L.miliz.leute })));
   if (b.befehle && b.befehle.haeuser) karte.append(el('p', 'kampf-zeile leise', T('ueberfall.kosten-haeuser')));
   karte.append(knopf('knopf-haupt kampf-los', T('ueberfall.heim'), 'ok', schliesse));
@@ -632,6 +649,7 @@ function zeigeUeberfallErgebnis() {
 /* Prüfen: baut einen Mauerring (Kachel 12 … 39, je Seite ein Tor in der Mitte) um das Prüfdorf, stellt Soldaten,
    Türme, eine Balliste und Fallen an die Seite der Angreifer und lässt den Überfall in drei Takten ankommen. */
 function pruefUeberfall(param) {
+  rivaleStand(spiel.z);        // wie pruefKampf: derselbe Rivale wie ohne &ueberfall
   const z = spiel.z, zahl = (name, sonst) => param.has(name) ? Math.max(0, Number(param.get(name)) || 0) : sonst;
   const volk = z.welt.voelker[param.get('ueberfall')] ? param.get('ueberfall') : 'gallier';
   const richtung = SEITE_VON[param.get('richtung')] ? param.get('richtung') : richtungVon(volk);

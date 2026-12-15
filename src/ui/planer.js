@@ -33,6 +33,8 @@ import { el, knopf, setzeText, setzeKlasse, setzeVerborgen } from './dom.js';
 import { warenText, uhrText } from './format.js';
 import { melde } from './meldungen.js';
 import { tageText, wegText } from './handel.js';
+import { rangVon } from '../dorf/veteranen.js';
+import { text } from '../texte.js';
 
 const T = textWelt;
 const kopie = x => JSON.parse(JSON.stringify(x));
@@ -271,6 +273,33 @@ export function planGruende(z, volk, plan, vorschau = vorschauAngriff(z, volk, {
   return liste.slice(0, 4).map(({ art, text }) => ({ art, text }));
 }
 
+/** Veteranen (KONZEPT 14.5) für Tafel und Planer: Wie viele der Leute, die mit diesen Truppen losmarschieren würden,
+    haben einen Rang (erfahren oder Veteran)? Dieselbe Wahl wie welt/welt.js holeSoldaten und
+    dorf/veteranen.js erfahrungFuerTrupps (die zuletzt Gekommenen zuerst) – so passt die Zahl zur Stärke in der Vorschau.
+    → { einheit: Zahl der Leute mit Rang } (nur Einheiten mit mindestens einem) */
+export function erfahreneJe(z, trupps) {
+  const aus = {};
+  const leute = z && Array.isArray(z.einwohner) ? z.einwohner : [];
+  for (const id in trupps || {}) {
+    const soll = Math.max(0, Math.floor(trupps[id] || 0)) * leuteJe(id);
+    let n = 0, rang = 0;
+    for (let i = leute.length - 1; i >= 0 && n < soll; i--) {
+      const e = leute[i];
+      if (!e || e.rolle !== 'soldat' || e.einheit !== id || e.fort) continue;
+      n++;
+      if (rangVon(e)) rang++;
+    }
+    if (rang) aus[id] = rang;
+  }
+  return aus;
+}
+
+/** Kurzes Wort dazu: „davon 3 erfahren“ (bei Rammbock und Katapult: „2 der Mannschaft erfahren“), sonst ''. */
+export function erfahrenText(id, zahl) {
+  if (!(zahl > 0)) return '';
+  return leuteJe(id) > 1 ? text('veteranen.mannschaft-erfahren', { zahl }) : text('veteranen.davon-nur-erfahren', { zahl });
+}
+
 /** Wie steht es mit dem Späher zu diesem Volk?
     → { art: 'unterwegs' | 'erkundet' | 'bereit' | 'nein' | null, text, preis?, grund? } (null = nichts zeigen) */
 export function spaeherLage(z, volk) {
@@ -478,7 +507,8 @@ function baueZeilen(z, da) {
     const reihe = el('div', 'planer-trupp');
     const name = el('span', 'planer-trupp-name');
     const frei = el('span', 'planer-trupp-frei');
-    name.append(el('span', '', EINHEITEN[id].name), frei);
+    const rang = el('span', 'planer-trupp-rang');          // Veteranen: „davon 3 erfahren“ (im ganzen Heer)
+    name.append(el('span', '', EINHEITEN[id].name), frei, rang);
     const minus = knopf('planer-stufe', '−', null, null), plus = knopf('planer-stufe', '+', null, null);
     minus.setAttribute('aria-label', EINHEITEN[id].name + ' weniger');
     plus.setAttribute('aria-label', EINHEITEN[id].name + ' mehr');
@@ -493,7 +523,7 @@ function baueZeilen(z, da) {
     });
     reihe.append(name, minus, zahl, plus, alle);
     o.truppen.appendChild(reihe);
-    o.zeilen[id] = { frei, zahl, minus, plus, alle };
+    o.zeilen[id] = { frei, rang, zahl, minus, plus, alle };
   }
 }
 
@@ -573,7 +603,11 @@ export function aktualisiere() {
   /* Truppen der gewählten Gruppe */
   baueZeilen(z, da);
   const ga = g[o.aktiv];
+  const heer = {};
+  for (const n of GRUPPEN) for (const id in g[n].trupps) heer[id] = (heer[id] || 0) + g[n].trupps[id];
+  const erfahren = erfahreneJe(z, heer);                  // Veteranen, die mit diesem Plan mitziehen (KONZEPT 14.5)
   for (const id in o.zeilen || {}) {
+    setzeText(o.zeilen[id].rang, erfahrenText(id, erfahren[id]));
     const zl = o.zeilen[id], n = ga.trupps[id] || 0, fr = frei(o.plan, da, id), mehr = nochMoeglich(o.plan, da, o.aktiv, id);
     const imHaupt = o.aktiv !== 'haupt' ? g.haupt.trupps[id] || 0 : 0;
     setzeText(zl.zahl, String(n));

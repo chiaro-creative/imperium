@@ -809,7 +809,8 @@
 .hud .welt-wert-zahl { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .hud .welt-wert-name { font-size: 12px; color: var(--text-leise); }
 .hud .welt-trupp { display: flex; align-items: center; gap: 6px; }
-.hud .welt-trupp-name { flex: 1 1 auto; font-size: 14px; }
+.hud .welt-trupp-name { flex: 1 1 auto; min-width: 0; font-size: 14px; display: flex; flex-direction: column; line-height: 1.2; }
+.hud .welt-trupp-rang { font-size: 13px; color: var(--holz); }      /* Veteranen: „davon 3 erfahren“ */
 .hud .welt-trupp-zahl { min-width: 52px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
 .hud .welt-stufe { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
 .hud .welt-formen { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -824,7 +825,15 @@
 .hud .welt-form.aktiv { background: var(--tief); color: var(--perg-hell); }
 .hud .welt-form.aktiv .knopf-text { color: var(--perg-hell); }
 /* „Zurück“ und „Losmarschieren“ bleiben unten stehen, auch wenn die Tafel rollt (am Handy passt der Angriff nicht ganz hinein) */
-.hud .welt-knoepfe { display: flex; gap: 6px; position: sticky; bottom: 0; padding-top: 6px; background: var(--perg-hell); z-index: 1; }
+/* klebt bis an den unteren Rand der Tafel (ihr Innenabstand ist 10px) – sonst schaut darunter ein Streifen Formationen hervor */
+.hud .welt-knoepfe { display: flex; gap: 6px; position: sticky; bottom: -10px; margin-bottom: -10px; padding: 6px 0 10px; background: var(--perg-hell); z-index: 1; }
+/* Scroll-Zeichen (ui/diplomatie.js mehrUnten): unten ist noch etwas versteckt → schlichter Streifen am unteren Rand */
+.hud .welt-tafel.mehr-unten::after {
+  content: ''; flex: none; position: sticky; bottom: -10px; z-index: 1;
+  margin: 0 -10px -10px; height: 5px; background: var(--perg-schatten); border-top: 2px solid var(--leinen-dunkel);
+}
+.hud .welt-tafel:has(> .welt-knoepfe)::after { display: none; }
+.hud .welt-tafel.mehr-unten .welt-knoepfe { box-shadow: 0 -5px 0 0 var(--perg-schatten), 0 -7px 0 0 var(--leinen-dunkel); }
 .hud .welt-knoepfe .knopf { flex: 1 1 0; min-height: 44px; }
 .hud .welt-knoepfe .knopf:first-child:not(:only-child) { flex: 0 0 auto; padding: 0 12px; }
 .hud .welt-knoepfe .knopf-haupt { padding-left: 4px; padding-right: 6px; }
@@ -941,7 +950,8 @@
 }
 .hud .kampf-karte[hidden] { display: none; }
 .hud .kampf-titel { font-size: 20px; line-height: 1.2; }
-.hud .kampf-karte.sieg .kampf-titel { color: var(--rot); }
+.hud .kampf-karte.sieg .kampf-titel { color: var(--gruen-dunkel); }          /* Sieg / Gehalten: ruhig und gut */
+.hud .kampf-karte.niederlage .kampf-titel { color: var(--rot); }            /* Niederlage / Geplündert: rot */
 .hud .kampf-zeile { margin: 0; font-size: 14px; line-height: 1.35; }
 .hud .kampf-zeile.leise { font-size: 13px; color: var(--stein-tief); }
 .hud .kampf-los { align-self: flex-end; min-height: 46px; padding: 4px 22px; margin-top: 4px; font-size: 16px; }
