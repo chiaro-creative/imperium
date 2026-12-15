@@ -11,7 +11,7 @@ import { warenName } from './format.js';
 const BEDUERFNISSE = [
   { id: 'essen', codes: ['essen-gut', 'essen-knapp', 'essen-fehlt', 'nur-getreide', 'nur-fisch', 'wein', 'oel', 'winter'] },
   { id: 'sicherheit', codes: ['sicher', 'unsicher', 'keine-mauer'] },
-  { id: 'vergnuegen', codes: ['vergnuegen-gut', 'vergnuegen-fehlt', 'haeuser-ohne-vergnuegen', 'deko', 'ohne-ware'] },
+  { id: 'vergnuegen', codes: ['vergnuegen-gut', 'vergnuegen-fehlt', 'haeuser-ohne-vergnuegen', 'taverne-ohne-wirt', 'deko', 'ohne-ware'] },
   /* Dorf-Ausbau: Luxus (Käse, Garum, Duftöl) kommt obendrauf – Zahl „+8“, Balken bis VOLK.luxus.hoechstens */
   { id: 'luxus', symbol: 'kaese', codes: ['luxus', 'luxus-fehlt'] }
 ];

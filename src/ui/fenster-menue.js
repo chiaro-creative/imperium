@@ -99,7 +99,7 @@ export const MENUE_FENSTER = {
     neu.appendChild(reihe3);
 
     /* Fünfmal schnell auf die Fußzeile tippen: Entwicklerwerkzeug an/aus */
-    const fuss = el('p', 'fenster-fuss', 'Imperium · Meilenstein 1');
+    const fuss = el('p', 'fenster-fuss', 'Imperium');
     let tipps = [];
     fuss.style.pointerEvents = 'auto';
     fuss.addEventListener('click', () => {
