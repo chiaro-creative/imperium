@@ -560,6 +560,124 @@ export const KARTEN = {
     '................'
   ],
 
+  /* ----- Waren ab Forum 4 (Grafik der Betriebe, 15.12.2026) ----- */
+
+  werkzeug: [ // Hammer und Zange gekreuzt
+    '................',
+    '........IIiiW...',
+    '..EEI..EIIiiii..',
+    '..E....EIIiiii..',
+    '.EE....EIIiiii..',
+    '.EEIIEI.IIIII...',
+    '.EEE..kI.bH.....',
+    '....EI.ibH......',
+    '.....EIbHI......',
+    '......bH.EI.....',
+    '.....bHEI.EI....',
+    '....bH..EI.EI...',
+    '...bH....EI.EI..',
+    '..bH......EI....',
+    '...........EI...',
+    '................'
+  ],
+
+  milch: [ // Kanne, oben weiße Milch, ein Tropfen
+    '................',
+    '.....qqqqqq.....',
+    '.....IWWWWi.....',
+    '......IiiW......',
+    '......IiiW......',
+    '.....IiiiiW.....',
+    '..E.IIiiiiiW....',
+    '.E..IIiiWiiW....',
+    '.E..IIiiWiiW....',
+    '.E..EEEEEEEI....',
+    '..E.IIiiiiiW....',
+    '....IIiiiiiW.W..',
+    '....IIiiiiiW.W..',
+    '....EIIIIII..W..',
+    '............00..',
+    '................'
+  ],
+
+  kaese: [ // Laib, vorn rechts ein Stück herausgeschnitten
+    '................',
+    '................',
+    '................',
+    '......yyyy......',
+    '...yywwwwwwyy...',
+    '..ywwwwwwwwwwy..',
+    '.wwwwwwApppppp..',
+    '.AwwwwwAwwwwww..',
+    '.AAwwwwAwppYp...',
+    '.AAYYywAwpppp...',
+    '.AAYYyyAwpYpY...',
+    '.AAYYyyAwpppp...',
+    '..AYYyyyAAAAAA..',
+    '...AAAyy........',
+    '......AA........',
+    '................'
+  ],
+
+  fisch: [ // Fisch mit Schwanzflosse links
+    '................',
+    '................',
+    '................',
+    '........UU......',
+    '.C.....UUU......',
+    '.CC....CCCC.....',
+    '..Cc.CCCCCICC...',
+    '...cccllllIkWi..',
+    '...ciiiiiiIiii..',
+    '..CciiiiiiIiiIk.',
+    '.CC..WWWWWWWW...',
+    '.C.....IIWW.....',
+    '................',
+    '................',
+    '................',
+    '................'
+  ],
+
+  garum: [ // schlanke dunkle Amphore mit Korken und rotem Stempel
+    '................',
+    '......TPPw......',
+    '......NnbB......',
+    '....b.Nnbe.e....',
+    '....b.Nnbe.e....',
+    '....bbNnbeee....',
+    '.....NnnbeB.....',
+    '.....NnnbeB.....',
+    '.....MmmmmM.....',
+    '.....NnnbeB.....',
+    '.....NnnbeB.....',
+    '......NnbB......',
+    '......NnbB......',
+    '.......Nb.......',
+    '.......N........',
+    '................'
+  ],
+
+  duftoel: [ // rundes Fläschchen mit rosa Öl und eine Blüte
+    '................',
+    '.....bbe........',
+    '.....bbe...11...',
+    '....aaaaa.1yw1..',
+    '.....322..1yy1..',
+    '.....32W...11...',
+    '.....322....G...',
+    '....33333...Gg..',
+    '...33332W3......',
+    '..v31111W13.....',
+    '..v11111113.....',
+    '..v11111113.....',
+    '...3111111......',
+    '....vvvvv.......',
+    '................',
+    '................'
+  ],
+
+  /* ----- Ende der Waren ab Forum 4 ----- */
+
   /* ================= Volk und Bedürfnisse ================= */
 
   einwohner: [ // Kopf und Schultern
@@ -1279,14 +1397,3 @@ export const BEDIEN_SYMBOLE = ['hilfe',
   'weg', 'saeen', 'ernten', 'zeit'
 ];
 
-/* PLATZHALTER (Gerüst vom 15.12.2026): Diese sechs Waren leihen sich ein vorhandenes Symbol (mit einem Punkt unten
-   als Kennzeichen, damit keine zwei Symbole gleich sind), bis der Grafik-Agent eigene Karten oben in KARTEN einträgt.
-   Wer eine eigene Karte zeichnet, löscht hier den passenden Eintrag. */
-const LEIHGABEN = { werkzeug: 'hammer', milch: 'most', kaese: 'brot', fisch: 'oliven', garum: 'oel', duftoel: 'wein' };
-Object.keys(LEIHGABEN).forEach((ware, i) => {
-  if (KARTEN[ware]) return;
-  const karte = KARTEN[LEIHGABEN[ware]].slice();
-  const x = 2 + i * 2;
-  karte[14] = karte[14].slice(0, x) + 'k' + karte[14].slice(x + 1);
-  KARTEN[ware] = karte;
-});

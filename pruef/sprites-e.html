@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Prüfblatt Sprites E</title>
+<style>
+  body { margin: 0; background: #5f9440; font: 12px sans-serif; color: #fff; }
+  .zeile { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 8px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 2px; }
+  figcaption { text-shadow: 0 1px 0 #243f2a; }
+  #fehler { background: #800; color: #fff; white-space: pre-wrap; margin: 0; padding: 4px; font: 11px monospace; }
+  #fehler:empty { display: none; }
+</style>
+</head>
+<body>
+<pre id="fehler"></pre>
+<div id="blatt"></div>
+<script>
+  var el = document.getElementById('fehler');
+  window.addEventListener('error', function (e) { el.textContent += 'FEHLER: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')\n'; });
+  window.addEventListener('unhandledrejection', function (e) { el.textContent += 'FEHLER: ' + (e.reason && e.reason.stack || e.reason) + '\n'; });
+  var alt = console.error; console.error = function () { el.textContent += 'console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack || String(a); }).join(' ') + '\n'; alt.apply(console, arguments); };
+</script>
+<script type="module">
+  /* Prüfblatt der Gruppe E (Betriebe ab Forum 4) und des Hauses Stufe 3. Jede Zeile ein Typ.
+     ?typ=weide,gerberei      nur diese Typen (ohne Angabe: alle sieben und das Haus)
+     &alt=baeckerei,schmied   alte Gebäude als Maßstab davor (eigene Zeile)
+     &stufe=1,2,3             Stufen (Standard: alle des Typs)
+     &variante=0,1,2,3        Varianten-Texte (Standard: '')
+     &t=0,1.5                 Zeitpunkte der Bewegung in Sekunden (Betrieb „läuft“); ohne Angabe: festes Bild
+     &nacht=1                 wie im Spiel um Mitternacht: Nachtblau darüber, Fenster und Feuer leuchten
+     &bau=1                   statt der Gebäude die Baustellen (Fundament, Gerüst, fast fertig)
+     &reihe=1                 jeder Typ in einer eigenen Zeile (sonst: alte in einer Zeile, neue in einer Zeile)
+     &zoom=3                  Vergrößerung (Standard 3) · &figur=0 Maßstab-Figur weglassen · &grund=g Hintergrund */
+  import '../src/grafik/sprites/alle.js';
+  import { holeSprite, spriteArt } from '../src/grafik/sprites/register.js';
+  import { GEBAEUDE } from '../src/daten/gebaeude.js';
+  import { PAL } from '../src/grafik/palette.js';
+  import { spr } from '../src/grafik/pixel.js';
+  import { zeichneLicht } from '../src/grafik/licht.js';
+  import { neuerZustand } from '../src/kern/zustand.js';
+  import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
+
+  const NEU = ['weide', 'gerberei', 'weberei', 'kaeserei', 'garumsiederei', 'salbenkueche', 'muenzpraegerei', 'haus'];
+  const FIGUR = [
+    '..kkkkkkkk..', '.knnnnnnnnk.', '.knnnnnnffk.', '.knnnfffffk.', '.knnffffkfk.', '.knnffffkfk.', '.knfffffffk.',
+    '.kkFfffffFk.', '..kkkkkkkk..', '..kttttttk..', '..kttTTttk..', '..kttTTttk..', '..kbbffbbk..', '..ktttttTk..',
+    '.kffk.kffk..', '.kbbk.kbbk..', '.kkkk.kkkk..'
+  ];
+  const q = new URLSearchParams(location.search);
+  const zoom = Number(q.get('zoom') || 3);
+  const grund = q.get('grund');
+  if (grund) document.body.style.background = PAL[grund] || '#' + grund;
+  const typen = q.get('typ') ? q.get('typ').split(',') : NEU;
+  const alte = q.get('alt') ? q.get('alt').split(',') : [];
+  const zeiten = q.get('t') ? q.get('t').split(',').map(Number) : [null];
+  const nacht = !!q.get('nacht'), bau = !!q.get('bau');
+  const zNacht = neuerZustand(3);
+  zNacht.zeit.takt = Math.round(0.92 * TAKTE_PRO_TAG);
+  const blatt = document.getElementById('blatt');
+
+  function bild(typ, stufe, variante, t, titel, zeile) {
+    const def = GEBAEUDE[typ];
+    const art = spriteArt(typ);
+    const geb = { id: 1, typ, stufe, status: 'aktiv', rezept: Number(variante) || 0, x: 0, y: 0 };
+    let s;
+    if (bau) s = holeSprite('baustelle', 1, def.flach ? 'flach' : String(variante), def.b, def.t, typ);
+    else {
+      /* im Spiel liefert art.variante den Text; mit Bewegung nehmen wir ihn, damit Bewegtes nicht doppelt erscheint */
+      const v = t !== null && art?.variante ? String(art.variante(geb, null)) : variante;
+      s = holeSprite(typ, stufe, v);
+    }
+    const luft = 22, seite = 4, unten = 6, rechts = q.get('figur') === '0' ? 0 : 14;
+    const l = document.createElement('canvas');
+    const B = s.bild.width + seite * 2 + rechts, H = s.bild.height + luft + unten;
+    l.width = B * zoom; l.height = H * zoom;
+    const c = l.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    c.scale(zoom, zoom);
+    c.fillStyle = PAL.g; c.fillRect(0, 0, B, H);
+    c.translate(seite + s.ox, luft + s.oy);
+    c.drawImage(s.bild, -s.ox, -s.oy);
+    if (!bau && t !== null && art?.animation) art.animation(c, geb, t, null);
+    if (q.get('figur') !== '0') spr(c, FIGUR, def.b * 32 + s.ox - 2, def.t * 32 - 18);
+    if (nacht && !bau) {
+      c.save();
+      zeichneLicht(c, zNacht, { x0: -s.ox - seite, y0: -s.oy - luft, x1: B, y1: H }, 0, [{ geb, x: 0, y: 0 }]);
+      c.restore();
+    }
+    const f = document.createElement('figure');
+    f.append(l);
+    const u = document.createElement('figcaption');
+    u.textContent = titel;
+    f.append(u);
+    zeile.append(f);
+  }
+
+  const reihe = !!q.get('reihe');
+  let zeile = null;
+  for (const gruppe of [alte, typen]) for (const typ of gruppe) {
+    const def = GEBAEUDE[typ];
+    if (!def) continue;
+    if (!zeile || reihe || typ === gruppe[0]) {
+      zeile = document.createElement('div');
+      zeile.className = 'zeile';
+      blatt.append(zeile);
+    }
+    if (bau) {
+      for (const p of def.flach ? ['flach'] : ['0', '1', '2']) bild(typ, 1, p, null, typ + ' · Bau ' + p, zeile);
+      continue;
+    }
+    const stufen = q.get('stufe') ? q.get('stufe').split(',').map(Number) : [1, ...(def.stufen || []).map((_, i) => i + 2)];
+    const varianten = q.get('variante') !== null ? q.get('variante').split(',') : [''];
+    for (const stufe of stufen) for (const v of varianten) for (const t of zeiten) {
+      bild(typ, stufe, v, t, typ + ' ' + stufe + (v ? ' · ' + v : '') + (t !== null ? ' · t' + t : ''), zeile);
+    }
+  }
+</script>
+</body>
+</html>

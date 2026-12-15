@@ -115,6 +115,41 @@ export const SZENEN = {
   hafenbau(z) { hafenSzene(z, 4, 'bau'); },
   hafen8(z) { hafenSzene(z, 8, 'aktiv'); },
 
+  /* Betriebe ab Forum 4 (Grafik Gruppe E): Forum 8, die sechs neuen Werkstätten in Stufe 1–3 neben Bäckerei und
+     Schmied, vier Weiden (Rinder, Schafe, Pferde, Milch), Häuser in Stufe 3, volles Lager, 40 Einwohner.
+     Am besten mit &takte=300, Kamera z. B. &x=24&y=33. */
+  betriebe8(z) {
+    z.forum.stufe = 8;
+    z.einwohner = [];
+    z.zeit.takt = Math.round(2.3 * TAKTE_PRO_TAG);
+    for (const w of ['holz', 'stein', 'bretter', 'quader', 'ziegel', 'brot', 'weizen', 'mehl', 'rinder', 'schafe', 'wolle', 'stoff', 'leder', 'milch', 'fisch', 'oel', 'gold', 'eisen', 'werkzeug']) z.lager[w] = 40;
+    for (let x = 10; x <= 41; x++) { z.wege[x + ',33'] = 1; z.wege[x + ',21'] = 1; }
+    for (let y = 13; y <= 42; y++) if (y < 24 || y > 27) z.wege['26,' + y] = 1;
+    geaendert(z);
+    const plan = [
+      ['gerberei', 12, 34, 1], ['weberei', 15, 34, 2], ['kaeserei', 18, 34, 3], ['garumsiederei', 21, 34, 1],
+      ['salbenkueche', 27, 34, 2], ['muenzpraegerei', 30, 34, 3], ['baeckerei', 33, 34, 1], ['schmied', 36, 34, 2],
+      ['weide', 11, 37, 1, 0], ['weide', 16, 37, 2, 1], ['weide', 27, 37, 3, 2], ['weide', 32, 37, 2, 3],
+      ['haus', 13, 18, 3], ['haus', 16, 18, 3], ['haus', 20, 18, 3], ['haus', 27, 18, 2], ['haus', 30, 18, 3],
+      ['gerberei', 12, 30, 3], ['weberei', 15, 30, 1], ['kaeserei', 33, 30, 1], ['garumsiederei', 36, 30, 3],
+      ['salbenkueche', 12, 22, 1], ['muenzpraegerei', 36, 22, 1], ['zypresse', 23, 22], ['brunnen', 33, 25]
+    ];
+    for (const [typ, x, y, stufe, rezept] of plan) {
+      const def = GEBAEUDE[typ];
+      let frei = true;
+      for (let dy = 0; dy < def.t && frei; dy++) for (let dx = 0; dx < def.b; dx++) {
+        if (gebaeudeAuf(z, x + dx, y + dy) || z.wege[(x + dx) + ',' + (y + dy)]) { frei = false; break; }
+      }
+      if (!frei) continue;
+      const g = erzeugeGebaeude(z, typ, x, y, 'aktiv');
+      if (stufe) g.stufe = stufe;
+      if (rezept !== undefined) g.rezept = rezept;
+    }
+    for (const g of z.gebaeude) if (g.typ === 'haus') g.stufe = 3;
+    for (let i = 0; i < 40; i++) erzeugeEinwohner(z, (13 + (i * 5) % 26) * KACHEL + KACHEL / 2, (i % 2 ? 21 : 33) * KACHEL + KACHEL / 2);
+    geaendert(z);
+  },
+
   /* Baustellen in allen Größen. */
   baustellen(z) {
     const g1 = erzeugeGebaeude(z, 'haus', 16, 17, 'bau');
