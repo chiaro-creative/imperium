@@ -58,7 +58,7 @@ function feldzug(z, trupps, staerke) {
   const p = schickeArmee(z, { ziel: 'etrusker', trupps, formation: 'linie' });
   assert.ok(p.ok, 'Feldzug: ' + p.grund);
   bis(z, z.welt.feldzug.ankunft);
-  const b = berichte(z)[0];
+  const b = berichte(z).find(x => x.art === 'feldzug');      // der neueste Bericht kann auch vom Rivalen stammen
   if (z.welt.feldzug) bis(z, z.welt.feldzug.heimkehr);
   return b;
 }

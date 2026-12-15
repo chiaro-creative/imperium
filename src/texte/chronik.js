@@ -61,6 +61,7 @@ export const TEXTE_CHRONIK = {
   'chronik.rivale-tat': 'Der Rivale greift nach den {volkDat}.',
   'chronik.rivale-tat.unterworfen': 'Der Rivale unterwirft die {volk}.',
   'chronik.rivale-tat.unterwirft': 'Der Rivale unterwirft die {volk}.',
+  'chronik.rivale-tat.nimmt': 'Der Rivale nimmt dir die {volk}.',
   'chronik.rivale-tat.droht': 'Der Rivale droht den {volkDat}.',
   'chronik.rivale-besiegt': 'Die Hauptstadt der {volk} fällt. Der Rivale ist besiegt.',
   'chronik.gerodet': 'Im {seite} wird Wald gerodet.',
