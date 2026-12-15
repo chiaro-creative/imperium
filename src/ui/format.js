@@ -17,7 +17,10 @@ export function ganz(n) { return Math.floor(Number(n) || 0); }
 /** { holz: 20, stein: 10 } → „20 Holz, 10 Stein“. Leer → ''. */
 export function warenText(waren) {
   const teile = [];
-  for (const ware in waren || {}) if (waren[ware] > 0) teile.push(Math.ceil(waren[ware]) + ' ' + warenName(ware));
+  for (const ware in waren || {}) if (waren[ware] > 0) {
+    const n = Math.ceil(waren[ware]);
+    teile.push(n + ' ' + (n === 1 && WAREN[ware]?.einzahl ? WAREN[ware].einzahl : warenName(ware)));   // „1 Waffe“, nicht „1 Waffen“
+  }
   return teile.join(', ');
 }
 

@@ -30,7 +30,8 @@ function erledige(z, schluessel) {
     case 'es-baeckerei': stelle(z, 'baeckerei', 28, 17); break;
     case 'es-saegewerk': stelle(z, 'saegewerk', 31, 17); break;
     case 'es-strasse': {
-      strasse(z, 25, 19, 32, 19);
+      strasse(z, 25, 19, 33, 19);
+      strasse(z, 33, 19, 33, 27);   // bis an die Hauptstraße: nur wer bis zum Lager angeschlossen ist, zählt
       const bau = ((z.statistik ||= {}).bau ||= { gebaut: {}, abgerissen: 0, versetzt: 0, ausgebaut: 0, wege: 0 });
       bau.wege += 8;           // wie legeWeg: der Spieler hat selbst Straße gelegt
       break;

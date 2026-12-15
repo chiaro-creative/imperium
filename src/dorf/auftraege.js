@@ -38,6 +38,7 @@ import { neueId } from '../kern/zustand.js';
 import { zufall } from '../kern/zufall.js';
 import { zeitInfo } from '../kern/zeit.js';
 import { menge, nimm, gib, platz } from './lager.js';
+import { hatLagerAnschluss } from './bauen.js';
 
 const R = AUFTRAG_REGELN;
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
@@ -93,16 +94,12 @@ function zahlDeko(z) {
   return n;
 }
 
-/* Fertige Betriebe mit Rezept, an deren Grundfläche eine Straße liegt (dort zählt der Straßen-Bonus). */
+/* Fertige Betriebe mit Rezept, die über eine Straße mit Lager oder Forum verbunden sind (nur die arbeiten). */
 function zahlAnschluss(z) {
   let n = 0;
   for (const g of z.gebaeude) {
     const def = GEBAEUDE[g.typ];
-    if (!def || !def.rezepte || !fertig(g)) continue;
-    let hat = false;
-    for (let dx = 0; dx < def.b && !hat; dx++) hat = !!z.wege[(g.x + dx) + ',' + (g.y - 1)] || !!z.wege[(g.x + dx) + ',' + (g.y + def.t)];
-    for (let dy = 0; dy < def.t && !hat; dy++) hat = !!z.wege[(g.x - 1) + ',' + (g.y + dy)] || !!z.wege[(g.x + def.b) + ',' + (g.y + dy)];
-    if (hat) n++;
+    if (def && def.rezepte && fertig(g) && hatLagerAnschluss(z, g)) n++;
   }
   return n;
 }

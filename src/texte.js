@@ -1,5 +1,5 @@
 /* Alle Texte der Bedienung auf Deutsch an einer Stelle. Du-Form, kurz.
-   Benutzen: text('grund.zu-teuer', { fehlt: '5 Holz' })  →  „Es fehlen 5 Holz.“
+   Benutzen: text('grund.zu-teuer', { fehlt: '5 Holz' })  →  „Es fehlt noch: 5 Holz.“
    Platzhalter stehen in geschweiften Klammern: {name}. Unbekannte Schlüssel kommen unverändert zurück.
 
    Bereiche (Vorsilbe des Schlüssels):
@@ -252,7 +252,7 @@ export const TEXTE = {
   'grund.einmalig': 'Davon gibt es nur eines – es steht schon.',
   'grund.ausserhalb': 'Das liegt außerhalb deines Feldes.',
   'grund.belegt': 'Dort steht schon etwas.',
-  'grund.zu-teuer': 'Es fehlen {fehlt}.',
+  'grund.zu-teuer': 'Es fehlt noch: {fehlt}.',
   'grund.zu-teuer-kurz': 'Dafür reichen die Waren nicht.',
   'grund.im-bau': 'Wird gerade gebaut oder ausgebaut.',
   'grund.nicht-moeglich': 'Das geht hier nicht.',
