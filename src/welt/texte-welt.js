@@ -84,7 +84,7 @@ export const TEXTE_WELT = {
   'kampf.reserve-unversehrt': 'Die Reserve kam nicht zum Einsatz.',
   'kampf.heim': 'Zurück ins Dorf',
   'karte.reserve': 'Reserve',
-  'karte.reserve-satz': 'Wartet am Rand, bis du sie im Kampf nachschickst.',
+  'karte.reserve-satz': 'Wartet am Rand, bis du sie im Kampf rufst. Rufst du nicht, kommt sie später von selbst.',
 
   /* ---------- Gründe (kannAngreifen, schickeArmee, vorschauAngriff, Produktion) ---------- */
   'grund.unbekannt': 'Das geht so nicht.',

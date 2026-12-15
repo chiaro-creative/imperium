@@ -160,8 +160,9 @@ export function starteHud(uiEl) {
     else if (art === 'umzug' && def && def.gruppe !== 'deko') melde(text('meldung.gebaeude-umgezogen', { name: name(g) }), 'info', { schluessel: 'umzug-' + g.typ, symbol: 'versetzen' });
   });
   bus.an('forum-ausgebaut', ({ stufe }) => {
-    melde(text('meldung.forum-ausgebaut', { stufe }), 'gut', { symbol: 'ausbau' });
-    if (ui.modus === 'normal') setzeUi({ menue: 'forum', auswahl: null });
+    /* Mehrere Stufen kurz nacheinander: eine Meldung mit der letzten Stufe; das offene Fenster nimmt sie dazu (fenster-menue.js) */
+    melde(text('meldung.forum-ausgebaut', { stufe }), 'gut', { symbol: 'ausbau', schluessel: 'forum-ausgebaut' });
+    if (ui.modus === 'normal' && ui.menue !== 'forum') setzeUi({ menue: 'forum', auswahl: null });
   });
   bus.an('feld-reif', ({ gebaeude: g }) => melde(text('meldung.feld-reif', { name: name(g) }), 'gut', { schluessel: 'reif-' + g?.typ, symbol: 'ernten' }));
   bus.an('ernte-verloren', ({ gebaeude: g, anlass }) => {

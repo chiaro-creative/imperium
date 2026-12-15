@@ -25,7 +25,7 @@ export const TEXTE_PLANER = {
   'planer.ankunft': 'Rote Fahne: hier kommst du an.',
   'planer.tippe.vorhut': 'Vorhut: kämpft zuerst, fängt den Stoß ab. Tippe eine Seite.',
   'planer.tippe.haupt': 'Hauptheer: dein Hauptangriff. Tippe eine Seite.',
-  'planer.tippe.reserve': 'Reserve: wartet, bis du sie rufst. Tippe eine Seite.',
+  'planer.tippe.reserve': 'Reserve: wartet, bis du sie rufst, sonst kommt sie später. Tippe eine Seite.',
 
   /* ---------- Planer: Gruppen und Truppen ---------- */
   'planer.gruppe.zahl': '{zahl} · {seite}',

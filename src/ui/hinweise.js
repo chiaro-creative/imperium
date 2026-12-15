@@ -1,0 +1,243 @@
+/* Hinweise am Ort: Decimus erklärt Neues aus KONZEPT 13 genau dann, wenn es dran ist – kurz, einmal, am Ort.
+   Gezeigt werden sie über die Tutorial-Figur (tutorial.js, Kapitel „hinweis“): höchstens drei Sprechblasen, jede
+   lässt sich wegtippen. Dieses Modul ist ohne Browser: Es sagt nur, welcher Hinweis jetzt dran wäre.
+
+   Zwei Arten:
+     am Ort     kommt, sobald der Spieler die Stelle offen hat (Gebäude mit Wahl gewählt, Tafel eines Volks mit
+                „Angriff planen“, Kampfbild mit zwei Fronten) – nur kurze Pause nach dem letzten Hinweis
+     Zustand    kommt, wenn im Dorf etwas Neues da ist (Werkzeug, Luxus, Hafen …) und der Spieler gerade nichts
+                anderes offen hat – mit langer Pause dazwischen, damit ein alter Spielstand die Hinweise nicht alle
+                auf einmal bekommt
+   Stand im Spielstand: z.statistik.bedienung.hinweise = { id: 1 } (gesehen). Fehlt in alten Ständen = nichts gesehen.
+
+   lage (aus tutorial.js, beschreibt die Bedienung):
+     { ort: 'dorf' | 'welt' | 'kampf' | 'anderes', auswahl: Gebäude-ID | null, weltModus, planerKnopf, spaeherKnopf,
+       kampfVor, kampfSprung, feldzugFertig }
+   Jede Zeile: { schluessel, werte?, zeigeAuf? (CSS-Auswahl), feld? ({ x, y, b, t } markieren und zeigen) } */
+
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import { REGELN } from '../daten/regeln.js';
+import { VOLK } from '../daten/volk.js';
+import { WELT } from '../daten/welt.js';
+import { TAKTE_PRO_TAG } from '../kern/zeit.js';
+import { menge } from '../dorf/lager.js';
+import { hafenVon, hatHafen } from '../dorf/hafen.js';
+import { hatMarkt, handelInfo } from '../welt/handel.js';
+import { weltInfo, ueberfallInfo } from '../welt/welt.js';
+import { warenName, warenNamenText } from './format.js';
+
+/* Pausen in echten Millisekunden */
+export const HINWEIS_PAUSE = {
+  nachStart: 20000,     // nach dem Laden so lange keine Zustands-Hinweise
+  zustand: 45000,       // zwischen zwei Zustands-Hinweisen
+  amOrt: 2000           // ein Hinweis am Ort darf gleich nach dem vorigen kommen
+};
+
+export const KARTEN_KNOPF = '.leiste-knopf[data-id="weltkarte"]';
+
+function zahl(z, typ, fertig = false) {
+  return (z.gebaeude || []).filter(g => g.typ === typ && (!fertig || g.status !== 'bau')).length;
+}
+function warDa(z, ware) {
+  return menge(z, ware) > 0 || (z.statistik?.produktion?.erzeugt?.[ware] || 0) > 0;
+}
+const prozent = x => Math.round(x * 100);
+
+/* Reihenfolge = Vorrang. */
+export const HINWEISE = [
+  /* ---------------- am Ort ---------------- */
+  {
+    id: 'kampf-gruppen', amOrt: true, hoch: true,
+    wann: (z, l) => l.ort === 'kampf' && l.kampfVor && l.kampfSprung,
+    zeilen: () => [
+      { schluessel: 'hinweis.kampf-1' },
+      { schluessel: 'hinweis.kampf-2', zeigeAuf: '.kampfschirm .kampf-sprung' }
+    ]
+  },
+  {
+    id: 'planer', amOrt: true,
+    wann: (z, l) => l.ort === 'welt' && l.weltModus === 'volk' && l.planerKnopf && (l.feldzugFertig || z.forum.stufe >= 4),
+    zeilen: (z, l) => [
+      { schluessel: 'hinweis.planer-1', werte: { tage: WELT.spaeher.sichtTage }, zeigeAuf: l.spaeherKnopf ? '.welt-tafel .planer-spaeher-knopf' : null },
+      { schluessel: 'hinweis.planer-2', werte: { prozent: prozent(1 - WELT.gruppen.seiteSchwach) } },
+      { schluessel: 'hinweis.planer-3', zeigeAuf: '.welt-tafel .planer-oeffnen' }
+    ]
+  },
+  {
+    id: 'wahl', amOrt: true,
+    wann: (z, l) => {
+      if (l.ort !== 'dorf' || l.auswahl == null) return false;
+      const g = (z.gebaeude || []).find(x => x.id === l.auswahl);
+      return !!g && g.status !== 'bau' && !!GEBAEUDE[g.typ]?.wahl;
+    },
+    zeilen: (z, l) => {
+      const g = z.gebaeude.find(x => x.id === l.auswahl);
+      const aus = [{ schluessel: 'hinweis.wahl-1', zeigeAuf: '.knopf-aktion.wahl' }];
+      if (g.typ === 'mine') {
+        const gold = GEBAEUDE.mine.rezepte.find(r => r.raus.golderz);
+        aus.push(gold && gold.abForum > z.forum.stufe
+          ? { schluessel: 'hinweis.wahl-mine', werte: { stufe: gold.abForum } }
+          : { schluessel: 'hinweis.wahl-mine-gold' });
+      } else if (g.typ === 'weide' || g.typ === 'schmied') aus.push({ schluessel: 'hinweis.wahl-' + g.typ });
+      return aus;
+    }
+  },
+
+  /* ---------------- Zustand ---------------- */
+  {
+    id: 'ueberfall', eilig: true, auchWelt: true,
+    wann: z => !!ueberfallInfo(z),
+    zeilen: z => [
+      { schluessel: 'hinweis.ueberfall-1', werte: { name: ueberfallInfo(z).name } },
+      { schluessel: 'hinweis.ueberfall-2' },
+      { schluessel: 'hinweis.ueberfall-3' }
+    ]
+  },
+  {
+    id: 'hafen-baubar',
+    wann: z => !!GEBAEUDE.hafen && z.forum.stufe >= GEBAEUDE.hafen.abForum && !hafenVon(z),
+    zeilen: () => {
+      const d = GEBAEUDE.hafen, p = d.festerPlatz;
+      const feld = p ? { x: p.x, y: p.y, b: d.b, t: d.t } : null;
+      return [
+        { schluessel: 'hinweis.hafen-1', feld, zeigeAuf: '.bau-ecke .leiste-knopf' },
+        { schluessel: 'hinweis.hafen-2', feld }
+      ];
+    }
+  },
+  {
+    id: 'hafen-fertig',
+    wann: z => hatHafen(z),
+    zeilen: z => {
+      const aus = [{ schluessel: 'hinweis.hafen-fertig-1' }, { schluessel: 'hinweis.hafen-fertig-2', zeigeAuf: KARTEN_KNOPF }];
+      const siederei = GEBAEUDE.garumsiederei;
+      if (siederei) aus.splice(1, 0, siederei.abForum > z.forum.stufe
+        ? { schluessel: 'hinweis.hafen-garum-spaeter', werte: { stufe: siederei.abForum } }
+        : { schluessel: 'hinweis.hafen-garum' });
+      return aus;
+    }
+  },
+  {
+    id: 'werkzeug',
+    wann: z => warDa(z, 'werkzeug') || (z.gebaeude || []).some(g => g.werkzeug > 0),
+    zeilen: () => [
+      { schluessel: 'hinweis.werkzeug-1', werte: { prozent: prozent(REGELN.werkzeugBonus) } },
+      { schluessel: 'hinweis.werkzeug-2', werte: { tage: Math.round(REGELN.werkzeugTakte / TAKTE_PRO_TAG * 10) / 10 } }
+    ]
+  },
+  {
+    id: 'luxus',
+    wann: z => VOLK.luxus.waren.some(w => warDa(z, w)),
+    zeilen: z => [
+      { schluessel: 'hinweis.luxus-1', werte: { ware: warenName(VOLK.luxus.waren.find(w => warDa(z, w))) } },
+      { schluessel: 'hinweis.luxus-2', werte: { waren: warenNamenText(VOLK.luxus.waren), max: VOLK.luxus.hoechstens } }
+    ]
+  },
+  {
+    id: 'handel',
+    wann: z => !!handelsVolk(z),
+    zeilen: z => [
+      { schluessel: 'hinweis.handel-1', werte: { name: handelsVolk(z).name }, zeigeAuf: KARTEN_KNOPF },
+      { schluessel: 'hinweis.handel-2' }
+    ]
+  },
+  {
+    id: 'triumphbogen',
+    wann: z => !!GEBAEUDE.triumphbogen && z.forum.stufe >= GEBAEUDE.triumphbogen.abForum && !zahl(z, 'triumphbogen'),
+    zeilen: () => [
+      { schluessel: 'hinweis.bogen-1' },
+      { schluessel: 'hinweis.bogen-2', werte: { waren: warenNamenText(Object.keys(GEBAEUDE.triumphbogen.kosten)) }, zeigeAuf: KARTEN_KNOPF }
+    ]
+  },
+  {
+    id: 'geeint',
+    wann: z => !!z.welt?.geeint,
+    zeilen: z => [{ schluessel: zahl(z, 'triumphbogen', true) ? 'hinweis.geeint-fertig' : 'hinweis.geeint-bogen' }]
+  }
+];
+
+/* ------------------------------------------------------------------ Aufstieg des Forums */
+
+/* Was eine neue Forum-Stufe bringt, das Wichtigste zuerst. Einträge: Gebäudetyp, 'einheit:<id>', 'rezept:<typ>'
+   (neue Wahl am Gebäude) oder 'ausbau:<typ>' (neue Ausbaustufe). Das Fenster zeigt höchstens AUFSTIEG_ZEILEN davon
+   mit einem Satz („aufstieg.<eintrag>“, sonst „gebaeude.<typ>“); alle übrigen neuen Gebäude stehen in einer Zeile
+   „Außerdem“. Stufen ohne Eintrag zeigen alle neuen Gebäude. */
+export const AUFSTIEG = {
+  2: ['kaserne', 'marktplatz', 'steinmetz', 'ziegelei'],
+  3: ['steinmauer', 'mine', 'schmied', 'olivenhain'],
+  4: ['weberei', 'weide', 'einheit:legionaer', 'hafen'],
+  5: ['muenzpraegerei', 'rezept:mine', 'werkstatt', 'garumsiederei'],
+  6: ['salbenkueche', 'theater', 'ausbau:hafen'],
+  7: ['ausbau:haus', 'ausbau:steinmauer'],
+  8: ['triumphbogen']
+};
+export const AUFSTIEG_ZEILEN = 4;
+
+/** Inhalt des Aufstiegs-Fensters für eine Stufe. → { zeilen: [{ eintrag, art, typ?, einheit? }], ausserdem: [typ] } */
+export function aufstiegInhalt(stufe, einheiten = {}) {
+  const neu = Object.keys(GEBAEUDE).filter(t => GEBAEUDE[t].abForum === stufe && !GEBAEUDE[t].nichtBaubar);
+  const liste = (AUFSTIEG[stufe] || neu).filter(e => {
+    const [art, id] = e.includes(':') ? e.split(':') : ['gebaeude', e];
+    if (art === 'einheit') return einheiten[id]?.abForum === stufe;
+    if (art === 'rezept') return (GEBAEUDE[id]?.rezepte || []).some(r => r.abForum === stufe);
+    if (art === 'ausbau') return (GEBAEUDE[id]?.stufen || []).some(s => s.abForum === stufe);
+    return GEBAEUDE[id]?.abForum === stufe;
+  });
+  const zeilen = liste.slice(0, AUFSTIEG_ZEILEN).map(e => {
+    const [art, id] = e.includes(':') ? e.split(':') : ['gebaeude', e];
+    return art === 'einheit' ? { eintrag: e, art, einheit: id } : { eintrag: e, art, typ: id };
+  });
+  const gezeigt = new Set(zeilen.filter(z => z.art === 'gebaeude').map(z => z.typ));
+  return { zeilen, ausserdem: neu.filter(t => !gezeigt.has(t)) };
+}
+
+/* Welche Stufen das Fenster zeigt: alle seit dem zuletzt gezeigten Fenster (bedienung.forumGezeigt, setzt
+   ui/fenster-menue.js). So passen Meldung und Fenster auch, wenn mehrere Stufen auf einmal dazukommen. → { von, bis } */
+export function forumSpanne(z) {
+  const bis = z.forum.stufe, gezeigt = z.statistik?.bedienung?.forumGezeigt;
+  const von = Number.isInteger(gezeigt) && gezeigt < bis ? Math.max(2, gezeigt + 1) : bis;
+  return { von, bis };
+}
+
+/** Das erste Volk, mit dem man jetzt handeln könnte (bekannt, erreichbar, nicht feindlich). → { id, name } | null */
+export function handelsVolk(z) {
+  if (!hatMarkt(z)) return null;
+  for (const v of weltInfo(z).voelker) {
+    if (!v.bekannt) continue;
+    const h = handelInfo(z, v.id);
+    if (h.ok && (h.kaufen.length || h.verkaufen.length)) return { id: v.id, name: v.name };
+  }
+  return null;
+}
+
+/** Gesehene Hinweise im Spielstand: { id: 1 }. */
+export function hinweisStand(z) {
+  if (!z.statistik) z.statistik = {};
+  const b = z.statistik.bedienung && typeof z.statistik.bedienung === 'object' ? z.statistik.bedienung : (z.statistik.bedienung = { begruesst: 0, naechte: 0 });
+  if (!b.hinweise || typeof b.hinweise !== 'object') b.hinweise = {};
+  return b.hinweise;
+}
+
+export function hinweisGesehen(z, id) { return !!hinweisStand(z)[id]; }
+export function merkeHinweis(z, id) { hinweisStand(z)[id] = 1; }
+
+/** Welcher Hinweis ist jetzt dran? zeit = { seitStart, seitLetztem } (ms). nur = nur diesen prüfen (zum Prüfen).
+    → { id, hoch, zeilen } | null */
+export function naechsterHinweis(z, lage, zeit = { seitStart: Infinity, seitLetztem: Infinity }, nur = null) {
+  const gesehen = hinweisStand(z);
+  for (const h of HINWEISE) {
+    if (gesehen[h.id] || (nur && h.id !== nur)) continue;
+    if (h.amOrt) { if (zeit.seitLetztem < HINWEIS_PAUSE.amOrt) continue; }
+    else {
+      const ortOk = lage.ort === 'dorf' && lage.auswahl == null || (h.auchWelt && lage.ort === 'welt');
+      if (!ortOk) continue;
+      if (h.eilig) { if (zeit.seitLetztem < HINWEIS_PAUSE.amOrt) continue; }
+      else if (zeit.seitStart < HINWEIS_PAUSE.nachStart || zeit.seitLetztem < HINWEIS_PAUSE.zustand) continue;
+    }
+    let ja = false;
+    try { ja = !!h.wann(z, lage); } catch (f) { console.error('Hinweis ' + h.id, f); }
+    if (!ja) continue;
+    return { id: h.id, hoch: !!h.hoch, zeilen: h.zeilen(z, lage).slice(0, 3) };
+  }
+  return null;
+}

@@ -27,7 +27,12 @@
    Stand der neuen Kapitel: bedienung.truppe / bedienung.feldzug = 'fertig'. Prüfen: &tutorial=truppe | feldzug.
    Die Weltkarte gibt ihren Zustand über tutorialHaken.welt (tutorial-haken.js). Neue Phasen:
      volk      ein bestimmtes Volk auf der Karte antippen
-   Tippt man auf etwas Gesperrtes, wackelt der Dialog und es klingt dumpf – sonst wirkt der Knopf kaputt. */
+   Tippt man auf etwas Gesperrtes, wackelt der Dialog und es klingt dumpf – sonst wirkt der Knopf kaputt.
+
+   Hinweise am Ort (15.12.2026, ui/hinweise.js): ein viertes, kurzes Kapitel „hinweis“ mit höchstens drei Blasen.
+   Es kommt von selbst, wenn etwas Neues dran ist, schließt dabei nichts (Fenster, Karte, Kampfbild bleiben offen) und
+   wird beim Start im Spielstand vermerkt (bedienung.hinweise), kommt also nie wieder. Prüfen: ?pruef&hinweise.
+   Außerdem holt die Schleife das Fenster „Forum Stufe …“ nach, wenn es beim Ausbau nicht aufgehen konnte. */
 
 import { KACHEL } from '../kern/konstanten.js';
 import { spiel } from '../kern/aktuell.js';
@@ -52,6 +57,8 @@ import { EINHEITEN_IDS } from '../daten/einheiten.js';
 import { volkDef } from '../daten/voelker.js';
 import { WELT } from '../daten/welt.js';
 import { spiele } from '../ton/ton.js';
+import { introLaeuft } from '../intro/intro.js';
+import { naechsterHinweis, merkeHinweis } from './hinweise.js';
 
 /* ------------------------------------------------------------------ Die Schritte */
 
@@ -90,6 +97,9 @@ let phaseSchluessel = '';
 let ort = null;         // { x, y, b, t } – markiertes Feld des laufenden Bau-Schritts
 let falsch = 0;         // Zeitpunkt des letzten Hakens am falschen Platz
 let pauseVorher = null;
+let hinweis = null;     // laufender Hinweis am Ort: { id, hoch, zeilen }
+let hinweisEnde = 0;    // Zeitpunkt, an dem die letzte Einführung oder der letzte Hinweis endete
+let geladenUm = Date.now();
 
 export function tutorialLaeuft() { return laeuft; }
 
@@ -157,9 +167,11 @@ export function starteTutorial(uiElement) {
   };
 
   bus.an('ui-geaendert', pruefe);
-  bus.an('spiel-geladen', () => { if (laeuft) beende(false); });
+  bus.an('spiel-geladen', () => { if (laeuft) beende(false); geladenUm = Date.now(); merkeForumStufe(); });
+  merkeForumStufe();
   setInterval(pruefe, 200);
   setInterval(pruefeStart, 1500);
+  setInterval(pruefeHinweise, 1000);
   addEventListener('resize', zeichne);
 }
 
@@ -227,6 +239,75 @@ function pruefeStart() {
   } catch (fehler) { console.error(fehler); }
 }
 
+/* ------------------------------------------------------------------ Kapitel 4: Hinweise am Ort */
+
+const HINWEISE_AUS = typeof location !== 'undefined' && /[?&]pruef\b/.test(location.search) && !/[?&]hinweise\b/.test(location.search);
+
+/* Alte Spielstände (und neue Spiele): Das Forum-Fenster gilt bis zur jetzigen Stufe als gezeigt. */
+function merkeForumStufe() {
+  const z = spiel.z;
+  if (!z) return;
+  const st = bedienStand(z);
+  if (!Number.isInteger(st.forumGezeigt)) st.forumGezeigt = z.forum.stufe;
+}
+
+/** Was hat der Spieler gerade offen? (für ui/hinweise.js) */
+function hinweisLage(z) {
+  const sicht = s => { const e = uiEl.querySelector(s); return !!e && !e.hidden && !e.closest('[hidden]'); };
+  if (sicht('.frage-ebene') || sicht('.sieg-schirm')) return { ort: 'anderes' };
+  if (sicht('.kampfschirm')) return { ort: 'kampf', kampfVor: sicht('.kampfschirm .kampf-karte.vor'), kampfSprung: sicht('.kampfschirm .kampf-sprung') };
+  if (sicht('.planer') || uiEl.querySelector('.handel-ebene > *')) return { ort: 'anderes' };
+  const w = weltStand();
+  if (w && w.offen) {
+    return { ort: 'welt', weltModus: w.modus, feldzugFertig: bedienStand(z).feldzug === 'fertig',
+      planerKnopf: !!uiEl.querySelector('.welt-tafel .planer-oeffnen'), spaeherKnopf: !!uiEl.querySelector('.welt-tafel .planer-spaeher-knopf') };
+  }
+  if (ui.menue || ui.modus !== 'normal') return { ort: 'anderes' };
+  return { ort: 'dorf', auswahl: ui.auswahl ?? null };
+}
+
+/** Laufend: Ist ein Hinweis dran (oder das Fenster nach dem Forum-Ausbau nachzuholen)? */
+function pruefeHinweise() {
+  const z = spiel.z;
+  if (!z || laeuft || !dialog || document.hidden || HINWEISE_AUS || introLaeuft()) return;
+  try {
+    const st = bedienStand(z);
+    if (typeof st.tutorial === 'number') return;                         // erst die Einführung
+    const lage = hinweisLage(z);
+    if (lage.ort === 'dorf' && lage.auswahl == null && Number.isInteger(st.forumGezeigt) && st.forumGezeigt < z.forum.stufe) {
+      setzeUi({ menue: 'forum' });
+      return;
+    }
+    const jetzt = Date.now();
+    const h = naechsterHinweis(z, lage, { seitStart: jetzt - geladenUm, seitLetztem: jetzt - hinweisEnde });
+    if (h && h.zeilen.length) beginneHinweis(h);
+  } catch (fehler) { console.error(fehler); }
+}
+
+function beginneHinweis(h) {
+  merkeHinweis(spiel.z, h.id);
+  hinweis = h;
+  kapitel = 'hinweis';
+  nr = 0; zeile = 0; lese = {}; fzZiel = null;
+  laeuft = true;
+  phase = null; phaseSchluessel = ''; ort = null;
+  hud.classList.toggle('hinweis-hoch', !!h.hoch);
+  hud.classList.add('hinweis-an');
+  pruefe();
+}
+
+/** Zum Prüfen: einen Hinweis sofort zeigen (auch wenn er schon gesehen war). → true, wenn er gerade passt */
+export function zeigeHinweis(id) {
+  const z = spiel.z;
+  if (!z || laeuft) return false;
+  const st = bedienStand(z);
+  if (st.hinweise) delete st.hinweise[id];
+  const h = naechsterHinweis(z, hinweisLage(z), undefined, id);
+  if (!h) return false;
+  beginneHinweis(h);
+  return true;
+}
+
 function beginneKapitel(name) {
   kapitel = name;
   nr = 0; zeile = 0; lese = {}; fzZiel = null;
@@ -289,6 +370,9 @@ export function beginneTutorial(ab = null) {
 function beende(fertig) {
   laeuft = false;
   phase = null;
+  hinweisEnde = Date.now();
+  hud.classList.remove('hinweis-hoch', 'hinweis-an');
+  if (kapitel === 'hinweis') { hinweis = null; fertig = false; }
   if (fertig && spiel.z) {
     const st = bedienStand(spiel.z);
     if (kapitel === 'dorf') st.tutorial = 'fertig';
@@ -323,6 +407,11 @@ function sucheOrt(z, typ, lage) {
 function leseZeilen(s) { return s.art === 'lesen' ? s.zeilen : s.vorher || []; }
 
 function bestimmePhase(z) {
+  if (kapitel === 'hinweis') {
+    const l = hinweis && hinweis.zeilen[zeile];
+    if (!l) return null;
+    return { art: 'lesen', schluessel: l.schluessel, werte: l.werte, zeigeAuf: l.zeigeAuf || null, feld: l.feld || null, amOrt: true, welt: true };
+  }
   for (;;) {
     const s = KAPITEL[kapitel][nr];
     if (!s) return null;
@@ -490,10 +579,12 @@ function pruefe() {
         begrenze(z);
       }
       else if (neu.art === 'volk') weltStand()?.zeige(neu.volk);
+      else if (neu.amOrt && neu.feld && !weltStand()?.offen) { zeige((neu.feld.x + neu.feld.b / 2) * KACHEL, (neu.feld.y + neu.feld.t / 2 - 2.5) * KACHEL); begrenze(z); }
       else if (neu.sieh) { const d = GEBAEUDE[neu.sieh.typ]; zeige((neu.sieh.x + d.b / 2) * KACHEL, (neu.sieh.y + d.t / 2 - 2.5) * KACHEL); begrenze(z); }
-      /* Baumodus und Fenster, die nicht zur Phase gehören, gehen zu */
-      if (neu.art !== 'platzieren' && neu.art !== 'strasse' && ui.modus !== 'normal') beendeModus();
-      if (neu.art !== 'waehlen' && neu.art !== 'werkzeug' && ui.menue) setzeUi({ menue: null });
+      /* Baumodus und Fenster, die nicht zur Phase gehören, gehen zu – nicht bei Hinweisen am Ort */
+      if (neu.amOrt) { /* alles bleibt offen */ }
+      else if (neu.art !== 'platzieren' && neu.art !== 'strasse' && ui.modus !== 'normal') beendeModus();
+      if (!neu.amOrt && neu.art !== 'waehlen' && neu.art !== 'werkzeug' && ui.menue) setzeUi({ menue: null });
       if (!neu.welt && weltStand()?.offen) weltStand().schliesse();
     }
     zeichne();
