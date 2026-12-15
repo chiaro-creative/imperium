@@ -29,6 +29,8 @@ import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
 REGELN_WEG.wegPflicht = false;
 
 const WACHE = EINHEITEN.wache;
+/* Seit Stall und Werkstatt (KONZEPT 13.3) kennt soldaten(z) sieben Einheiten; die neuen stehen hier auf 0. */
+const KEINE = Object.fromEntries(EINHEITEN_IDS.map(id => [id, 0]));
 
 /** Dorf auf Forum 2 mit fertiger Kaserne, 6 freien Einwohnern und vollem Lager. */
 function mitKaserne(stufe = 2) {
@@ -86,7 +88,7 @@ test('kannAusbilden: zu wenig Waren → zu-teuer mit dem, was fehlt; nichts wird
   z.lager.bogen = 0;
   const vorher = kopie(z);
   assert.deepEqual(kannAusbilden(z, 'wache'), { ok: false, grund: 'zu-teuer', fehlt: { bretter: 2 } });
-  assert.deepEqual(bildeAus(z, 'bogenschuetze'), { ok: false, grund: 'zu-teuer', fehlt: { bogen: 1 } });
+  assert.deepEqual(bildeAus(z, 'bogenschuetze'), { ok: false, grund: 'zu-teuer', fehlt: { bogen: 1, bretter: 2 } });   // Bogenschütze kostet seit 13.3 auch 5 Bretter
   assert.deepEqual(z, vorher);
   z.lager.bretter = WACHE.kosten.bretter;
   assert.deepEqual(kannAusbilden(z, 'wache'), { ok: true, kosten: WACHE.kosten, dauer: WACHE.ausbildung });
@@ -142,7 +144,7 @@ test('bildeAus: nimmt Kosten und einen freien Einwohner; er wird Rekrut und steh
   assert.deepEqual(ausbildungsListe(z), [{ einheit: 'wache', rest: WACHE.ausbildung, dauer: WACHE.ausbildung }]);
   assert.equal(k.ausbildung.length, 1);
   assert.equal(k.ausbildung[0].einwohner, e.id);
-  assert.deepEqual(soldaten(z), { wache: 0, bogenschuetze: 0, speertraeger: 0 }, 'Rekruten sind noch keine Soldaten');
+  assert.deepEqual(soldaten(z), { ...KEINE, wache: 0, bogenschuetze: 0, speertraeger: 0 }, 'Rekruten sind noch keine Soldaten');
 });
 
 test('bildeAus: bevorzugt einen Freien; sonst wird ein Arbeiter sofort aus seiner Arbeit genommen', () => {
@@ -174,7 +176,7 @@ test('taktMilitaer: nach genau der Ausbildungszeit ist der Rekrut Soldat (Ereign
   assert.deepEqual([e.rolle, e.einheit, e.arbeit], ['soldat', 'wache', null]);
   assert.deepEqual(gehoert.map(x => [x.name, x.daten.einwohner, x.daten.einheit]), [['einheit-ausgebildet', e, 'wache']]);
   assert.deepEqual(ausbildungsListe(z), []);
-  assert.deepEqual(soldaten(z), { wache: 1, bogenschuetze: 0, speertraeger: 0 });
+  assert.deepEqual(soldaten(z), { ...KEINE, wache: 1, bogenschuetze: 0, speertraeger: 0 });
   assert.equal(z.statistik.militaer.ausgebildet.wache, 1);
   arbeite(z, 1000);
   assert.equal(soldaten(z).wache, 1);
@@ -190,7 +192,7 @@ test('Warteschlange: Es wird einer nach dem anderen ausgebildet, in der Reihenfo
   arbeite(z, EINHEITEN.bogenschuetze.ausbildung);
   assert.deepEqual([b.rolle, b.einheit, c.rolle], ['soldat', 'bogenschuetze', 'rekrut']);
   arbeite(z, EINHEITEN.speertraeger.ausbildung);
-  assert.deepEqual(soldaten(z), { wache: 1, bogenschuetze: 1, speertraeger: 1 });
+  assert.deepEqual(soldaten(z), { ...KEINE, wache: 1, bogenschuetze: 1, speertraeger: 1 });
   assert.deepEqual([menge(z, 'bogen'), menge(z, 'waffen')], [9, 9]);
 });
 
@@ -264,7 +266,7 @@ test('soldaten: zählt fertige Soldaten je Einheit, kennt alle Einheiten, überl
   b.rolle = 'soldat'; b.einheit = 'bogenschuetze';
   c.rolle = 'soldat'; c.einheit = 'gibtsnicht';
   d.rolle = 'frei'; d.einheit = 'wache';
-  assert.deepEqual(soldaten(z), { wache: 1, bogenschuetze: 1, speertraeger: 0 });
+  assert.deepEqual(soldaten(z), { ...KEINE, wache: 1, bogenschuetze: 1, speertraeger: 0 });
   assert.deepEqual(ausbildungsListe(z), [], 'ohne Kaserne leer');
 });
 
@@ -336,7 +338,7 @@ test('Speichern und Laden mitten in der Ausbildung: läuft genauso weiter', () =
   assert.deepEqual(geladen, z, 'der Zustand ist reines JSON');
   takte(z, 2000); takte(geladen, 2000);
   assert.deepEqual(geladen, z);
-  assert.deepEqual(soldaten(geladen), { wache: 1, bogenschuetze: 1, speertraeger: 1 });
+  assert.deepEqual(soldaten(geladen), { ...KEINE, wache: 1, bogenschuetze: 1, speertraeger: 1 });
   assert.deepEqual(entlasse(geladen, 'wache').ok, true);
   assert.equal(kannAusbilden(geladen, 'wache').ok, true);
 });

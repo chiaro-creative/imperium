@@ -204,6 +204,16 @@ export const GEBAEUDE = {
       { kosten: { quader: 40, ziegel: 20, muenzen: 40 }, bauzeit: 1200, abForum: 3, soldatenAnteil: 0.7, ausbildungTempo: 1.5 }
     ]
   },
+  /* Stall und Belagerungswerkstatt schalten Einheiten frei (daten/einheiten.js ort). Ausgebildet wird in der
+     Warteschlange der Kaserne; beide öffnen beim Antippen deren Fenster. */
+  stall: {
+    name: 'Stall', gruppe: 'militaer', b: 3, t: 2, abForum: 4, kosten: { bretter: 50, ziegel: 30, muenzen: 30 }, bauzeit: 1000,
+    einmalig: true
+  },
+  werkstatt: {
+    name: 'Belagerungswerkstatt', gruppe: 'militaer', b: 3, t: 3, abForum: 5, kosten: { bretter: 80, quader: 40, muenzen: 50 }, bauzeit: 1400,
+    einmalig: true
+  },
 
   /* ---------- Verteidigung ---------- */
   palisade: {

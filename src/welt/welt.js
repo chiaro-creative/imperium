@@ -6,12 +6,21 @@
                         nicht den Zufall der Einwohner, und gleiche Spielstände laufen gleich weiter)
      tag                zuletzt verarbeiteter Spieltag (die meiste Arbeit geschieht einmal je Tag)
      voelker { id: { staerke, haltung: 'feindlich' | 'neutral' | 'tribut', loyalitaet (0–100 oder null),
-                     herr (null oder ID des KI-Volks, das es unterworfen hat), erkundetBis (Takt; Platz für Späher),
-                     gewarnt (Rebellion wurde schon angekündigt) } }
+                     herr (null oder ID des KI-Volks, das es unterworfen hat), erkundetBis (Takt: bis dahin sieht der
+                     Spieler Stärke und Seiten genau – setzt der heimgekehrte Späher),
+                     gewarnt (Rebellion wurde schon angekündigt),
+                     seiten { n, o, s, w } (Verteidigungsfaktor je Seite: einmal 0,8, einmal 1,2, zweimal 1; die dem Dorf
+                     zugewandte Seite ist immer 1; fest je Spielstand aus der Welt-Saat, neu verteilt nach einer
+                     Niederlage des Volks), seitenNr (wie oft) } }
+     spaeher            [ { volk, start, ankunft, rueckkehr, einwohner } ]  Späher unterwegs (höchstens einer je Volk).
+                        Der Einwohner ist so lange aus z.einwohner herausgenommen (fehlt als Arbeiter) und kommt bei
+                        der Rückkehr zurück; erst dann gilt das Volk als erkundet.
      erster { ankunft, stand: 'offen' | 'angekuendigt' | 'vorbei' }   der feste Überfall der Etrusker im ersten Winter
      ueberfall          null oder { von, richtung, ankunft (Takt), staerke, erster }
-     feldzug            null oder { ziel, phase: 'hin' | 'zurueck', start, ankunft, heimkehr, reisetage, trupps { einheit: n },
-                        formation, proviant { bedarf, mit, faktor }, leute: [Einwohner], beute { ware: n } | null }
+     feldzug            null oder { ziel, phase: 'hin' | 'gefecht' | 'zurueck', start, ankunft, heimkehr, reisetage,
+                        trupps { einheit: n } (alle), formation (des Hauptheers), reserve { einheit: n },
+                        gruppen { vorhut?, haupt?, reserve? : { trupps, formation, seite } }, wissen { erkundet, seiten },
+                        proviant { bedarf, mit, faktor }, leute: [Einwohner], beute { ware: n } | null }
                         leute = die ausgerückten Soldaten. Sie sind so lange aus z.einwohner herausgenommen (zählen also
                         weder für Sicherheit noch Verteidigung noch soldaten(z)) und kommen bei der Heimkehr zurück.
      ruheBis            vor diesem Takt kein neuer Überfall
@@ -35,7 +44,11 @@ import { geaendert } from '../kern/zustand.js';
 import { gebaeudeMitte } from '../kern/raster.js';
 import { menge, nimm, gib } from '../dorf/lager.js';
 import { soldaten } from '../dorf/militaer.js';
-import { kaempfe, armeeWert, siedlungsWert, soldatenIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis } from './kampf.js';
+import { leuteJe } from '../daten/einheiten.js';
+import {
+  kaempfe, armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis,
+  gruppenWerte, GRUPPEN, SEITEN
+} from './kampf.js';
 
 const TPT = TAKTE_PRO_TAG;
 const TAGE_JAHR = ZEIT.tageProJahreszeit * 4;
@@ -57,22 +70,55 @@ function ersteAnkunft(takt) {
   return Math.round((tag + E.uhr) * TPT);
 }
 
-function neuesVolk(def) {
-  return { staerke: def.staerke, haltung: def.haltung || 'neutral', loyalitaet: null, herr: null, erkundetBis: 0, gewarnt: false };
+function neuesVolk(def, saat) {
+  return { staerke: def.staerke, haltung: def.haltung || 'neutral', loyalitaet: null, herr: null, erkundetBis: 0, gewarnt: false,
+    seiten: neueSeiten(saat, def.id, 0), seitenNr: 0 };
+}
+
+/* Verteilt die Seiten einer Siedlung: eine schwache, eine starke, zwei normale. Die Seite, die dem eigenen Dorf
+   zugewandt ist, ist immer normal – wer ohne Plan angreift (alte Form, Tutorial), kämpft also genau wie früher;
+   die schwache und die starke liegen an den drei anderen. Fester Zufall aus Saat, Volk und Nummer – rührt den
+   Zufallsstrom der Welt nicht an. */
+function neueSeiten(saat, volkId, nr) {
+  let h = (saat | 0) ^ Math.imul(nr + 1, 0x9E3779B1);
+  for (let i = 0; i < volkId.length; i++) h = Math.imul(h ^ volkId.charCodeAt(i), 16777619);
+  const r = festerZufall(h | 0);
+  r(); r();                                                 // die ersten Werte eines frischen Stroms sind ähnlich
+  const andere = SEITEN.filter(k => k !== zugewandteSeite(volkId));
+  const schwach = andere.splice(Math.floor(r() * andere.length), 1)[0];
+  const stark = andere[Math.floor(r() * andere.length)];
+  const aus = { n: 1, o: 1, s: 1, w: 1 };
+  aus[schwach] = WELT.gruppen.seiteSchwach;
+  aus[stark] = WELT.gruppen.seiteStark;
+  return aus;
+}
+
+function seitenGueltig(s, volkId) {
+  if (!obj(s) || s[zugewandteSeite(volkId)] !== 1) return false;
+  const werte = SEITEN.map(k => s[k]).sort((a, b) => a - b);
+  return werte.join() === [WELT.gruppen.seiteSchwach, 1, 1, WELT.gruppen.seiteStark].join();
+}
+
+/** Die Seite einer Siedlung, die dem eigenen Dorf zugewandt ist ('n' | 'o' | 's' | 'w'): Dorthin marschiert eine
+    Armee, die nichts anderes vorhat. Liegt das Volk im Norden, ist es seine Südseite. */
+export function zugewandteSeite(volkId) {
+  return { norden: 's', sueden: 'n', osten: 'w', westen: 'o' }[richtungVon(volkId)] || 's';
 }
 
 /** Frische Welt für den Spielstand z (braucht z.saat und z.zeit.takt). */
 export function neueWelt(z) {
   const takt = zahl(z.zeit?.takt) ? z.zeit.takt : 0;
   const voelker = {};
-  for (const def of VOELKER) voelker[def.id] = neuesVolk(def);
+  const saat = ((zahl(z.saat) ? z.saat : 1) ^ 0x5EED17) | 0;
+  for (const def of VOELKER) voelker[def.id] = neuesVolk(def, saat);
   return {
-    saat: ((zahl(z.saat) ? z.saat : 1) ^ 0x5EED17) | 0,
+    saat,
     tag: Math.floor(takt / TPT),
     voelker,
     erster: { ankunft: ersteAnkunft(takt), stand: 'offen' },
     ueberfall: null,
     feldzug: null,
+    spaeher: [],
     ruheBis: 0,
     schaeden: 0,
     berichte: [],
@@ -90,7 +136,7 @@ export function richteWeltEin(z) {
   if (!obj(w.voelker)) w.voelker = {};
   for (const def of VOELKER) {
     let v = w.voelker[def.id];
-    if (!obj(v)) v = w.voelker[def.id] = neuesVolk(def);
+    if (!obj(v)) v = w.voelker[def.id] = neuesVolk(def, w.saat);
     if (!zahl(v.staerke) || v.staerke <= 0) v.staerke = def.staerke;
     if (!HALTUNGEN.includes(v.haltung)) v.haltung = def.haltung || 'neutral';
     if (v.haltung === 'tribut') { if (!zahl(v.loyalitaet)) v.loyalitaet = WELT.feldzug.tributLoyalitaet; }
@@ -99,6 +145,8 @@ export function richteWeltEin(z) {
     if (v.herr === undefined) v.herr = null;
     if (!zahl(v.erkundetBis)) v.erkundetBis = 0;
     v.gewarnt = !!v.gewarnt;
+    if (!zahl(v.seitenNr) || v.seitenNr < 0) v.seitenNr = 0;
+    if (!seitenGueltig(v.seiten, def.id)) v.seiten = neueSeiten(w.saat, def.id, v.seitenNr);   // alter Spielstand: jetzt verteilen
   }
   for (const id in w.voelker) if (!volkDef(id)) delete w.voelker[id];
   if (!obj(w.erster) || !zahl(w.erster.ankunft) || !['offen', 'angekuendigt', 'vorbei'].includes(w.erster.stand)) w.erster = frisch.erster;
@@ -116,9 +164,22 @@ export function richteWeltEin(z) {
       if (f.phase === 'zurueck' && !zahl(f.heimkehr)) f.heimkehr = z.zeit.takt;
       if (!obj(f.proviant)) f.proviant = { bedarf: 0, mit: 0, faktor: 1 };
       f.reserve = reserveAus(f.trupps, soldatenIn(obj(f.reserve) ? f.reserve : {}));
+      if (!gruppenPassen(f)) f.gruppen = alteGruppen(f.trupps, f.reserve, f.formation, zugewandteSeite(f.ziel));
+      if (!obj(f.wissen)) f.wissen = { erkundet: false, seiten: { n: null, o: null, s: null, w: null } };
       if (f.phase === 'gefecht' && !zahl(f.kampfSaat)) f.kampfSaat = (w.saat ^ z.zeit.takt) | 0;
     }
   } else w.feldzug = null;
+  if (!Array.isArray(w.spaeher)) w.spaeher = [];
+  const gesehen = new Set();
+  w.spaeher = w.spaeher.filter(s => {
+    if (!obj(s) || !obj(s.einwohner) || !zahl(s.einwohner.id)) return false;
+    if (!volkDef(s.volk) || gesehen.has(s.volk)) s.volk = null;
+    if (!zahl(s.rueckkehr)) s.rueckkehr = z.zeit.takt;
+    if (!zahl(s.ankunft) || s.ankunft > s.rueckkehr) s.ankunft = s.rueckkehr;
+    if (!zahl(s.start)) s.start = s.ankunft;
+    if (s.volk) gesehen.add(s.volk);
+    return true;
+  });
   if (!zahl(w.ruheBis)) w.ruheBis = 0;
   if (!Array.isArray(w.berichte)) w.berichte = [];
   w.berichte = w.berichte.filter(obj).slice(0, WELT.berichteHoechstens);
@@ -311,30 +372,41 @@ export function getroffeneGebaeude(z, richtung, verhaeltnis) {
 
 /* ================================================================== Soldaten aus- und heimschicken */
 
+/* Einheiten in einer Liste von Soldaten: { einheit: n } – Einwohner ÷ leute (Rammbock 4, Katapult 3), abgerundet. */
 function zaehleLeute(leute) {
   const t = {};
   for (const e of leute) if (e.einheit) t[e.einheit] = (t[e.einheit] || 0) + 1;
+  for (const id in t) { const n = Math.floor(t[id] / leuteJe(id)); if (n > 0) t[id] = n; else delete t[id]; }
   return t;
 }
 
-/* Nimmt anzahl Soldaten der Einheit aus dem Dorf (die zuletzt Gekommenen zuerst). */
+/* Nimmt anzahl Einheiten (anzahl × leute Einwohner) aus dem Dorf (die zuletzt Gekommenen zuerst). */
 function holeSoldaten(z, einheit, anzahl) {
-  const aus = [];
-  for (let i = z.einwohner.length - 1; i >= 0 && aus.length < anzahl; i--) {
+  const aus = [], soll = anzahl * leuteJe(einheit);
+  for (let i = z.einwohner.length - 1; i >= 0 && aus.length < soll; i--) {
     const e = z.einwohner[i];
     if (e.rolle === 'soldat' && e.einheit === einheit && !e.fort) { aus.push(e); z.einwohner.splice(i, 1); }
   }
   return aus;
 }
 
-/* Soldaten fallen bei der Verteidigung (die zuletzt Gekommenen zuerst). → { einheit: n } */
+/* Nimmt tote Einheiten aus einer Liste von Einwohnern (je Einheit leute Einwohner, von hinten). */
+function streicheAus(liste, einheit, tote) {
+  let weg = tote * leuteJe(einheit);
+  for (let i = liste.length - 1; i >= 0 && weg > 0; i--) if (liste[i].einheit === einheit) { liste.splice(i, 1); weg--; }
+}
+
+/* Einheiten fallen bei der Verteidigung (die zuletzt Gekommenen zuerst, je ganze Einheit). → { einheit: n } */
 function verliereSoldaten(z, anzahl) {
   const tote = {};
   for (let i = z.einwohner.length - 1; i >= 0 && anzahl > 0; i--) {
     const e = z.einwohner[i];
     if (e.rolle !== 'soldat' || e.fort) continue;
-    tote[e.einheit] = (tote[e.einheit] || 0) + 1;
-    z.einwohner.splice(i, 1);
+    const id = e.einheit;
+    if (leuteJe(id) > 1 && soldaten(z)[id] < 1) continue;          // Rest ohne ganze Einheit (räumt militaer.js auf)
+    tote[id] = (tote[id] || 0) + 1;
+    streicheAus(z.einwohner, id, 1);
+    i = Math.min(i, z.einwohner.length);
     anzahl--;
   }
   return tote;
@@ -380,6 +452,7 @@ export function taktWelt(z) {
     if (f.phase === 'hin' && takt >= f.ankunft) kommeAn(z, w);
     else if (f.phase === 'zurueck' && takt >= f.heimkehr) heimkehr(z, w);
   }
+  if (w.spaeher && w.spaeher.length) for (const s of w.spaeher) if (takt >= s.rueckkehr) { spaeherZurueck(z, w, s); break; }
   const tag = Math.floor(takt / TPT);
   if (tag !== w.tag) { w.tag = tag; taeglich(z, w, tag); }
 }
@@ -522,24 +595,116 @@ export function kannAngreifen(z, volkId, trupps) {
   return { ok: true };
 }
 
-/** Schickt eine Armee los. { ziel, trupps: { einheit: anzahl }, formation = 'linie' }
-    Nimmt den Proviant (Brot, so viel da ist) und die Soldaten aus dem Dorf. → { ok, feldzug: feldzugInfo } */
-export function schickeArmee(z, { ziel, trupps, formation = 'linie', reserve = 0 } = {}) {
+/* ------------------------------------------------------------------ Gruppen (KONZEPT 13.4) */
+
+function ohne(a, b) {
+  const t = {};
+  for (const id in a) { const n = a[id] - (b?.[id] || 0); if (n > 0) t[id] = n; }
+  return t;
+}
+
+function plus(a, b) {
+  const t = { ...a };
+  for (const id in b || {}) t[id] = (t[id] || 0) + b[id];
+  return t;
+}
+
+function gleich(a, b) {
+  const k = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  for (const id of k) if ((a?.[id] || 0) !== (b?.[id] || 0)) return false;
+  return true;
+}
+
+/* Die Gruppen der alten Form: alles ins Hauptheer, die Reserve daneben, beide mit derselben Formation an der Seite,
+   die dem Dorf zugewandt ist. */
+function alteGruppen(trupps, reserve, formation, seite) {
+  const g = { haupt: { trupps: ohne(trupps, reserve), formation, seite } };
+  if (soldatenIn(reserve) > 0) g.reserve = { trupps: { ...reserve }, formation, seite };
+  return g;
+}
+
+/* Passen die gespeicherten Gruppen zu den Truppen des Feldzugs? */
+function gruppenPassen(f) {
+  if (!obj(f.gruppen)) return false;
+  let alle = {};
+  for (const n in f.gruppen) {
+    const g = f.gruppen[n];
+    if (!GRUPPEN.includes(n) || !obj(g) || !obj(g.trupps) || !FORMATIONEN[g.formation] || !SEITEN.includes(g.seite)) return false;
+    for (const id in g.trupps) if (!EINHEITEN[id] || !(Number.isInteger(g.trupps[id]) && g.trupps[id] > 0)) return false;
+    alle = plus(alle, g.trupps);
+  }
+  return gleich(alle, f.trupps) && gleich(f.gruppen.reserve?.trupps || {}, f.reserve || {});
+}
+
+/* Bringt einen Angriffsplan in die Form { gruppen: { name: { trupps, formation, seite } } } – neue Form oder alte
+   ({ trupps, formation, reserve }). → { ok, gruppen, trupps (alle), formation (Hauptheer) } oder Absage */
+function planAus(ziel, plan) {
+  if (!obj(plan)) return nein('keine-truppen');
+  if (obj(plan.gruppen)) {
+    const gruppen = {};
+    let alle = {};
+    for (const n in plan.gruppen) {
+      if (!GRUPPEN.includes(n)) return nein('gruppe-unbekannt');
+      const g = plan.gruppen[n];
+      if (g == null) continue;
+      if (!obj(g) || !obj(g.trupps)) return nein('keine-truppen');
+      const formation = g.formation ?? 'linie', seite = g.seite ?? zugewandteSeite(ziel);
+      if (!FORMATIONEN[formation]) return nein('formation-unbekannt');
+      if (!SEITEN.includes(seite)) return nein('seite-unbekannt');
+      const t = {};
+      for (const id in g.trupps) {
+        if (!EINHEITEN[id] || !(typeof g.trupps[id] === 'number' && g.trupps[id] >= 0)) return nein('unbekannt');
+        const k = Math.floor(g.trupps[id]);
+        if (k > 0) t[id] = k;
+      }
+      if (soldatenIn(t) === 0) continue;
+      gruppen[n] = { trupps: t, formation, seite };
+      alle = plus(alle, t);
+    }
+    if (soldatenIn(alle) === 0) return nein('keine-truppen');
+    if (!gruppen.vorhut && !gruppen.haupt) return nein('keine-front');
+    return { ok: true, gruppen, trupps: alle, formation: (gruppen.haupt || gruppen.vorhut).formation };
+  }
+  const formation = plan.formation ?? 'linie';
   if (!FORMATIONEN[formation]) return nein('formation-unbekannt');
-  const p = kannAngreifen(z, ziel, trupps);
+  if (!obj(plan.trupps)) return nein('keine-truppen');
+  const t = {};
+  for (const id in plan.trupps) {
+    if (!EINHEITEN[id] || !(typeof plan.trupps[id] === 'number' && plan.trupps[id] >= 0)) return nein('unbekannt');
+    const k = Math.floor(plan.trupps[id]);
+    if (k > 0) t[id] = k;
+  }
+  if (soldatenIn(t) === 0) return nein('keine-truppen');
+  return { ok: true, gruppen: alteGruppen(t, reserveAus(t, plan.reserve || 0), formation, zugewandteSeite(ziel)), trupps: t, formation };
+}
+
+/** Schickt eine Armee los. Zwei Formen:
+      { ziel, gruppen: { vorhut?, haupt?, reserve? } }  je Gruppe { trupps { einheit: n }, formation = 'linie',
+                                                        seite ('n' | 'o' | 's' | 'w', Vorgabe: die dem Dorf zugewandte) }
+      { ziel, trupps, formation = 'linie', reserve = 0 } (alte Form: alles ins Hauptheer, Reserve = Zahl der Einheiten,
+                                                        gleichmäßig verteilt; Seite = die dem Dorf zugewandte)
+    Gruppen ohne Soldaten fallen weg; Vorhut oder Hauptheer muss Soldaten haben ('keine-front').
+    Nimmt den Proviant (Brot je Einwohner und Reisetag, so viel da ist) und die Soldaten aus dem Dorf.
+    → { ok, feldzug: feldzugInfo } oder Absage wie kannAngreifen, dazu 'formation-unbekannt', 'seite-unbekannt',
+      'gruppe-unbekannt', 'keine-front' */
+export function schickeArmee(z, angaben = {}) {
+  const ziel = angaben?.ziel;
+  const plan = planAus(ziel, angaben);
+  if (!plan.ok && plan.grund === 'formation-unbekannt') return plan;
+  const p = kannAngreifen(z, ziel, plan.ok ? plan.trupps : obj(angaben?.trupps) ? angaben.trupps : undefined);
   if (!p.ok) return p;
+  if (!plan.ok) return plan;
   const w = welt(z), takt = z.zeit.takt;
-  const sauber = {};
-  for (const id in trupps) { const n = Math.floor(trupps[id]); if (n > 0) sauber[id] = n; }
   const tage = reisetage(ziel);
-  const pr = proviantFuer(z, soldatenIn(sauber), tage);
+  const pr = proviantFuer(z, leuteIn(plan.trupps), tage);
   if (pr.mit > 0) nimm(z, { brot: pr.mit });
   const leute = [];
-  for (const id in sauber) leute.push(...holeSoldaten(z, id, sauber[id]));
+  for (const id in plan.trupps) leute.push(...holeSoldaten(z, id, plan.trupps[id]));
   w.feldzug = {
     ziel, phase: 'hin', start: takt, ankunft: takt + tage * TPT, heimkehr: null, reisetage: tage,
-    trupps: zaehleLeute(leute), formation, proviant: { bedarf: pr.bedarf, mit: pr.mit, faktor: pr.faktor }, leute, beute: null,
-    reserve: reserveAus(zaehleLeute(leute), reserve)
+    trupps: zaehleLeute(leute), formation: plan.formation, proviant: { bedarf: pr.bedarf, mit: pr.mit, faktor: pr.faktor }, leute, beute: null,
+    reserve: { ...(plan.gruppen.reserve?.trupps || {}) }, gruppen: plan.gruppen,
+    wissen: { erkundet: takt < w.voelker[ziel].erkundetBis, seiten: seitenInfo(z, ziel) }
   };
   const info = feldzugInfo(z);
   bus.melde('feldzug-gestartet', { feldzug: info });
@@ -557,29 +722,39 @@ function kommeAn(z, w) {
   if (!uebernommen && w.feldzug === f && f.phase === 'gefecht') kaempfeAllein(z);
 }
 
-function vorhut(f) {
-  const aus = {};
-  for (const id in f.trupps) { const n = f.trupps[id] - (f.reserve?.[id] || 0); if (n > 0) aus[id] = n; }
-  return aus;
-}
+/* Alles, was sofort kämpft (Vorhut und Hauptheer) – für G.lage.vorhut (alter Name, die Kampfszene liest ihn). */
+function vorne(f) { return ohne(f.trupps, f.reserve); }
 
 /** Beginnt den Kampf vor der Siedlung (nur in der Phase 'gefecht'). → Gefecht G (welt/kampf.js) oder null.
-    Dazu G.lage = { volk, name, merkmale, formation, vorhut { einheit: n }, reserve { einheit: n }, eigene, gegner (Stärken) }.
+    G.gruppen[name] = { e, e0, wartet, stand, wert, trupps, formation, seite, seitenFaktor, front, leute, … } (kampf.js).
+    G.lage = { volk, name, merkmale, formation (Hauptheer), vorhut { einheit: n } (alter Name: alle, die sofort kämpfen,
+               also Vorhut + Hauptheer), reserve { einheit: n }, eigene (Stärke aller), gegner (Stärke),
+               gruppen { name: { trupps, formation, seite, seitenFaktor, front, leute, wert } }, zweiFronten,
+               seiten { n, o, s, w } (die echten Faktoren), wissen { erkundet, seiten } (was der Spieler beim Aufbruch wusste),
+               zugewandt (Seite zum eigenen Dorf) }.
     Der Zufall hängt an der Ankunft (f.kampfSaat): Neu laden würfelt nicht neu. */
 export function beginneGefecht(z) {
   const w = welt(z), f = w.feldzug;
   if (!f || f.phase !== 'gefecht') return null;
-  const def = volkDef(f.ziel);
-  const gesamt = armeeWert(f.trupps, { merkmale: def.merkmale, formation: f.formation, proviant: f.proviant.faktor });
-  const reserve = f.reserve || {};
-  const anteil = gesamt.grund > 0 ? armeeWert(reserve).grund / gesamt.grund : 0;
+  const def = volkDef(f.ziel), v = w.voelker[f.ziel];
+  const gw = gruppenWerte({ gruppen: f.gruppen, merkmale: def.merkmale, proviant: f.proviant.faktor, seiten: v.seiten });
   const gegner = gegnerWert(w, f.ziel);
+  const ein = {}, lageGruppen = {};
+  let rammbock = false, katapult = false;
+  for (const n in gw.gruppen) {
+    const g = gw.gruppen[n];
+    ein[n] = { wert: g.wert, trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute };
+    lageGruppen[n] = { trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute, wert: zwei(g.wert) };
+    if (n !== 'reserve' && g.trupps.rammbock) rammbock = true;
+    if (n !== 'reserve' && g.trupps.katapult) katapult = true;
+  }
   const G = neuesGefecht({
-    eigene: gesamt.wert * (1 - anteil), reserve: gesamt.wert * anteil, gegner, rnd: festerZufall(f.kampfSaat),
-    art: 'feldzug', merkmale: def.merkmale, formation: f.formation
+    gruppen: ein, gegner, rnd: festerZufall(f.kampfSaat), art: 'feldzug', merkmale: def.merkmale, formation: f.formation,
+    zweiFronten: gw.zweiFronten, rammbock, katapult
   });
-  G.lage = { volk: f.ziel, name: def.name, merkmale: [...def.merkmale], formation: f.formation, vorhut: vorhut(f), reserve: { ...reserve },
-    eigene: zwei(gesamt.wert), gegner: zwei(gegner) };
+  G.lage = { volk: f.ziel, name: def.name, merkmale: [...def.merkmale], formation: f.formation, vorhut: vorne(f), reserve: { ...(f.reserve || {}) },
+    eigene: zwei(gw.gesamt), gegner: zwei(gegner), gruppen: lageGruppen, zweiFronten: gw.zweiFronten, seiten: { ...v.seiten },
+    wissen: JSON.parse(JSON.stringify(f.wissen || { erkundet: false, seiten: {} })), zugewandt: zugewandteSeite(f.ziel) };
   return G;
 }
 
@@ -604,17 +779,25 @@ export function beendeGefecht(z, G) {
   const v = w.voelker[f.ziel], def = volkDef(f.ziel);
   const k = gefechtErgebnis(G);
 
-  /* Verluste: ein Teil der Kampfverluste stirbt, der Rest kommt verwundet heim. Beim Rückzug sterben am wenigsten.
-     Eine Reserve, die nicht gekämpft hat, verliert niemanden. */
-  const anteil = (1 - k.eigeneAnteil) * (k.rueckzug ? F.verlustRueckzug : k.sieg ? F.verlustSieg : F.verlustNiederlage);
-  const dabei = k.reserve === 'da' ? f.trupps : vorhut(f);
-  const verluste = {};
-  for (const id in dabei) {
-    const tote = Math.min(dabei[id], Math.round(dabei[id] * anteil));
-    if (tote <= 0) continue;
-    verluste[id] = tote;
-    let weg = tote;
-    for (let i = f.leute.length - 1; i >= 0 && weg > 0; i--) if (f.leute[i].einheit === id) { f.leute.splice(i, 1); weg--; }
+  /* Verluste je Gruppe: ein Teil ihrer Kampfverluste stirbt, der Rest kommt verwundet heim. Beim Rückzug sterben am
+     wenigsten. Eine Reserve, die nicht gekämpft hat, verliert niemanden; eine Vorhut, die den ersten Stoß abfängt, viel. */
+  const faktor = k.rueckzug ? F.verlustRueckzug : k.sieg ? F.verlustSieg : F.verlustNiederlage;
+  const verluste = {}, gruppen = {};
+  for (const n of GRUPPEN) {
+    const g = f.gruppen?.[n];
+    if (!g) continue;
+    const gk = k.gruppen?.[n];
+    const anteil = gk && gk.stand !== 'wartet' ? (1 - gk.anteil) * faktor : 0;
+    const tot = {};
+    for (const id in g.trupps) {
+      const tote = Math.min(g.trupps[id], Math.round(g.trupps[id] * anteil));
+      if (tote <= 0) continue;
+      tot[id] = tote;
+      verluste[id] = (verluste[id] || 0) + tote;
+      streicheAus(f.leute, id, tote);
+    }
+    gruppen[n] = { trupps: { ...g.trupps }, verluste: tot, formation: g.formation, seite: g.seite,
+      stand: gk ? gk.stand : 'kaempft', anteil: gk ? gk.anteil : 1 };
   }
   const reserveZahl = soldatenIn(f.reserve || {});
   f.trupps = zaehleLeute(f.leute);
@@ -622,7 +805,8 @@ export function beendeGefecht(z, G) {
 
   const bericht = { art: 'feldzug', takt, volk: f.ziel, sieg: k.sieg, formation: f.formation, verlauf: k.verlauf, verluste,
     eigene: G.lage ? G.lage.eigene : k.eigeneStart, gegner: G.lage ? G.lage.gegner : k.gegnerStart, beute: null, herr: v.herr,
-    rueckzug: k.rueckzug, reserve: k.reserve, reserveZahl, reserveSelbst: k.reserveSelbst };
+    rueckzug: k.rueckzug, reserve: k.reserve, reserveZahl, reserveSelbst: k.reserveSelbst,
+    gruppen, zweiFronten: !!G.lage?.zweiFronten, wissen: G.lage?.wissen || null, feindlich: false, seitenNeu: false };
   if (k.sieg) {
     const beute = { muenzen: Math.round(v.staerke * F.beuteMuenzen) };
     for (const ware in def.tribut) beute[ware] = (beute[ware] || 0) + def.tribut[ware] * F.beuteTribut;
@@ -631,10 +815,15 @@ export function beendeGefecht(z, G) {
     const alterHerr = v.herr;
     v.haltung = 'tribut'; v.loyalitaet = F.tributLoyalitaet; v.gewarnt = false; v.herr = null;
     v.staerke = zwei(v.staerke * F.gegnerSchwaechungSieg);
+    v.seitenNr = (v.seitenNr || 0) + 1;                                          // nach der Niederlage bauen sie neu:
+    v.seiten = neueSeiten(w.saat, f.ziel, v.seitenNr);                           // die Seiten werden neu verteilt …
+    v.erkundetBis = 0;                                                           // … und was der Späher sah, gilt nicht mehr
+    bericht.seitenNeu = true;
     for (const u of untertanen(w, f.ziel)) w.voelker[u].herr = null;            // ein besiegter Herr verliert sein Reich
     if (alterHerr && w.voelker[alterHerr].haltung !== 'tribut') w.voelker[alterHerr].haltung = 'feindlich';
   } else {
     v.staerke = zwei(v.staerke * Math.max(0.5, k.gegnerAnteil + (1 - k.gegnerAnteil) * 0.5));
+    bericht.feindlich = true;                                                    // wer angreift und verliert, hat einen Feind
     v.haltung = 'feindlich';
   }
   const fertig = neuerBericht(w, bericht);
@@ -653,6 +842,104 @@ function heimkehr(z, w) {
   const beute = {};
   for (const ware in f.beute || {}) { const n = gib(z, ware, f.beute[ware]); if (n > 0) beute[ware] = n; }
   bus.melde('feldzug-heimgekehrt', { volk: f.ziel, heimgekehrt: zaehleLeute(f.leute), beute });
+}
+
+/* ------------------------------------------------------------------ Späher (KONZEPT 13.4) */
+
+/* Wer geht als Späher? Ein freier Einwohner, sonst ein Arbeiter, den niemand fest eingeteilt hat (der zuletzt
+   Zugezogene), zuletzt ein fest Eingeteilter. Soldaten, Rekruten und Wegziehende nie. */
+function findeSpaeher(z) {
+  let wahl = null, best = -1;
+  for (const e of z.einwohner) {
+    if (e.fort || e.aktion === 'zieht-weg' || (e.rolle !== 'frei' && e.rolle !== 'arbeiter')) continue;
+    const wert = e.rolle === 'frei' ? 2 : e.fest == null ? 1 : 0;
+    if (wert >= best) { best = wert; wahl = e; }
+  }
+  return wahl;
+}
+
+/** Kann ein Späher zu diesem Volk? → { ok: true, brot, hinTakte, rueckkehrTakte } oder { ok: false, grund }.
+    Gründe: 'unbekannt', 'forum-stufe' (abForum), 'nicht-angreifbar' (nicht erreichbar oder tributpflichtig – was
+    erreichbar ist, sagt istAngreifbar), 'spaeher-unterwegs' (zu diesem Volk ist schon einer los), 'zu-teuer' (fehlt),
+    'keine-einwohner' */
+export function kannSpaehen(z, volkId) {
+  const w = welt(z), S = WELT.spaeher;
+  if (!volkDef(volkId)) return nein('unbekannt');
+  if (z.forum.stufe < WELT.feldzug.abForum) return nein('forum-stufe', { abForum: WELT.feldzug.abForum });
+  if (!istAngreifbar(z, volkId)) return nein('nicht-angreifbar');
+  if ((w.spaeher || []).some(s => s.volk === volkId)) return nein('spaeher-unterwegs');
+  const fehlt = menge(z, 'brot') < S.brot ? { brot: S.brot - menge(z, 'brot') } : null;
+  if (fehlt) return nein('zu-teuer', { fehlt });
+  if (!findeSpaeher(z)) return nein('keine-einwohner');
+  const weg = spaeherWeg(volkId);
+  return { ok: true, brot: S.brot, hinTakte: weg, rueckkehrTakte: 2 * weg };
+}
+
+/* Takte für einen Weg des Spähers. */
+function spaeherWeg(volkId) {
+  const S = WELT.spaeher;
+  return Math.round(Math.max(S.mindestTage, reisetage(volkId) / S.tempo) * TPT);
+}
+
+/** Schickt einen Späher los: kostet WELT.spaeher.brot Brot, ein Einwohner verlässt das Dorf für Hin- und Rückweg.
+    Ereignis 'spaeher-los' { volk, rueckkehrTakt }. → { ok, rueckkehrTakt } oder Absage wie kannSpaehen. */
+export function schickeSpaeher(z, volkId) {
+  const p = kannSpaehen(z, volkId);
+  if (!p.ok) return p;
+  const w = welt(z), takt = z.zeit.takt, e = findeSpaeher(z);
+  nimm(z, { brot: p.brot });
+  if (e.arbeit != null) {
+    const g = z.gebaeude.find(g => g.id === e.arbeit);
+    if (g && Array.isArray(g.arbeiter)) g.arbeiter = g.arbeiter.filter(id => id !== e.id);
+  }
+  e.arbeit = null;
+  if (e.rolle === 'arbeiter') e.rolle = 'frei';
+  z.einwohner.splice(z.einwohner.indexOf(e), 1);
+  if (!Array.isArray(w.spaeher)) w.spaeher = [];
+  w.spaeher.push({ volk: volkId, start: takt, ankunft: takt + p.hinTakte, rueckkehr: takt + p.rueckkehrTakte, einwohner: e });
+  geaendert(z);
+  bus.melde('spaeher-los', { volk: volkId, rueckkehrTakt: takt + p.rueckkehrTakte, einwohner: e.id });
+  return { ok: true, rueckkehrTakt: takt + p.rueckkehrTakte };
+}
+
+/* Der Späher ist zurück: Er wohnt und arbeitet wieder im Dorf, das Volk gilt WELT.spaeher.sichtTage als erkundet. */
+function spaeherZurueck(z, w, s) {
+  w.spaeher.splice(w.spaeher.indexOf(s), 1);
+  const e = s.einwohner, takt = z.zeit.takt;
+  const d = RICHTUNG[s.volk ? richtungVon(s.volk) : 'norden'] || RICHTUNG.norden, mitte = KARTE / 2;
+  e.x = Math.round(mitte + d[0] * (mitte - 2)) * KACHEL + KACHEL / 2;
+  e.y = Math.round(mitte + d[1] * (mitte - 2)) * KACHEL + KACHEL / 2;
+  e.pfad = null; e.pi = 0; e.ziel = null; e.drin = null;
+  e.sichtbar = true; e.aktion = 'steht'; e.traegt = null;
+  e.heim = null; e.arbeit = null; e.rolle = 'frei'; e.einheit = null;
+  e.bis = takt;
+  z.einwohner.push(e);
+  let erkundetBis = 0;
+  if (s.volk && w.voelker[s.volk]) {
+    erkundetBis = takt + WELT.spaeher.sichtTage * TPT;
+    w.voelker[s.volk].erkundetBis = Math.max(w.voelker[s.volk].erkundetBis || 0, erkundetBis);
+  }
+  geaendert(z);
+  bus.melde('spaeher-zurueck', { volk: s.volk, erkundetBis, einwohner: e.id });
+}
+
+/** Späher unterwegs: [ { volk, phase: 'hin' | 'zurueck', ankunftTakt, rueckkehrTakt, restTakte, name (des Einwohners) } ] */
+export function spaeherInfo(z) {
+  const takt = z.zeit.takt;
+  return (welt(z).spaeher || []).map(s => ({
+    volk: s.volk, phase: takt < s.ankunft ? 'hin' : 'zurueck', ankunftTakt: s.ankunft, rueckkehrTakt: s.rueckkehr,
+    restTakte: Math.max(0, s.rueckkehr - takt), name: s.einwohner?.name || null
+  }));
+}
+
+/** Die Seiten einer Siedlung, so weit der Spieler sie kennt: { n, o, s, w } mit dem Verteidigungsfaktor (0,8 / 1 / 1,2),
+    wenn das Volk gerade erkundet ist, sonst null je Seite. */
+export function seitenInfo(z, volkId) {
+  const w = welt(z), v = w.voelker[volkId];
+  const genau = !!v && z.zeit.takt < v.erkundetBis;
+  const aus = {};
+  for (const k of SEITEN) aus[k] = genau ? v.seiten[k] : null;
+  return aus;
 }
 
 /* ------------------------------------------------------------------ einmal je Spieltag */
@@ -692,9 +979,9 @@ function tribut(z, w) {
 
 function armeeGesamt(z, w) {
   let s = 0;
-  const da = soldaten(z);
+  const da = soldaten(z), fort = zaehleLeute(w.feldzug?.leute || []);
   for (const id in da) s += da[id] * (EINHEITEN[id]?.angriff || 0);
-  for (const e of w.feldzug?.leute || []) s += EINHEITEN[e.einheit]?.angriff || 0;
+  for (const id in fort) s += fort[id] * (EINHEITEN[id]?.angriff || 0);
   return s;
 }
 
@@ -764,10 +1051,12 @@ function werdenFeindlich(z, w) {
 
 /** Alle Völker mit dem, was der Spieler sehen darf.
     → { voelker: [ { id, name, region, ort, haltung, herr, loyalitaet, staerkeVon, staerkeBis, bekannt, angreifbar,
-                     reisetage, richtung, tribut, eigenheit, merkmale } ],
+                     reisetage, richtung, tribut, eigenheit, merkmale, erkundet, erkundetBis, seiten, zugewandt, spaeher } ],
         eigenes: ['rom', …Tributpflichtige], reiche: [ { herr, mitglieder: [ids, Herr zuerst] } ], spieler: { id, name, ort } }
     bekannt = eigenes Gebiet und seine Nachbarn. Im Nebel sind nur id, name, region, ort, herr (Gerüchte) und reisetage
-    gefüllt, alles andere null bzw. false. */
+    gefüllt, alles andere null bzw. false. Erkundet (Späher zurück, KONZEPT 13.4): Stärke genau (staerkeVon = staerkeBis)
+    und seiten { n, o, s, w } mit Faktoren; sonst seiten je Seite null. zugewandt = Seite zum Dorf;
+    spaeher = true, solange ein Späher zu diesem Volk unterwegs ist (Einzelheiten: spaeherInfo). */
 export function weltInfo(z) {
   const w = welt(z), eigen = eigenesGebiet(z), grenze = grenzVoelker(z), takt = z.zeit.takt;
   const voelker = VOELKER.map(def => {
@@ -776,13 +1065,15 @@ export function weltInfo(z) {
     const basis = { id: def.id, name: def.name, region: def.region, ort: { ...def.ort }, herr: v.herr, bekannt, reisetage: reisetage(def.id) };
     if (!bekannt) {
       return { ...basis, haltung: null, loyalitaet: null, staerkeVon: null, staerkeBis: null, angreifbar: false,
-        richtung: null, tribut: null, eigenheit: null, merkmale: null };
+        richtung: null, tribut: null, eigenheit: null, merkmale: null, erkundet: false, erkundetBis: 0, seiten: null, zugewandt: null, spaeher: false };
     }
     const [von, bis] = spanne(gegnerWert(w, def.id), takt < v.erkundetBis);
     return {
       ...basis, haltung: v.haltung, loyalitaet: v.haltung === 'tribut' ? Math.round(v.loyalitaet) : null,
       staerkeVon: von, staerkeBis: bis, angreifbar: v.haltung !== 'tribut' && grenze.has(def.id),
-      richtung: richtungVon(def.id), tribut: { ...def.tribut }, eigenheit: def.eigenheit, merkmale: [...def.merkmale]
+      richtung: richtungVon(def.id), tribut: { ...def.tribut }, eigenheit: def.eigenheit, merkmale: [...def.merkmale],
+      erkundet: takt < v.erkundetBis, erkundetBis: v.erkundetBis, seiten: seitenInfo(z, def.id), zugewandt: zugewandteSeite(def.id),
+      spaeher: (w.spaeher || []).some(s => s.volk === def.id)
     };
   });
   const reiche = [];
@@ -826,7 +1117,8 @@ export function verteidigungInfo(z) {
 }
 
 /** Laufender Feldzug oder null. → { ziel, name, phase: 'hin' | 'gefecht' | 'zurueck', restTakte, ankunftTakt, heimkehrTakt,
-    reisetage, trupps { einheit: n }, reserve { einheit: n }, formation, proviant { bedarf, mit, faktor } }
+    reisetage, trupps { einheit: n }, reserve { einheit: n }, formation, proviant { bedarf, mit, faktor },
+    gruppen { vorhut?, haupt?, reserve? : { trupps, formation, seite } } }
     'gefecht' = die Armee steht vor der Siedlung und der Spieler sieht zu (restTakte 0). */
 export function feldzugInfo(z) {
   const f = welt(z).feldzug;
@@ -835,31 +1127,53 @@ export function feldzugInfo(z) {
   return {
     ziel: f.ziel, name: volkDef(f.ziel).name, phase: f.phase, restTakte: Math.max(0, bis - z.zeit.takt),
     ankunftTakt: f.ankunft, heimkehrTakt: f.heimkehr, reisetage: f.reisetage, trupps: { ...f.trupps },
-    formation: f.formation, proviant: { ...f.proviant }, reserve: { ...(f.reserve || {}) }
+    formation: f.formation, proviant: { ...f.proviant }, reserve: { ...(f.reserve || {}) },
+    gruppen: JSON.parse(JSON.stringify(f.gruppen || {}))
   };
 }
 
 /** Angriffswert von Truppen ohne Formation und Gegner (Summe der Angriffswerte). */
 export function armeeStaerke(z, trupps) { return armeeWert(trupps).grund; }
 
-/** Vorschau eines Angriffs, verändert nichts.
-    → { ok, grund?, fehlt?, eigene, gegnerVon, gegnerBis, chance: 'schlecht' | 'offen' | 'gut', bonus,
-        proviant { bedarf, vorhanden, faktor, winter }, reisetage, soldaten }
-    ok/grund wie kannAngreifen; die Zahlen kommen trotzdem – außer bei unbekanntem Volk und bei Völkern im Nebel
-    (dann nur { ok: false, grund: 'nicht-angreifbar', reisetage }). */
+/** Vorschau eines Angriffs, verändert nichts. Aufruf wie bisher vorschauAngriff(z, volk, trupps, formation) oder mit
+    einem Plan wie für schickeArmee: vorschauAngriff(z, volk, { gruppen: { vorhut, haupt, reserve } }).
+    Gerechnet wird nur mit dem, was der Spieler weiß: Seiten eines nicht erkundeten Volks zählen als normal (× 1), die
+    Stärke des Gegners steht dann als Spanne da.
+    → { ok, grund?, fehlt?, eigene (alle Gruppen samt Reserve), gegnerVon, gegnerBis, chance: 'schlecht' | 'offen' | 'gut',
+        bonus, proviant { bedarf, vorhanden, faktor, winter }, reisetage, soldaten (Einheiten), leute (Einwohner),
+        erkundet, seiten { n, o, s, w: Faktor oder null }, zweiFronten,
+        gruppen { name: { wert, soldaten, leute, formation, seite, seitenFaktor (null = unbekannt), front, bonus, mauerAuf } } }
+    ok/grund wie kannAngreifen (dazu 'formation-unbekannt', 'seite-unbekannt', 'keine-front'); die Zahlen kommen
+    trotzdem – außer bei unbekanntem Volk und bei Völkern im Nebel (dann nur { ok: false, grund: 'nicht-angreifbar', reisetage }). */
 export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const w = welt(z), def = volkDef(volkId);
   if (!def) return nein('unbekannt');
   if (!eigenesGebiet(z).includes(volkId) && !grenzVoelker(z).has(volkId)) return nein('nicht-angreifbar', { reisetage: reisetage(volkId) });   // im Nebel: keine Zahlen
-  const p = FORMATIONEN[formation] ? kannAngreifen(z, volkId, trupps) : nein('formation-unbekannt');
-  const tage = reisetage(volkId), n = soldatenIn(trupps);
-  const pr = proviantFuer(z, n, tage);
-  const a = armeeWert(trupps, { merkmale: def.merkmale, formation, proviant: pr.faktor });
-  const [von, bis] = spanne(gegnerWert(w, volkId), z.zeit.takt < w.voelker[volkId].erkundetBis);
+  const plan = obj(trupps) && obj(trupps.gruppen) ? planAus(volkId, trupps) : planAus(volkId, { trupps, formation });
+  const alle = plan.ok ? plan.trupps : obj(trupps) && !obj(trupps.gruppen) ? trupps : {};
+  let p = plan.ok || plan.grund === 'keine-truppen' ? kannAngreifen(z, volkId, alle) : plan;
+  if (p.ok && !plan.ok) p = plan;
+  const tage = reisetage(volkId), n = soldatenIn(alle), leute = leuteIn(alle);
+  const pr = proviantFuer(z, leute, tage);
+  const erkundet = z.zeit.takt < w.voelker[volkId].erkundetBis;
+  const seiten = seitenInfo(z, volkId);
+  const gw = gruppenWerte({ gruppen: plan.ok ? plan.gruppen : { haupt: { trupps: alle, formation: FORMATIONEN[formation] ? formation : 'linie', seite: zugewandteSeite(volkId) } },
+    merkmale: def.merkmale, proviant: pr.faktor, seiten });
+  const [von, bis] = spanne(gegnerWert(w, volkId), erkundet);
   const F = WELT.feldzug;
-  const chance = a.wert >= bis * F.chanceGut ? 'gut' : a.wert < von * F.chanceSchlecht ? 'schlecht' : 'offen';
-  const aus = { ok: p.ok, eigene: a.wert, gegnerVon: von, gegnerBis: bis, chance, bonus: a.bonus,
-    proviant: { bedarf: pr.bedarf, vorhanden: pr.vorhanden, faktor: pr.faktor, winter: pr.winter }, reisetage: tage, soldaten: n };
+  const eigene = Math.round(gw.gesamt * 10) / 10;
+  const grund = armeeWert(alle).grund;
+  const chance = eigene >= bis * F.chanceGut ? 'gut' : eigene < von * F.chanceSchlecht ? 'schlecht' : 'offen';
+  const gruppen = {};
+  for (const name in gw.gruppen) {
+    const g = gw.gruppen[name];
+    gruppen[name] = { wert: Math.round(g.wert * 10) / 10, soldaten: g.soldaten, leute: g.leute, formation: g.formation, seite: g.seite,
+      seitenFaktor: erkundet ? g.seitenFaktor : null, front: g.front, bonus: g.bonus, mauerAuf: g.mauerAuf };
+  }
+  const aus = { ok: p.ok, eigene, gegnerVon: von, gegnerBis: bis, chance,
+    bonus: grund > 0 ? Math.round((eigene / grund / pr.faktor - 1) * 100) / 100 : 0,
+    proviant: { bedarf: pr.bedarf, vorhanden: pr.vorhanden, faktor: pr.faktor, winter: pr.winter }, reisetage: tage, soldaten: n, leute,
+    erkundet, seiten, zweiFronten: gw.zweiFronten, gruppen };
   if (!p.ok) { aus.grund = p.grund; if (p.fehlt) aus.fehlt = p.fehlt; if (p.abForum) aus.abForum = p.abForum; }
   return aus;
 }

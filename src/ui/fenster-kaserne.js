@@ -1,15 +1,44 @@
-/* Fenster „Kaserne“ (ui.menue === 'kaserne', auch über „Armee“ unten): Einheiten ausbilden, die Warteschlange
-   mit Abbrechen und die Soldaten im Dienst mit Entlassen. Jeder Soldat fehlt als Arbeiter. */
+/* Fenster „Kaserne“ (ui.menue === 'kaserne', auch über „Armee“ unten, über Stall und Belagerungswerkstatt):
+   Einheiten ausbilden, die Warteschlange mit Abbrechen und die Soldaten im Dienst mit Entlassen. Jeder Soldat fehlt
+   als Arbeiter. Alle sieben Einheiten stehen da; was nicht geht, sagt in einem Satz warum („Braucht einen Stall.“).
+   Je Einheit steht, wogegen sie stark und schwach ist (aus EINHEITEN[…].gegen, in Worten). */
 
 import { spiel } from '../kern/aktuell.js';
-import { EINHEITEN, EINHEITEN_IDS } from '../daten/einheiten.js';
-import { kannAusbilden, bildeAus, ausbildungsListe, brichAusbildungAb, soldaten, entlasse, soldatenGrenze } from '../dorf/militaer.js';
+import { EINHEITEN, EINHEITEN_IDS, leuteJe } from '../daten/einheiten.js';
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import {
+  kannAusbilden, bildeAus, ausbildungsListe, brichAusbildungAb, soldaten, entlasse, soldatenGrenze, unterWaffen, soldatenAnteilJetzt
+} from '../dorf/militaer.js';
 import { text } from '../texte.js';
+import { textWelt } from '../welt/texte-welt.js';
 import { el, knopf, symbolBild, setzeText, setzeKlasse, setzeVerborgen, kostenZeile, balken } from './dom.js';
 import { grundText, dauerText } from './format.js';
 import { melde } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
+import { setzeUi } from './uizustand.js';
+import { aktionenHaken } from './aktionen.js';
 import { armeeStaerke, verteidigungInfo } from '../welt/welt.js';
+
+/* Stall und Belagerungswerkstatt öffnen beim Antippen dasselbe Fenster. */
+aktionenHaken.push((z, g) => (g.typ === 'stall' || g.typ === 'werkstatt') && g.status !== 'bau'
+  ? [{ symbol: 'armee', text: text('aktion.ausbilden'), haupt: true, tun: () => setzeUi({ menue: 'kaserne', auswahl: null, info: false }) }]
+  : []);
+
+/** Wogegen eine Einheit stark und schwach ist, in Worten: „Stark gegen Phalanx, Kriegselefanten · schwach gegen Reiter“. */
+export function gegenText(id) {
+  const def = EINHEITEN[id];
+  if (!def) return '';
+  if (def.mauerBrecher) return text('militaer.rammbock');
+  const liste = Object.entries(def.gegen || {});
+  const name = ([m]) => textWelt('merkmal.' + m);
+  const stark = liste.filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(name);
+  const schwach = liste.filter(([, b]) => b < 0).sort((a, b) => a[1] - b[1]).slice(0, 3).map(name);
+  const teile = [];
+  if (stark.length) teile.push(text('militaer.stark', { liste: stark.join(', ') }));
+  if (schwach.length) teile.push(stark.length ? text('militaer.schwach', { liste: schwach.join(', ') })
+    : text('militaer.schwach', { liste: schwach.join(', ') }).replace(/^s/, 'S'));
+  return teile.length ? teile.join(' · ') : text('militaer.nichts-besonderes');
+}
 
 /* Einwohner-IDs der Rekruten in der Reihenfolge der Warteschlange (aus dem Zustand der Kaserne). */
 export function rekruten(z) {
@@ -24,7 +53,7 @@ export function stelleVon(z, wer, alteStelle) {
 }
 
 /* Symbol je Einheit */
-export const EINHEIT_SYMBOL = { wache: 'armee', bogenschuetze: 'bogen', speertraeger: 'waffen' };
+export const EINHEIT_SYMBOL = { wache: 'armee', bogenschuetze: 'bogen', speertraeger: 'waffen', legionaer: 'schilde', reiter: 'pferde', rammbock: 'bretter', katapult: 'quader' };
 
 export const KASERNE_FENSTER = {
   titel: () => text('fenster.kaserne'),
@@ -40,6 +69,7 @@ export const KASERNE_FENSTER = {
     const erklVerteidigung = el('p', 'fenster-hinweis');
     const erklRing = el('p', 'fenster-hinweis', text('fenster.kaserne-ring'));
     const grenze = el('p', 'fenster-hinweis');
+    const erklHinterMauer = el('p', 'fenster-hinweis', text('militaer.verteidigung-hinweis'));
     inhalt.append(erklVerteidigung, erklRing, grenze);
 
     /* Einheiten */
@@ -48,12 +78,14 @@ export const KASERNE_FENSTER = {
       const zeile = el('div', 'einheit');
       const kopf = el('div', 'einheit-kopf');
       const spalte = el('div', 'spalte');
-      spalte.appendChild(el('span', 'einheit-name', def.name));
-      const info = el('span', 'zeile-klein', text('fenster.kaserne-werte', { angriff: def.angriff, verteidigung: def.verteidigung }) + ' · ' + text('fenster.kaserne-dauer', { dauer: dauerText(def.ausbildung) }) + ' · ' + text('karte.sicherheit', { zahl: def.sicherheit }));
-      spalte.appendChild(info);
+      const titel = el('div', 'einheit-titel');
+      titel.append(el('span', 'einheit-name', def.name),
+        el('span', 'zeile-klein', text('militaer.werte', { angriff: def.angriff, verteidigung: def.verteidigung, dauer: dauerText(def.ausbildung) })));
+      spalte.appendChild(titel);
+      spalte.appendChild(el('span', 'einheit-gegen', gegenText(id)));
       const k = kostenZeile(def.kosten);
       const plus = el('span', 'kosten-teil');
-      plus.append(symbolBild('einwohner', 16), el('span', 'zahl', '1'));
+      plus.append(symbolBild('einwohner', 16), el('span', 'zahl', String(leuteJe(id))));
       k.el.appendChild(plus);
       spalte.appendChild(k.el);
       const los = knopf('knopf-haupt', text('knopf.ausbilden'), null, () => {
@@ -68,6 +100,8 @@ export const KASERNE_FENSTER = {
       return { id, zeile, k, los, grund };
     });
 
+    inhalt.appendChild(erklHinterMauer);
+
     /* Warteschlange */
     const schlangeTitel = el('h3', 'lager-bereich', text('fenster.kaserne-schlange'));
     const schlange = el('div', 'schlange');
@@ -81,9 +115,10 @@ export const KASERNE_FENSTER = {
     let dienstSig = null, dienstTeile = [];
 
     function aktualisiere(z) {
-      let unterWaffen = 0;
-      for (const e of z.einwohner) if (e.rolle === 'soldat' || e.rolle === 'rekrut') unterWaffen++;
-      setzeText(grenze, text('fenster.kaserne-grenze', { ist: unterWaffen, grenze: soldatenGrenze(z) }));
+      const kas = z.gebaeude.find(g => g.typ === 'kaserne');
+      const mehrMoeglich = !!kas && (kas.stufe || 1) <= (GEBAEUDE.kaserne.stufen || []).length;
+      setzeText(grenze, text('fenster.kaserne-grenze', { ist: unterWaffen(z), grenze: soldatenGrenze(z) }) + ' – ' +
+        text('militaer.grenze-satz', { anteil: Math.round(soldatenAnteilJetzt(z) * 100) }) + (mehrMoeglich ? ' ' + text('militaer.grenze-ausbau') : ''));
       const trupp = soldaten(z), vt = verteidigungInfo(z);
       setzeText(zAngriff, String(Math.round(armeeStaerke(z, trupp))));
       setzeText(zVerteidigung, String(Math.round(vt.wert)));
@@ -98,7 +133,7 @@ export const KASERNE_FENSTER = {
         setzeKlasse(e.los, 'aus', !p.ok);
         e.los.setAttribute('aria-disabled', !p.ok);
         setzeText(e.grund, p.ok ? '' : grundText(p));
-        setzeKlasse(e.zeile, 'gesperrt', p.grund === 'forum-stufe');
+        setzeKlasse(e.zeile, 'gesperrt', ['forum-stufe', 'kein-stall', 'keine-werkstatt', 'stall-im-bau', 'werkstatt-im-bau'].includes(p.grund));
       }
 
       const liste = ausbildungsListe(z);

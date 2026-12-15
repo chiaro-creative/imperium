@@ -7,6 +7,8 @@
    Platzhalter: {volk} Name des Volks · {herr} Name des Herrn · {richtung} z. B. „aus Norden“ · {zahl} · {waren} (fertig
    formatierte Warenliste) · {dauer} (fertig formatierte Dauer) · {abForum} */
 
+import { text } from '../texte.js';
+
 export const TEXTE_WELT = {
   /* ---------- Himmelsrichtungen ---------- */
   'richtung.norden': 'Norden', 'richtung.osten': 'Osten', 'richtung.sueden': 'Süden', 'richtung.westen': 'Westen',
@@ -75,7 +77,7 @@ export const TEXTE_WELT = {
   'kampf.niederlage': 'Niederlage',
   'kampf.rueckzug': 'Rückzug',
   'kampf.sieg-satz': 'Die {volk} zahlen dir ab jetzt Tribut.',
-  'kampf.niederlage-satz': 'Die {volk} haben gehalten. Deine Armee zieht ab.',
+  'kampf.niederlage-satz': 'Die {volk} haben gehalten. Deine Armee zieht ab, und die {volk} sind dir jetzt feindlich gesinnt.',
   'kampf.rueckzug-satz': 'Du hast abgebrochen. Deine Armee zieht geordnet ab.',
   'kampf.gefallen': 'Gefallen: {text}. Die Verwundeten kommen mit heim.',
   'kampf.niemand-gefallen': 'Niemand ist gefallen. Die Verwundeten kommen mit heim.',
@@ -135,7 +137,7 @@ export const TEXTE_WELT = {
   'meldung.ueberfall-niederlage': 'Die {volk} haben geplündert. Beschädigtes wird in einem Tag repariert.',
   'meldung.feldzug-gestartet': 'Deine Armee zieht gegen die {volk}.',
   'meldung.feldzug-sieg': 'Sieg über die {volk}. Sie zahlen dir jetzt Tribut.',
-  'meldung.feldzug-niederlage': 'Niederlage gegen die {volk}. Die Überlebenden kehren heim.',
+  'meldung.feldzug-niederlage': 'Niederlage gegen die {volk}. Die Überlebenden kehren heim, die {volk} sind dir jetzt feindlich.',
   'meldung.feldzug-heimgekehrt': 'Deine Armee ist zurück.',
   'meldung.tribut-erhalten': 'Tribut ist eingetroffen: {waren}.',
   'meldung.tribut-verfallen': 'Kein Platz im Lager: Ein Teil des Tributs ist verfallen.',
@@ -184,7 +186,7 @@ export const TEXTE_WELT = {
 
 /** Text zu einem Schlüssel mit Platzhaltern. Unbekannte Schlüssel kommen unverändert zurück. */
 export function textWelt(schluessel, werte = {}) {
-  let s = TEXTE_WELT[schluessel] ?? schluessel;
+  let s = TEXTE_WELT[schluessel] ?? text(schluessel);             // neue Schlüssel (z. B. Ereignisse aus src/texte/militaer.js)
   for (const k in werte) s = s.replaceAll('{' + k + '}', werte[k]);
   return s;
 }

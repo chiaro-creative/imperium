@@ -100,12 +100,31 @@ export const WELT = {
     /* Der sichtbare Kampf (welt/kampf.js Gefecht, ui/kampfschirm.js): Reserve und Rückzug, je einmal */
     reserveAnteil: 0.34,       // Vorschlag: so viel der Armee bleibt als Reserve zurück (abgerundet, einstellbar)
     reserveFrischJeRunde: 0.45, // die Reserve trifft auf müde Verteidiger: je gekämpfter Runde so viel stärker …
-    reserveFrischHoechstens: 0.9, // … höchstens so viel. Mit diesen Werten gewinnt bei gleicher Stärke: alle sofort 50 %,
-                               // Reserve nach Runde 1 oder 2 gerufen 63 %, erst nach Runde 3 nur noch 29 % (4000 Läufe je Fall)
+    reserveFrischHoechstens: 0.9, // … höchstens so viel
+    reserveSelbstNach: 2,      // wird sie nie gerufen, greift sie nach so vielen Runden von selbst ein (oder wenn die Front bricht).
+                               // Gemessen (4000 Läufe, gleiche Stärke, Reserve ein Drittel): ohne Reserve 50 %, gerufen nach
+                               // Runde 1 63 %, nach Runde 2 62 %, nie gerufen 62 % (doku/militaer.md)
     reserveAllein: 1,          // ohne Zuschauer ruft die Armee die Reserve nach so vielen Runden selbst
     verlustRueckzug: 0.4,      // Anteil der Kampfverluste, der bei einem geordneten Rückzug stirbt (Niederlage: verlustNiederlage)
     chanceGut: 0.95,           // eigene ≥ obere Grenze × chanceGut → 'gut' …
     chanceSchlecht: 1.0        // … eigene < untere Grenze × chanceSchlecht → 'schlecht', sonst 'offen'
+  },
+
+  /* ---------- Drei Gruppen und vier Seiten (KONZEPT 13.4, welt/kampf.js gruppenWerte) ---------- */
+  gruppen: {
+    zweiFronten: 0.15,         // Vorhut und Hauptheer an verschiedenen Seiten: beide so viel stärker …
+    frontMindestLeute: 5,      // … wenn beide mindestens so viele Mann haben; eine kleinere Gruppe wird aufgerieben:
+    aufgerieben: -0.25,        //     so viel schwächer, und die andere bekommt keinen Zuschlag
+    seiteSchwach: 0.8,         // je Siedlung eine schwache Seite (Verteidigung × 0,8) …
+    seiteStark: 1.2            // … eine starke (× 1,2), zwei normale (× 1)
+  },
+
+  /* ---------- Späher (KONZEPT 13.4) ---------- */
+  spaeher: {
+    brot: 5,                   // kostet so viel Brot …
+    tempo: 2,                  // … und ist so viel schneller als eine Armee (Reisetage ÷ tempo, je Weg mindestens ein halber Tag)
+    mindestTage: 0.5,
+    sichtTage: 6               // nach der Rückkehr so viele Tage genaue Stärke und alle vier Seiten
   },
 
   /* ---------- Kampfmodell (welt/kampf.js) ---------- */

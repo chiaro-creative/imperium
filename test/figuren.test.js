@@ -164,7 +164,7 @@ test('figurBau: Last, Bündel, gesenkter Kopf, Werkzeug', () => {
 
 test('figurBau: Soldaten nach Einheit, unbekannte Einheit wird zur Wache, Soldaten tragen keine Last', () => {
   for (const einheit of EINHEITEN_IDS) assert.equal(figurBau(einwohner({ rolle: 'soldat', einheit }), 0, zGut).typ, einheit, 'Einheit ' + einheit + ' hat kein eigenes Bild');
-  assert.equal(figurBau(einwohner({ rolle: 'soldat', einheit: 'reiter' }), 0, zGut).typ, 'wache');
+  assert.equal(figurBau(einwohner({ rolle: 'soldat', einheit: 'ritter' }), 0, zGut).typ, 'wache');   // 'reiter' ist seit 13.3 eine echte Einheit
   assert.equal(figurBau(einwohner({ rolle: 'soldat', einheit: null }), 0, zGut).typ, 'wache');
   const s = figurBau(einwohner({ rolle: 'soldat', einheit: 'wache', traegt: 'holz', aktion: 'traegt' }), 0, { zufriedenheit: { wert: 5 }, gebaeude: [], rev: 1 });
   assert.equal(s.last, null);

@@ -76,9 +76,10 @@ function vergibNameUndStaerke(z, e) {
   }
 }
 
-/* Alle Einwohner samt der Soldaten, die gerade im Feldzug unterwegs sind (welt/welt.js). */
+/* Alle Einwohner samt der Soldaten, die gerade im Feldzug unterwegs sind, und der Späher (welt/welt.js). */
 function alleLeute(z) {
-  const fz = z.welt && z.welt.feldzug && Array.isArray(z.welt.feldzug.leute) ? z.welt.feldzug.leute : [];
+  let fz = z.welt && z.welt.feldzug && Array.isArray(z.welt.feldzug.leute) ? z.welt.feldzug.leute : [];
+  if (z.welt && Array.isArray(z.welt.spaeher)) fz = fz.concat(z.welt.spaeher.filter(s => s && s.einwohner && typeof s.einwohner === 'object').map(s => s.einwohner));
   return Array.isArray(z.einwohner) ? z.einwohner.concat(fz) : fz;
 }
 
@@ -170,6 +171,7 @@ export function migriere(z) {
   for (const g of z.gebaeude) groesste = Math.max(groesste, g.id);
   for (const e of z.einwohner) groesste = Math.max(groesste, e.id);
   for (const e of z.welt.feldzug ? z.welt.feldzug.leute : []) groesste = Math.max(groesste, e.id);   // ausgerückte Soldaten
+  for (const s of z.welt.spaeher || []) if (obj(s) && obj(s.einwohner) && zahl(s.einwohner.id)) groesste = Math.max(groesste, s.einwohner.id);   // Späher unterwegs
   for (const a of z.auftraege.offen) if (obj(a) && zahl(a.id)) groesste = Math.max(groesste, a.id);
   if (!zahl(z.naechsteId) || z.naechsteId <= groesste) z.naechsteId = groesste + 1;
   return z;

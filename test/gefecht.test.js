@@ -103,7 +103,11 @@ test('Reserve: nur einmal, kämpft ab der nächsten Runde, frisch gegen müde Ve
   assert.ok(G.e > vorher, 'mit Reserve stärker als davor, trotz der Runde');
 });
 
-test('Reserve: sofort geschickt = alle auf einmal; ein, zwei Runden warten hilft; zu spät oder nie schadet', () => {
+/* Geändert mit KONZEPT 13.4 (Auftrag „Militär und Kampflogik“): Früher kam eine nie gerufene Reserve erst zur letzten
+   Runde, wer sie vergaß, gewann bei gleicher Stärke nur 30 % statt 49 % ohne Reserve. Jetzt greift sie nach Runde 2 von
+   selbst ein (WELT.feldzug.reserveSelbstNach) – „nie gerufen“ ist so gut wie „nach Runde 2“, und ein Ruf nach Runde 3
+   kommt zu spät, weil sie dann schon da ist. */
+test('Reserve: sofort geschickt = alle auf einmal; ein, zwei Runden warten hilft; nie rufen schadet nicht', () => {
   const quote = (reserveAnteil, sendeNach) => {
     let siege = 0;
     for (let i = 0; i < 1500; i++) {
@@ -117,8 +121,9 @@ test('Reserve: sofort geschickt = alle auf einmal; ein, zwei Runden warten hilft
   assert.equal(sofort, alle);
   assert.ok(nach1 > alle + 0.05 && nach1 < alle + 0.25, 'nach Runde 1 besser, aber kein Selbstläufer: ' + nach1);
   assert.ok(nach2 > alle + 0.05 && nach2 < alle + 0.25, 'nach Runde 2: ' + nach2);
-  assert.ok(nach3 < alle - 0.1, 'nach Runde 3 zu spät: ' + nach3);
-  assert.equal(nie, nach3, 'nie gerufen: sie kommt zur letzten Runde von selbst');
+  assert.equal(nach3, nie, 'nach Runde 3 ist sie schon von selbst da');
+  assert.ok(nie >= alle + 0.05, 'nie gerufen ist nicht schlechter als ohne Reserve: ' + nie + ' gegen ' + alle);
+  assert.ok(Math.abs(nie - nach2) < 0.03, 'nie gerufen ≈ nach Runde 2: ' + nie + ' / ' + nach2);
 });
 
 test('Reserve kommt von selbst, wenn die Vorhut bricht – und bleibt stehen, wenn der Gegner bricht', () => {

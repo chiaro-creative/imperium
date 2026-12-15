@@ -272,7 +272,7 @@ export const TEXTE = {
   'grund.nacht': 'Nachts wird halb so schnell gearbeitet.',
   'grund.keine-kaserne': 'Du brauchst zuerst eine Kaserne.',
   'grund.keine-einwohner': 'Kein Einwohner frei für die Ausbildung.',
-  'grund.zu-viele-soldaten': 'Höchstens {grenze} Soldaten – die Hälfte deines Volkes.',
+  'grund.zu-viele-soldaten': 'Höchstens {grenze} deiner Leute dürfen unter Waffen stehen.',
   'grund.noch-nicht-abend': 'Schlafen kannst du erst ab dem Abend.',
   'grund.nicht-erfuellbar': 'Noch nicht alles beisammen.',
   'grund.nicht-ablehnbar': 'Aufträge des Senats kann man nicht ablehnen.',
