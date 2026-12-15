@@ -37,6 +37,7 @@ import { festerZufall } from '../kern/zufall.js';
 import { bus } from '../kern/bus.js';
 import { richteWeltEin } from './welt.js';
 import { befreie } from './diplomatie.js';
+import { istAbwesend } from '../kern/abwesenheit.js';
 
 const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const zahl = v => typeof v === 'number' && Number.isFinite(v);
@@ -188,7 +189,7 @@ export function taeglichRivale(z, tag) {
   if (r.besiegt) return;
   const h = w.voelker[r.volk];
   if (h.haltung === 'tribut') { rivaleFaellt(z, r.volk, untertanen(w, r.volk)); return; }   // auf anderem Weg besiegt
-  if (z.zeit.takt < r.ruhtBis) {                                  // er steht still: seine Pläne rücken mit
+  if (z.zeit.takt < r.ruhtBis || istAbwesend(z)) {                // er steht still (auch „Während du weg warst“, KONZEPT 14.7): seine Pläne rücken mit
     if (r.ruheTag !== tag) { r.ruheTag = tag; r.naechsteTat++; r.naechsteDrohung++; }
     r.reich = untertanen(w, r.volk);
     return;

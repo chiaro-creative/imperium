@@ -36,6 +36,7 @@ import { EREIGNISSE, EREIGNIS_REGELN, MASS, ereignisDef } from '../daten/ereigni
 import { menge, hat, nimm, gib, platz, fehlt } from './lager.js';
 import { einwohnerZahl, wohnplaetze } from './einwohner.js';
 import { gibZufriedenheitAufZeit } from './zufriedenheit.js';
+import { istAbwesend } from '../kern/abwesenheit.js';
 
 const R = EREIGNIS_REGELN;
 const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -153,7 +154,7 @@ export function moegliche(z) {
 /** Muss gerade gewartet werden? → Grund oder null: 'ruhe' | 'tutorial' | 'ueberfall' | 'kampf' | 'bedienung'
     (Die ersten zehn Minuten eines neuen Spiels regelt die erste Uhr in stand().) */
 export function wartegrund(z) {
-  if (ruhe) return 'ruhe';
+  if (ruhe || istAbwesend(z)) return 'ruhe';        // „Während du weg warst“ (KONZEPT 14.7): kein Besuch kommt, keiner geht
   if (typeof z.statistik?.bedienung?.tutorial === 'number') return 'tutorial';
   const w = z.welt;
   if (w && w.ueberfall) return 'ueberfall';

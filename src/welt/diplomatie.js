@@ -31,6 +31,7 @@ import { TAKTE_PRO_TAG } from '../kern/zeit.js';
 import { bus } from '../kern/bus.js';
 import { menge as lagerMenge, nimm } from '../dorf/lager.js';
 import { erreichbar, richteWeltEin, alleTributpflichtig } from './welt.js';
+import { istAbwesend } from '../kern/abwesenheit.js';
 
 const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const zahl = v => typeof v === 'number' && Number.isFinite(v);
@@ -263,6 +264,7 @@ export function geschenkListe(z, id) {
 
 /** Morgens: Gunst sinkt, Bündnisse, die nicht mehr gelten, werden vergessen. */
 export function taeglichDiplomatie(z) {
+  if (istAbwesend(z)) return;                       // „Während du weg warst“ (KONZEPT 14.7): die Gunst sinkt nicht
   const d = stand(z);
   for (const id in d.gunst) {
     d.gunst[id] = Math.max(0, d.gunst[id] - D.verfallJeTag);
