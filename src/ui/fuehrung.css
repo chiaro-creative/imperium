@@ -1,0 +1,42 @@
+/* Führung: Hilfe zum Aufklappen, Fenster nach dem Forum-Ausbau, Hinweise am Ort über dem Kampfbild.
+   Texte: src/texte/fuehrung.js. Logik: ui/hinweise.js, ui/tutorial.js, ui/fenster-menue.js. */
+
+/* ---------------- Hilfe „So geht es“ ---------------- */
+.hud .hilfe-gruppe { font-size: 14px; font-weight: 400; color: var(--text-leise); margin: 4px 0 -4px; }
+.hud .hilfe-thema { background: var(--perg-hell); border: 2px solid var(--perg-schatten); }
+.hud .hilfe-thema[open] { border-color: var(--umriss); }
+.hud .hilfe-kopf {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 4px 10px 4px 6px;
+  font-size: 16px; cursor: pointer; list-style: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.hud .hilfe-kopf::-webkit-details-marker { display: none; }
+.hud .hilfe-kopf::after { content: '▸'; margin-left: auto; color: var(--text-leise); font-size: 14px; }
+.hud .hilfe-thema[open] > .hilfe-kopf::after { content: '▾'; }
+.hud .hilfe-kopf:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.hud .hilfe-titel { flex: 1 1 auto; min-width: 0; }
+.hud .hilfe-ab { font-size: 13px; color: var(--text-leise); white-space: nowrap; }
+.hud .hilfe-koerper { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px 48px; }
+.hud .hilfe-einheiten { display: flex; flex-direction: column; gap: 6px; }
+.hud .hilfe-einheit { display: flex; gap: 8px; align-items: flex-start; }
+.hud .hilfe-einheit .sym { flex: none; margin-top: 2px; }
+.hud .hilfe-einheit-name { font-size: 14px; }
+.hud .hilfe-einheit-satz { font-size: 13px; color: var(--text-leise); }
+@media (max-width: 700px) { .hud .hilfe-koerper { padding-left: 10px; } }
+
+/* ---------------- Forum ausgebaut: das ist jetzt neu ---------------- */
+.hud .fenster-aufstieg { max-height: calc(100% - 16px); }
+.hud .aufstieg-stufe { font-size: 15px; font-weight: 400; color: var(--rot-dunkel); margin-bottom: -4px; }
+.hud .aufstieg-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 12px; }
+.hud .aufstieg-zeile { display: flex; gap: 8px; align-items: center; background: var(--perg-hell); border: 2px solid var(--perg-schatten); padding: 4px 8px 4px 4px; }
+.hud .aufstieg-bild { flex: none; width: 60px; height: 44px; display: flex; align-items: center; justify-content: center; }
+.hud .aufstieg-name { font-size: 15px; }
+.hud .aufstieg-satz { font-size: 13px; color: var(--text-leise); line-height: 1.3; }
+.hud .aufstieg-mehr { font-size: 14px; color: var(--text-leise); }
+
+/* ---------------- Hinweise am Ort: Meldungen ruhen, über dem Kampfbild (z-index 70) liegt alles höher ---------------- */
+.hud.hinweis-an .meldungen { display: none; }
+.hud.hinweis-hoch .tut-faenger { z-index: 80; }
+.hud.hinweis-hoch .tut-rahmen, .hud.hinweis-hoch .tut-pfeil { z-index: 82; }
+.hud.hinweis-hoch .tut-dialog { z-index: 84; }
