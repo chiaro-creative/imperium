@@ -461,14 +461,14 @@ test('Soldaten: nachts wacht ein Teil, die anderen schlafen; mehr Soldaten als P
 
 /* ------------------------------------------------------------------ Zuzug und Wegzug */
 
-test('Zuzug: bei Zufriedenheit über 70 und freiem Wohnplatz kommt etwa ein Einwohner je Spieltag vom Kartenrand', () => {
+test('Zuzug: bei Zufriedenheit über 70 und freiem Wohnplatz kommt etwa jede Minute ein Einwohner vom Kartenrand', () => {
   const z = neuerZustand();
   stelle(z, 'haus', 17, 17); stelle(z, 'haus', 21, 17);           // 16 Wohnplätze
   z.lager.brot = 150;
   const halteHoch = () => { z.zufriedenheit.wert = 90; };
   let erster = null;
   const ereignisse = lausche(['einwohner-zugezogen'], () => {
-    for (let i = 0; i < 4 * TAKTE_PRO_TAG; i++) {
+    for (let i = 0; i < TAKTE_PRO_TAG; i++) {     // Tempo „zügig“ (15.12.2026): Zuzug alle 600 Takte statt einmal am Tag
       halteHoch(); z.zeit.takt++; taktEinwohner(z);
       if (!erster && z.einwohner.length > 6) {
         erster = z.einwohner[z.einwohner.length - 1];
@@ -479,7 +479,7 @@ test('Zuzug: bei Zufriedenheit über 70 und freiem Wohnplatz kommt etwa ein Einw
     }
   });
   const neu = z.einwohner.length - 6;
-  assert.ok(neu >= 3 && neu <= 6, 'in vier Tagen etwa vier Neue (' + neu + ')');
+  assert.ok(neu >= 3 && neu <= 6, 'an einem Tag etwa vier Neue (' + neu + ')');
   assert.equal(ereignisse.length, neu);
   assert.equal(ereignisse[0].daten.einwohner.id, erster.id);
   assert.ok(erster.heim != null, 'der Neue hat ein Heim');

@@ -94,9 +94,9 @@ export const VOLK = {
   /* ---------- Zuzug und Wegzug ---------- */
   zuzug: {
     ab: 70,                    // Zufriedenheit darüber und ein Wohnplatz frei → Zuzug
-    abstand: 2400,             // Takte zwischen zwei Zuzügen (1 Spieltag); die Uhr läuft nur, solange die Bedingung gilt
-    streuung: 400,             // ± so viele Takte Zufall
-    ersterNach: 800            // der allererste Zuzug kommt schon nach so vielen Takten (früher Erfolg)
+    abstand: 600,              // Takte zwischen zwei Zuzügen (¼ Spieltag, Tempo „zügig“ 15.12.2026); die Uhr läuft nur, solange die Bedingung gilt
+    streuung: 100,             // ± so viele Takte Zufall
+    ersterNach: 300            // der allererste Zuzug kommt schon nach so vielen Takten (früher Erfolg)
   },
   wegzug: {
     unter: 30,                 // Zufriedenheit darunter → Wegzug

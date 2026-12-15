@@ -20,9 +20,9 @@
 
 export const AUFTRAG_REGELN = {
   plaetze: 3,                  // so viele gemischte Aufträge hängen höchstens an der Tafel
-  neuNachErfuellt: 2400,       // nach einem erfüllten Auftrag kommt der nächste nach 1 Tag
+  neuNachErfuellt: 600,        // nach einem erfüllten Auftrag kommt der nächste nach ¼ Tag (1 Minute)
   neuNachAbgelehnt: 1200,      // nach einem abgelehnten nach ½ Tag
-  ersteNach: [0, 300, 600],    // nach den „Ersten Schritten“ füllt sich die Tafel in diesen Abständen
+  ersteNach: [0, 150, 300],    // nach den „Ersten Schritten“ füllt sich die Tafel in diesen Abständen
   wiederNach: 600,             // passt gerade kein Auftrag zum Dorf, wird nach so vielen Takten wieder gesucht
   pruefeAlle: 10,              // Takte zwischen zwei Prüfungen
   haendlerAufschlag: 1.3,      // Händler zahlen so viel mehr, als die gelieferte Ware wert ist
@@ -104,7 +104,7 @@ export const ERSTE_SCHRITTE = [
     titel: 'Bretter sägen',
     text: 'Bau ein Sägewerk. Bretter brauchst du für den Ausbau des Forums und für viele spätere Gebäude.',
     ziele: [{ art: 'gebaeude', typ: 'saegewerk', soll: 1 }],
-    belohnung: { bretter: 15 }
+    belohnung: { bretter: 25 }
   },
   {
     schluessel: 'es-strasse', art: 'bauen',
@@ -116,7 +116,7 @@ export const ERSTE_SCHRITTE = [
   {
     schluessel: 'es-haus', art: 'bauen',
     titel: 'Platz für neue Bürger',
-    text: 'Bau ein drittes Haus. Liegt die Zufriedenheit über {zuzugAb} und ist ein Wohnplatz frei, zieht etwa jeden Tag jemand zu.',
+    text: 'Bau ein drittes Haus. Liegt die Zufriedenheit über {zuzugAb} und ist ein Wohnplatz frei, zieht etwa jede Minute jemand zu.',
     ziele: [{ art: 'gebaeude', typ: 'haus', soll: 3 }],
     belohnung: { holz: 20, stein: 10 }
   },
@@ -132,7 +132,7 @@ export const ERSTE_SCHRITTE = [
     titel: 'Mehr Bretter',
     text: 'Für das Forum brauchst du viele Bretter – ein Sägewerk allein braucht dafür sehr lange. Bau ein zweites Sägewerk. Ein Holzfäller reicht für zwei Sägewerke; wird das Holz knapp, bau einen zweiten.',
     ziele: [{ art: 'gebaeude', typ: 'saegewerk', soll: 2 }],
-    belohnung: { bretter: 20 }
+    belohnung: { bretter: 30 }
   },
   {
     schluessel: 'es-forum', art: 'erreichen',

@@ -1,7 +1,7 @@
 /* Forum-Stufen: Feldgröße, Ausbaukosten und Bauzeit (Takte). Index 0 = Stufe 1.
    Was eine Stufe freischaltet, steht bei jedem Gebäude in gebaeude.js (abForum).
-   Stufe 2 und 3 sind durchgerechnet (test/balance.test.js): Stufe 2 steht nach etwa 15–25 Minuten Spielzeit,
-   Stufe 3 nach etwa 45–70.
+   Stufe 2 und 3 sind durchgerechnet (test/balance.test.js): Stufe 2 steht nach etwa 8–12 Minuten Spielzeit,
+   Stufe 3 nach etwa 20–30 (Tempo „zügig“, doku/tempo.md; test/tempo.test.js).
    Stufe 4–8 (Dorf-Ausbau, 15.12.2026) sind mit dem Probedorf aus test/dorf-ausbau-balance.js durchgespielt
    (test/ausbau-balance.test.js; Stufe für Stufe kommt dazu, was der Plan dort nennt):
      Forum 3→4  29 min  Engpass Quader und Bretter (dazu Neubauten); 20 Waffen statt 40 Wein, weil der Wein im
@@ -14,8 +14,8 @@
 
 export const FORUM = [
   { stufe: 1, feld: 20, kosten: null },
-  { stufe: 2, feld: 24, kosten: { bretter: 120, stein: 80 }, bauzeit: 1200 },
-  { stufe: 3, feld: 28, kosten: { bretter: 120, quader: 100, ziegel: 60, muenzen: 50 }, bauzeit: 1800 },
+  { stufe: 2, feld: 24, kosten: { bretter: 80, stein: 60 }, bauzeit: 900 },
+  { stufe: 3, feld: 28, kosten: { bretter: 80, quader: 30, ziegel: 30, muenzen: 30 }, bauzeit: 1200 },
   { stufe: 4, feld: 32, kosten: { quader: 150, ziegel: 120, waffen: 20 }, bauzeit: 2400 },
   { stufe: 5, feld: 36, kosten: { quader: 200, waffen: 50, toga: 40 }, bauzeit: 2400 },
   { stufe: 6, feld: 40, kosten: { quader: 250, muenzen: 100 }, bauzeit: 3600 },
