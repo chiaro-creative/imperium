@@ -256,7 +256,7 @@ function baueLage(z, info) {
     siedlungen.push({
       id: v.id, lon: anzeigeOrt(v).lon, lat: anzeigeOrt(v).lat,
       haltung: !v.bekannt ? 'neutral' : v.herr === SPIELER.id || v.haltung === 'tribut' ? 'tribut' : v.haltung === 'feindlich' ? 'feindlich' : 'neutral',
-      nebel: !v.bekannt, angreifbar: !!v.angreifbar && v.haltung !== 'tribut', gewaehlt: gewaehlt === v.id, bedroht: false
+      nebel: !v.bekannt, angreifbar: !!v.angreifbar && v.haltung !== 'tribut', gewaehlt: gewaehlt === v.id, bedroht: !!v.droht
     });
   }
   /* Wege: Nachbarschaften, jede einmal; nur wo mindestens ein Ende bekannt ist */
@@ -344,7 +344,7 @@ function baueTafel(z, info, u) {
   const f = feldzugInfo(z);
   const v = gewaehlt && gewaehlt !== SPIELER.id ? info.voelker.find(x => x.id === gewaehlt) : null;
   const sol = soldaten(z);
-  const sig = JSON.stringify([modus, gewaehlt, v && [v.haltung, v.herr, v.bekannt, v.staerkeVon, v.staerkeBis, v.angreifbar, v.loyalitaet], trupps, formation, sol,
+  const sig = JSON.stringify([modus, gewaehlt, v && [v.haltung, v.herr, v.bekannt, v.staerkeVon, v.staerkeBis, v.angreifbar, v.loyalitaet, v.droht && [v.droht.von, v.droht.tage]], trupps, formation, sol,
     u && [u.von, Math.ceil(u.restTakte / 100)], f && [f.ziel, f.phase, Math.ceil(f.restTakte / 100)], berichtId, berichte(z).length, z.forum.stufe,
     modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0, handelSig(z), v && [v.weg, v.reisetage], v && v.bekannt ? spaeherSig(z, v) : '']);
   if (sig === tafelSig) return;
@@ -392,7 +392,7 @@ function baueTafel(z, info, u) {
   if (herrName) marken.appendChild(el('span', 'welt-marke', TW('karte.untertan', { herr: herrName })));
   tafel.appendChild(marken);
   if (v.eigenheit) tafel.appendChild(zeile('', v.eigenheit));
-  tafel.appendChild(zeile('zahl', TW('karte.staerke', { von: rund(v.staerkeVon), bis: rund(v.staerkeBis) }) + ' · ' + wegText(v)));
+  tafel.appendChild(zeile('zahl', (rund(v.staerkeVon) === rund(v.staerkeBis) ? TW('karte.staerke-genau', { zahl: rund(v.staerkeVon) }) : TW('karte.staerke', { von: rund(v.staerkeVon), bis: rund(v.staerkeBis) })) + ' · ' + wegText(v)));
   for (const m of v.merkmale || []) {
     const z2 = zeile('merkmal', '');
     z2.append(el('b', '', TW('merkmal.' + m) + ': '), document.createTextNode(TW('merkmal.' + m + '.satz')));
@@ -400,6 +400,7 @@ function baueTafel(z, info, u) {
   }
   if (v.tribut) tafel.appendChild(zeile('leise', TW('karte.tribut', { waren: warenText(v.tribut) })));
   if (v.haltung === 'tribut' && v.loyalitaet != null) tafel.appendChild(zeile('zahl', TW('karte.loyalitaet', { zahl: Math.round(v.loyalitaet) })));
+  if (v.droht) tafel.appendChild(zeile('warn', TW('karte.droht', { herr: v.droht.name, wann: v.droht.tage <= 0 ? TW('karte.droht-heute') : v.droht.tage === 1 ? TW('karte.droht-morgen') : TW('karte.droht-tage', { zahl: v.droht.tage }) })));
 
   const p = kannAngreifen(z, v.id);
   if (p.ok || p.grund === 'keine-truppen' || p.grund === 'zu-wenig-soldaten') {
@@ -415,7 +416,7 @@ function baueTafel(z, info, u) {
       tafel.appendChild(reihe);
     }
   } else {
-    tafel.appendChild(zeile('warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
+    tafel.appendChild(zeile(p.grund === 'schon-tribut' ? 'leise' : 'warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
   }
   /* Späher: Knopf mit Preis und Dauer, unterwegs die Rückkehr, danach wie lange erkundet (ui/planer.js) */
   const spaeher = spaeherTeil(z, v, 'welt-breit');
@@ -499,7 +500,7 @@ function tafelAngriff(z, v, sol) {
 
   const p = vorschauAngriff(z, v.id, trupps, formation);
   const werte = el('div', 'welt-werte');
-  werte.append(wert('Du', rund(p.eigene)), wert('Gegner', rund(p.gegnerVon) + '–' + rund(p.gegnerBis)));
+  werte.append(wert('Du', rund(p.eigene)), wert('Gegner', rund(p.gegnerVon) === rund(p.gegnerBis) ? rund(p.gegnerVon) : rund(p.gegnerVon) + '–' + rund(p.gegnerBis)));
   tafel.appendChild(werte);
   if (p.chance) tafel.appendChild(zeile(p.chance === 'gut' ? 'gut' : p.chance === 'schlecht' ? 'warn' : '', TW('chance.' + p.chance)));
   if (p.proviant) {
@@ -552,6 +553,9 @@ export function fuelleBericht(ziel, b, ablauf) {
   const danach = el('div', 'welt-danach');
   const fakten = [];
   if (b.verluste != null) { const n = typeof b.verluste === 'number' ? b.verluste : Object.values(b.verluste || {}).reduce((s, x) => s + (x || 0), 0); fakten.push(n > 0 ? TW('bericht.verluste', { zahl: n }) : TW('bericht.keine-verluste')); }
+  if (b.toteEinwohner?.length) fakten.push(TW('bericht.einwohner-gefallen', { namen: b.toteEinwohner.join(', ') }));
+  if (b.befehle?.mauer) fakten.push(TW('bericht.mauer', { zahl: b.miliz?.leute ?? 0 }));
+  if (b.befehle?.haeuser) fakten.push(TW('bericht.haeuser'));
   if (b.beute && Object.keys(b.beute).length) fakten.push(TW('bericht.beute', { waren: warenText(b.beute) }));
   if (b.gepluendert && Object.keys(b.gepluendert).length) fakten.push(TW('bericht.gepluendert', { waren: warenText(b.gepluendert) }));
   if (b.beschaedigt?.length) fakten.push(TW('bericht.beschaedigt', { zahl: b.beschaedigt.length }));
@@ -580,7 +584,7 @@ export function fuelleBericht(ziel, b, ablauf) {
     balken.append(za, zg);
     reihe.append(el('div', 'welt-schritt-text', TW('ereignis.' + s.ereignis)), balken);
     liste.appendChild(reihe);
-    reihe.scrollIntoView?.({ block: 'nearest' });
+    if (ablauf) reihe.scrollIntoView?.({ block: 'nearest' });
   };
   if (!ablauf) { schritte.forEach((_, i) => zeigeSchritt(i)); ziel.appendChild(danach); return; }
   let i = 0;

@@ -410,7 +410,9 @@ export function getroffeneGebaeude(z, richtung, verhaeltnis) {
     if (!def || def.mauer || def.deko || g.typ === 'graben' || g.typ === 'fallen' || g.status === 'bau' || g.schaden > 0) continue;
     if (g.typ === 'forum') { forum = g; continue; }
     const wert = aussenWert(z, g, richtung, ring, schutz);
-    const drin = ring.geschlossen ? liegtInnen(ring, g) : wert < 0;
+    /* Geschlossener Ring: Zuerst trifft es, was draußen auf der Seite des Angreifers liegt. Was draußen auf der abgewandten
+       Seite steht (der Hafen am Fluss bei einem Angriff aus Norden), trifft es wie das Innere nur bei klarer Niederlage. */
+    const drin = ring.geschlossen ? (liegtInnen(ring, g) || aussenWert(z, g, richtung, ring, []) < 0) : wert < 0;
     (drin ? innen : aussen).push({ g, wert });
   }
   const ordne = (a, b) => b.wert - a.wert || a.g.id - b.g.id;
@@ -593,7 +595,7 @@ function milizLeute(z) {
 /* Das Gefecht eines Überfalls: Verteidigung des Dorfs (wie immer) gegen die Angriffsstärke. */
 function ueberfallGefecht(z, u, zufallFn) {
   const v = verteidigung(z), def = volkDef(u.von);
-  const G = neuesGefecht({ eigene: v.wert, gegner: u.staerke, rnd: zufallFn, art: 'ueberfall', tuerme: v.tuerme, ring: v.ring.geschlossen });
+  const G = neuesGefecht({ eigene: v.wert, gegner: u.staerke, rnd: zufallFn, art: 'ueberfall', tuerme: v.tuerme, ring: v.ring.geschlossen, mauerStuecke: v.ring.stuecke });
   const leute = milizLeute(z);
   G.vert = v;
   G.lage = {
@@ -1269,7 +1271,8 @@ export function weltInfo(z) {
       staerkeVon: von, staerkeBis: bis, angreifbar: v.haltung !== 'tribut' && er.ok,
       richtung: richtungVon(def.id), tribut: { ...def.tribut }, eigenheit: def.eigenheit, merkmale: [...def.merkmale],
       erkundet: takt < v.erkundetBis, erkundetBis: v.erkundetBis, seiten: seitenInfo(z, def.id), zugewandt: zugewandteSeite(def.id),
-      spaeher: (w.spaeher || []).some(s => s.volk === def.id)
+      spaeher: (w.spaeher || []).some(s => s.volk === def.id),
+      droht: v.droht && v.haltung === 'tribut' ? { von: v.droht.von, name: volkDef(v.droht.von)?.name || String(v.droht.von), tage: Math.max(0, v.droht.tag - w.tag) } : null
     };
   });
   const reiche = [];

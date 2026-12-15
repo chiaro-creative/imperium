@@ -8,6 +8,7 @@ export const TEXTE_HANDEL = {
   'see.weg-land': '{tage} Marsch',
   'see.tag': '1 Tag',
   'see.tage': '{zahl} Tage',
+  'see.kein-weg': 'Noch kein Weg dorthin. Unterwirf erst ein Volk, das an sie grenzt.',
   'see.braucht-hafen': 'Nur über See erreichbar – dafür brauchst du einen Hafen.',
 
   /* Handel */

@@ -56,6 +56,7 @@ export function wegText(v) {
   if (v.weg === 'see') return text('see.weg-see', { tage: tageText(v.reisetage) });
   if (v.weg === 'land') return text('see.weg-land', { tage: tageText(v.reisetage) });
   if (v.erreichbarGrund === 'braucht-hafen') return text('see.braucht-hafen');
+  if (v.erreichbarGrund === 'nicht-erreichbar') return text('see.kein-weg');
   return text('see.weg-land', { tage: tageText(v.reisetage) });
 }
 

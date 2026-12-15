@@ -534,7 +534,8 @@ function zeigeUeberfallKarte() {
   karte.append(el('p', 'kampf-zeile kampf-gruppe haupt', T('ueberfall.eingang.' + ein.art, { von: T('ueberfall.von.' + ein.seite) })));
   const mit = besondereText(S);
   if (mit) karte.append(el('p', 'kampf-zeile kampf-gruppe haupt', T('ueberfall.mit', { liste: mit })));
-  const tuerme = L.tuerme === 1 ? T('ueberfall.tuerme-1') : L.tuerme > 1 ? T('ueberfall.tuerme', { zahl: L.tuerme }) : '';
+  const nB = L.ballisten || 0, nT = Math.max(0, (L.tuerme || 0) - nB);      /* L.tuerme zählt die Ballisten mit */
+  const tuerme = (nT === 1 ? T('ueberfall.tuerme-1') : nT > 1 ? T('ueberfall.tuerme', { zahl: nT }) : '') + (nB === 1 ? T('ueberfall.ballisten-1') : nB > 1 ? T('ueberfall.ballisten', { zahl: nB }) : '');
   karte.append(el('p', 'kampf-zeile kampf-gruppe vorhut', T('ueberfall.dein-dorf', {
     soldaten: soldatenIn(L.soldaten) ? truppenText(L.soldaten) : T('ueberfall.keine-soldaten'), tuerme
   })));

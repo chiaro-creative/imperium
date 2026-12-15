@@ -171,12 +171,12 @@ export function siedlungsWert(staerke, merkmale) {
 }
 
 /* Ereignis-Codes für die Runden – je nach Lage. Texte in welt/texte-welt.js (TEXTE_WELT.ereignis). */
-function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring = false, zweiFronten = false, rammbock = false, katapult = false }) {
+function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring = false, mauerStuecke = -1, zweiFronten = false, rammbock = false, katapult = false }) {
   const c = [];
   const hat = m => merkmale.includes(m);
   if (art === 'ueberfall') {
     if (tuerme > 0) c.push('turm-schiesst');
-    c.push(ring ? 'mauer-haelt' : 'durchbruch');
+    c.push(ring ? 'mauer-haelt' : mauerStuecke === 0 ? 'ohne-mauer' : 'durchbruch');
     return c;
   }
   if (zweiFronten) c.push('zwei-fronten');

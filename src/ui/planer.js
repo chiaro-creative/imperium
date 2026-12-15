@@ -162,6 +162,9 @@ const BELAGERUNG = id => !!EINHEITEN[id]?.mauerBrecher || id === 'katapult';
          und greift an einer anderen, nicht starken Seite an – aber nur, wenn das laut Vorschau mehr bringt.
       4. Jede Gruppe bekommt die Formation, die mit ihren Truppen gegen dieses Volk am meisten bringt.
     → Plan wie leererPlan, nie mehr verteilt, als da ist */
+/* „zu den Etruskern“, „zu den Griechen“ */
+const dativ = n => { n = String(n); return n.endsWith('n') ? n : n + 'n'; };
+
 export function vorschlag(z, volk) {
   const da = soldaten(z), def = volkDef(volk);
   const merkmale = def?.merkmale || [];
@@ -186,7 +189,7 @@ export function vorschlag(z, volk) {
     const haupt = {};
     for (const id in vorne) { const n = vorne[id] - (vorhut[id] || 0); if (n > 0) haupt[id] = n; }
     plan.gruppen.haupt = { trupps: haupt, formation: besteFormation(haupt, merkmale), seite: hauptSeite };
-    plan.gruppen.vorhut = { trupps: { ...vorhut }, formation: soldatenIn(vorhut) ? besteFormation(vorhut, merkmale) : 'linie', seite: vorhutSeite };
+    plan.gruppen.vorhut = { trupps: { ...vorhut }, formation: soldatenIn(vorhut) ? besteFormation(vorhut, merkmale) : 'linie', seite: soldatenIn(vorhut) ? vorhutSeite : hauptSeite };
     plan.gruppen.reserve = { trupps: { ...reserve }, formation: soldatenIn(reserve) ? besteFormation(reserve, merkmale) : 'linie', seite: hauptSeite };
     return plan;
   };
@@ -331,7 +334,7 @@ export function startePlaner(uiEl) {
     if (offen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); schliessePlaner(); }
   }, true);
   bus.an('spiel-geladen', () => schliessePlaner());
-  bus.an('spaeher-los', d => melde(T('meldung.spaeher-los', { volk: volkDef(d.volk)?.name || d.volk }), 'info', { symbol: 'weltkarte' }));
+  bus.an('spaeher-los', d => melde(T('meldung.spaeher-los', { volk: dativ(volkDef(d.volk)?.name || d.volk) }), 'info', { symbol: 'weltkarte' }));
   bus.an('spaeher-zurueck', d => melde(T('meldung.spaeher-zurueck', { volk: volkDef(d.volk)?.name || d.volk }), 'gut', { symbol: 'weltkarte' }));
 }
 

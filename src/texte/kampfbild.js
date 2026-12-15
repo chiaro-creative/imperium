@@ -46,6 +46,8 @@ export const TEXTE_KAMPFBILD = {
   'ueberfall.keine-soldaten': 'keine Soldaten, nur die Leute aus dem Dorf',
   'ueberfall.tuerme': ' · {zahl} Türme',
   'ueberfall.tuerme-1': ' · 1 Turm',
+  'ueberfall.ballisten-1': ' · 1 Balliste',
+  'ueberfall.ballisten': ' · {zahl} Ballisten',
   'ueberfall.hilfe': 'Alle an die Mauer: Jeder im Dorf kämpft mit. Danach ruht einen halben Tag die Arbeit, und verlierst du trotzdem, können Leute fallen. In die Häuser: Du gibst auf. Niemand stirbt mehr, aber sie plündern. Jeden Befehl gibt es nur einmal.',
   'ueberfall.los': 'Verteidigen',
   'ueberfall.knopf-mauer': 'Alle an die Mauer',

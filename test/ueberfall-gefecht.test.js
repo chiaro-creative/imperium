@@ -35,14 +35,14 @@ const { text, hatText } = await import('../src/texte.js');
 /* Prüfsummen (Saat 1 … 6, + = gehalten, - = verloren). Beim Umbau zum Gefecht in Runden waren sie mit dem Stand davor gleich;
    nach dem Zusammenführen mit den neuen Startzahlen (Tempo) neu aufgenommen – Sieg und Niederlage je Fall sind dieselben geblieben. */
 const VORHER = {
-  leer: ['586f303f9d77-', '3fc1d1818bf9-', '75e8d458cfbf-', 'f5f168fee570-', '4994957b4729-', '9a39af7eb15b-'],
-  wachen: ['1b64ec8f0fcd+', 'b4d62382b6db+', '8cd22532ca9b+', '88bde06db179+', '36823ff0f236+', 'dbb717185554+'],
+  leer: ['0117cc269d11-', '233738b19438-', '7bf0c1a96e9b-', 'c7e8f30dcdbf-', '382bf161f944-', '458d51f87fdd-'],
+  wachen: ['5acba415b6ce+', '91d3fb20d646+', 'febd8277bd56+', '67173ac30003+', 'c9b470137313+', 'bcecd4c5940f+'],
   turm: ['9824f4f7cd09+', '599b4a046b0d+', '24d620463f89+', 'ee51a3f094a8+', '8d140f7a318a+', '194f724f1f67+'],
   ring: ['cf762839b6f0+', '62de6877e23e+', 'f57359c8392e+', 'ad79be86dd83+', '4e632ad9580f+', '95b4e51680c6+'],
   offen: ['8feef5048daf+', 'd3322ad20c7e+', '3c6006c7aa11+', '7a7d1f16a254+', '5a1e15b93d49+', '2f03cffe810e+'],
   stark: ['7e1094b006b7+', 'b7e5ad25dda8+', '4d35519a7bf5+', 'f2fa6306bbab+', '67bc658641d5+', '9149c45000a4+'],
   knapp: ['efc34faa4a7b-', '0382389fa178-', 'dfd8246690e9-', '833fce677c94-', 'f3a92809001e-', '4d68a85a418c-'],
-  spaet: ['87b044798404-', '96fe0a2ca498-', '7e555fdded16-', 'a4e4cd170e82-', '560193d79ac3-', '4031270d56ec-']
+  spaet: ['054773b6b354-', '8dd61289e26d-', 'c4f9cd1c1eaf-', 'ed6e118eab98-', '6435985bb764-', '1c51ac07c095-']
 };
 
 test('Überfall ohne Zuschauer: genau dasselbe Ergebnis wie vor dem Umbau (8 Fälle × 6 Saaten)', () => {
@@ -234,4 +234,22 @@ test('Texte: alle Überfall-Texte da, Befehle wie im Auftrag benannt', () => {
   assert.equal(text('ueberfall.knopf-haeuser'), 'In die Häuser');
   assert.equal(text('ueberfall.heim'), 'Zurück ins Dorf');
   assert.ok(hatText('ereignis.miliz-kommt'));
+});
+
+/* Fund aus dem Browser-Test (15.12.): Bei geschlossenem Ring galt alles draußen als „außen“ – der Hafen am Fluss im
+   Süden brannte deshalb bei jeder Niederlage zuerst, auch wenn der Angriff aus Norden kam. */
+test('Geschlossener Ring: Der Hafen im Süden wird bei einem Angriff aus Norden nicht zuerst getroffen', async () => {
+  const { getroffeneGebaeude } = await import('../src/welt/welt.js');
+  const z = neuerZustand(7);
+  for (let i = 17; i <= 34; i++) for (const [x, y] of [[i, 17], [i, 34], [17, i], [34, i]]) {
+    if (!z.gebaeude.some(g => g.x === x && g.y === y)) erzeugeGebaeude(z, 'palisade', x, y);
+  }
+  const hafen = erzeugeGebaeude(z, 'hafen', 24, 48);
+  const feld = erzeugeGebaeude(z, 'weizenfeld', 22, 12);
+  const knapp = 0.8;      // verloren, aber keine klare Niederlage
+  const norden = getroffeneGebaeude(z, 'norden', knapp);
+  assert.ok(!norden.includes(hafen), 'Angriff aus Norden: Hafen bleibt heil');
+  assert.equal(norden[0], feld, 'Angriff aus Norden: zuerst das Feld vor dem Nordtor');
+  const sueden = getroffeneGebaeude(z, 'sueden', knapp);
+  assert.equal(sueden[0], hafen, 'Angriff aus Süden: der Hafen liegt außen und wird getroffen');
 });
