@@ -523,3 +523,42 @@ test('Texte: Bündnis-Gründe, Meldungen des Rivalen und Hilfe sind da, ohne off
   assert.ok(!t.includes('{'));
   void richteWeltEin; void VOELKER;
 });
+
+/* ---- nach dem Logik-Test der Fassung 12 ---- */
+import { taeglichRivale } from '../src/welt/rivale.js';
+
+test('Rivale: offene Drohungen zählen zu seinen sechs Plätzen, und ein volles Reich nimmt nichts mehr', () => {
+  const z = dorf({ tag: 60 });
+  const w = z.welt, r = rivaleStand(z);
+  const frei = VOLK_IDS.filter(id => id !== r.volk && !nachbarnVon(SPIELER.id).includes(id));
+  for (const id of frei.slice(0, R.untertanenHoechstens - 1)) { w.voelker[id].herr = r.volk; w.voelker[id].haltung = 'neutral'; }
+  const bedroht = frei[R.untertanenHoechstens];
+  tribut(z, bedroht);
+  w.voelker[bedroht].droht = { von: r.volk, tag: w.tag + 2 };
+  r.reich = frei.slice(0, R.untertanenHoechstens - 1);
+  r.naechsteTat = 0; r.naechsteDrohung = 0;
+  const zahl = () => VOLK_IDS.filter(id => w.voelker[id].herr === r.volk).length;
+  taeglichRivale(z, w.tag);
+  assert.equal(zahl(), R.untertanenHoechstens - 1, 'fünf Untertanen und eine Drohung: er unterwirft keinen sechsten');
+  assert.equal(VOLK_IDS.filter(id => w.voelker[id].droht && w.voelker[id].droht.von === r.volk).length, 1, 'und droht keinem zweiten');
+});
+
+test('Rivale: ein Volk, das du ihm abgenommen hast, lässt er ein Jahr in Ruhe', () => {
+  const z = dorf({ tag: 60 });
+  const w = z.welt, r = rivaleStand(z);
+  const nah = nachbarnVon(r.volk).find(id => !nachbarnVon(SPIELER.id).includes(id));
+  w.voelker[nah].herr = r.volk; r.reich = [nah];
+  taeglichRivale(z, w.tag);
+  tribut(z, nah);                                   // du nimmst es ihm ab
+  w.voelker[nah].staerke = 1; w.voelker[nah].loyalitaet = 1;
+  r.naechsteDrohung = 0; r.naechsteTat = 9999;
+  taeglichRivale(z, w.tag + 1);
+  assert.equal(r.schonBis[nah], w.tag + 1 + R.schonTage);
+  assert.ok(!(w.voelker[nah].droht && w.voelker[nah].droht.von === r.volk), 'keine Drohung in der Schonfrist');
+  r.naechsteDrohung = 0;
+  taeglichRivale(z, w.tag + 1 + R.schonTage);
+  w.tag += 1 + R.schonTage;
+  r.naechsteDrohung = 0;
+  taeglichRivale(z, w.tag);
+  assert.ok(w.voelker[nah].droht && w.voelker[nah].droht.von === r.volk, 'danach greift er wieder danach');
+});

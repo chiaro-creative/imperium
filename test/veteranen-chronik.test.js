@@ -405,3 +405,15 @@ test('Chronik: ein ganzes Spiel lang angehängt – Takte laufen, nichts wirft, 
     assert.equal(probe.chronik.eintraege.length, n);
   } finally { ab(); }
 });
+
+test('Überfall: die Unerfahrenen fallen zuerst – auch wenn die Veteranen hinten stehen wie Heimkehrer', () => {
+  const z = dorf(0);
+  for (let i = 0; i < 6; i++) soldat(z, 'wache', 0);
+  for (let i = 0; i < 6; i++) soldat(z, 'wache', 5);           // zuletzt gekommen: früher fielen genau sie
+  z.welt.ueberfall = { von: 'gallier', richtung: 'norden', ankunft: z.zeit.takt + 3, staerke: 400, erster: false };
+  bis(z, z.zeit.takt + 3);
+  const da = z.einwohner.filter(e => e.rolle === 'soldat');
+  assert.ok(da.length < 12, 'es fällt jemand');
+  const veteranen = da.filter(e => (e.kaempfe || 0) >= 5).length, neue = da.length - veteranen;
+  assert.ok(veteranen === 6 || neue === 0, 'kein Veteran fällt, solange ein Neuling lebt: Veteranen ' + veteranen + ', Neue ' + neue);
+});
