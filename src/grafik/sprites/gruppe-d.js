@@ -224,9 +224,11 @@ function steinFarbe(p) {
 registriereGebaeude('steinmauer', {
   hoehe: 44, rand: 2,
   variante: mauerVariante,
+  eigeneStufen: true,                                       // Dorf-Ausbau: Stufe 2 „verstärkt“ (zwei dunkle Bänder), statt Wimpel
   zeichne(c, info) {
     const v = leseVariante(info.variante), { m, kurz } = v, arm = armEnden(v);
-    schraeg(c, arm.zx0, arm.zx1, 0, 32, steinZelle(v), steinFarbe);
+    const farbe = (info.stufe || 1) >= 2 ? p => (p.teil === 'wand' && (p.hz === 5 || p.hz === 13) ? 'S' : steinFarbe(p)) : steinFarbe;
+    schraeg(c, arm.zx0, arm.zx1, 0, 32, steinZelle(v), farbe);
     const senkrecht = !(m & 10) && ((m & 5) || kurz);
     if (senkrecht) grasFuss(c, 9, 23, 32, info.zufall, 2);
     else grasFuss(c, (m & 8) ? 0 : 3, (m & 2) ? 32 : 29, 32, info.zufall, 3);

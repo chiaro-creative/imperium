@@ -146,5 +146,7 @@ test('Warenketten: aus den Rezepten abgeleitet, jede endet bei einem fertigen Gu
   const ketten = hauptketten().map(k => k.glieder.map(g => g.typ).join('>') + '=' + k.ware);
   for (const soll of ['weizenfeld>muehle>baeckerei=brot', 'holzfaeller>saegewerk=bretter', 'mine>schmelze>schmied=waffen']) assert.ok(ketten.includes(soll), soll + ' fehlt in ' + ketten.join(' | '));
   /* jede Zutat eines Betriebs kann im Dorf hergestellt werden – sonst wäre die Kette nicht spielbar */
-  for (const typ in GEBAEUDE) for (const w of kette(typ).rein) assert.ok(hersteller(w).length > 0, typ + ' braucht ' + w + ', aber niemand stellt es her');
+  /* Ausnahme bis der Hafen da ist (Auftrag „Fluss“, anderer Zweig): Fisch für die Garum-Siederei kommt vom Hafen. */
+  const spaeter = GEBAEUDE.hafen ? [] : ['fisch'];
+  for (const typ in GEBAEUDE) for (const w of kette(typ).rein) assert.ok(spaeter.includes(w) || hersteller(w).length > 0, typ + ' braucht ' + w + ', aber niemand stellt es her');
 });

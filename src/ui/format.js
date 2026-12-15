@@ -90,6 +90,8 @@ export function wohinText(typ) {
     for (const id of v.einheiten) ziele.push(EINHEITEN[id].name);
     if (v.bau) ziele.push(text('kette.bau'));
     for (const t of v.betriebe) ziele.push(GEBAEUDE[t].name);
+    for (const t of v.heizt || []) ziele.push(GEBAEUDE[t].name);      // Badehaus heizt mit Holz, Theater braucht Stoff
+    if (w === 'werkzeug') ziele.push(text('kette.werkzeug'));         // Werkzeug nimmt jeder Betrieb (dorf/produktion.js)
     if (!ziele.length) ziele.push(text('kette.handel'));
     const mehr = ziele.length > 4 ? ziele.length - 4 : 0;
     teile.push(warenName(w) + ' → ' + ziele.slice(0, 4).join(', ') + (mehr ? ' +' + mehr : ''));

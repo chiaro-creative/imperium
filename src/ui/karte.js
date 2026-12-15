@@ -24,6 +24,7 @@ import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerbor
 import { warenName, warenText, warenNamenText, grundText, dauerText, gruppeName, tafelText, woherText, wohinText } from './format.js';
 import { melde } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
+import { wahlZeile, werkzeugText, verbrauchText } from './wahl.js';
 
 export function baueKarte(eltern) {
   const blatt = el('section', 'karte');
@@ -174,6 +175,11 @@ export function baueKarte(eltern) {
     const typ = Object.keys(GEBAEUDE).find(t => GEBAEUDE[t] === def);
     const kettenText = [woherText(typ), wohinText(typ)].filter(Boolean);
     zustand.append(zeile, status);
+    /* Dorf-Ausbau: Wahl (Weide, Mine, Schmied) und Werkzeug (ui/wahl.js) */
+    const wahl = wahlZeile(id);
+    if (wahl) { zustand.appendChild(wahl.el); teile.push(wahl.aktualisiere); }
+    const werkzeug = el('p', 'karte-klein');
+    zustand.appendChild(werkzeug);
     for (const t of kettenText) zustand.appendChild(el('p', 'karte-klein', t));
     let rezeptSig = '';
     teile.push((z, g) => {
@@ -193,6 +199,7 @@ export function baueKarte(eltern) {
       else t = text('betrieb.laeuft') + ' · ' + Math.round(bz.tempo * 100) + ' %' + (bz.grund === 'nacht' ? ' · ' + text('betrieb.nacht') : '');
       setzeText(status, t);
       setzeKlasse(status, 'schlecht', schlecht);
+      setzeText(werkzeug, werkzeugText(z, bz.werkzeug));
     });
     pauseKnopf(knoepfe);
   }
@@ -315,9 +322,15 @@ export function baueKarte(eltern) {
         /* Wie dorf/zufriedenheit.js: ein Vergnügungsbau mit Arbeitsplatz wirkt nur besetzt und nicht pausiert */
         const steht = g.an === false ? 'karte.vergnuegen-pausiert'
           : def.arbeitsplaetze && !(g.arbeiter && g.arbeiter.length > 0) ? 'karte.vergnuegen-kein-wirt' : null;
-        setzeText(t, steht ? text(steht) : text('karte.vergnuegen', reichweite(z, g, def)));
-        setzeKlasse(t, 'schlecht', !!steht);
+        const v = verbrauchText(z, def);                       // Badehaus und Theater: ohne Holz/Stoff kein Vergnügen
+        setzeText(t, steht ? text(steht) : v && v.fehlt ? v.text : text('karte.vergnuegen', reichweite(z, g, def)));
+        setzeKlasse(t, 'schlecht', !!steht || !!(v && v.fehlt));
       });
+      if (def.verbraucht) {
+        const vz = el('p', 'karte-klein');
+        zustand.appendChild(vz);
+        teile.push(z => { const v = verbrauchText(z, def); setzeText(vz, v && !v.fehlt ? v.text : ''); });
+      }
     }
     if (def.lager && g0.typ !== 'forum') {
       const zeile = el('div', 'karte-zeile');
@@ -427,7 +440,7 @@ function signatur(z, g) {
   const def = GEBAEUDE[g.typ];
   let phase = '';
   if (def && def.feld && g.status === 'aktiv') phase = feldZustand(z, g).phase;
-  return [g.id, g.status, g.stufe, z.forum.stufe, phase].join('|');
+  return [g.id, g.status, g.stufe, z.forum.stufe, phase, g.rezept || 0].join('|');
 }
 
 /* Gesamtdauer des laufenden Baus, Umzugs oder Ausbaus (für den Fortschrittsbalken). */

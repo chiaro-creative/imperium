@@ -11,6 +11,8 @@ import { GEBAEUDE } from '../daten/gebaeude.js';
 import { REGELN } from '../daten/regeln.js';
 import { WAREN_IDS } from '../daten/waren.js';
 import { betriebZustand } from '../dorf/produktion.js';
+import { werkzeugLage } from '../dorf/ausbau.js';
+import { text } from '../texte.js';
 import { el, knopf, symbolBild } from './dom.js';
 import { warenName, warenNamenText } from './format.js';
 import { setzeUi } from './uizustand.js';
@@ -66,7 +68,8 @@ export const WIRTSCHAFT_FENSTER = {
 
     function aktualisiere(z) {
       const lage = wirtschaftsLage(z);
-      const neu = JSON.stringify([lage.betriebe, lage.laufen, Math.round(lage.leistung * 20), lage.stehen.map(s => s.g.id + s.grund + s.fehlt.join()),
+      const wz = werkzeugLage(z);
+      const neu = JSON.stringify([wz.mit, wz.imLager, lage.betriebe, lage.laufen, Math.round(lage.leistung * 20), lage.stehen.map(s => s.g.id + s.grund + s.fehlt.join()),
         WAREN_IDS.map(w => lage.je[w] ? Math.round(lage.je[w].raus * 2) + ':' + Math.round(lage.je[w].rein * 2) : '')]);
       if (neu === sig) return;
       sig = neu;
@@ -76,6 +79,14 @@ export const WIRTSCHAFT_FENSTER = {
       const w = (name, zahl) => { const e = el('div', 'welt-wert'); e.append(el('span', 'welt-wert-zahl', zahl), el('span', 'welt-wert-name', name)); return e; };
       werte.append(w('Betriebe arbeiten', lage.laufen + ' von ' + lage.betriebe), w('Leistung', Math.round(lage.leistung * 100) + ' %'), w('Engpässe', String(lage.stehen.filter(s => s.grund !== 'im-bau').length)));
       kasten.appendChild(werte);
+      /* Werkzeug (Dorf-Ausbau): erst zeigen, wenn es eine Rolle spielt – ab Forum 4 oder sobald welches da ist */
+      if (z.forum.stufe >= 4 || wz.mit || wz.imLager) {
+        const zeile = el('p', 'fenster-hinweis werkzeug-lage' + (wz.betriebe && !wz.imLager && wz.mit < wz.betriebe ? ' schlecht' : ''));
+        zeile.append(symbolBild('werkzeug', 16), el('span', '', text('ausbau.werkzeug-lage', {
+          mit: wz.mit, von: wz.betriebe, bonus: Math.round(REGELN.werkzeugBonus * 100), lager: wz.imLager, proTag: rund1(wz.proTag)
+        })));
+        kasten.appendChild(zeile);
+      }
 
       kasten.appendChild(el('h3', 'lager-bereich', 'Hier hakt es'));
       const haken = lage.stehen.filter(s => s.grund !== 'im-bau');

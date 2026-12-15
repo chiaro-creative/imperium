@@ -23,7 +23,7 @@ import { grundText, warenNamenText, dauerText } from './format.js';
 import { melde } from './meldungen.js';
 
 /* Zusätzliche Knöpfe je Gebäudetyp hängen sich hier ein (z. B. die Weltkarte an der Kaserne):
-   aktionenHaken.push((z, g, def) => [{ symbol, text, haupt, tun(z, g) }]) */
+   aktionenHaken.push((z, g, def) => [{ symbol, text, haupt, klasse, tun(z, g) }])   (klasse: z. B. 'gedrueckt', 'aus') */
 export const aktionenHaken = [];
 
 export function baueAktionen(eltern) {
@@ -144,7 +144,7 @@ export function baueAktionen(eltern) {
       for (const haken of aktionenHaken) {
         let mehr = [];
         try { mehr = haken(z, g, def) || []; } catch (f) { console.error(f); }
-        for (const m of mehr) k(m.symbol, m.text, (zz, gg) => m.tun(zz, gg), m.haupt ? 'haupt' : '');
+        for (const m of mehr) k(m.symbol, m.text, (zz, gg) => m.tun(zz, gg), (m.haupt ? 'haupt' : '') + (m.klasse ? ' ' + m.klasse : ''));
       }
     }
     wurzel.hidden = false;
@@ -174,5 +174,5 @@ function lageText(z, g, def) {
 function signatur(z, g, def) {
   let phase = '';
   if (def.feld && g.status === 'aktiv') phase = feldZustand(z, g).phase;
-  return [g.id, g.status, g.stufe, z.forum.stufe, phase, aktionenHaken.length].join('|');
+  return [g.id, g.status, g.stufe, z.forum.stufe, phase, aktionenHaken.length, g.rezept || 0].join('|');
 }

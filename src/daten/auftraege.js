@@ -34,7 +34,10 @@ export const AUFTRAG_REGELN = {
 export const WARENWERT = {
   weizen: 1, mehl: 1.5, brot: 2.5, trauben: 1.5, most: 2.5, wein: 6, oliven: 1.5, oel: 7,
   holz: 1, bretter: 2.5, stein: 1.2, quader: 4, ton: 1.2, ziegel: 4,
-  eisenerz: 2.5, eisen: 7, waffen: 12, bogen: 6, muenzen: 2
+  eisenerz: 2.5, eisen: 7, waffen: 12, bogen: 6, muenzen: 2,
+  /* Dorf-Ausbau (Forum 4–8): Luxus bringt die besten Preise (KONZEPT 13.2) */
+  rinder: 3, leder: 5, schilde: 12, schafe: 3, wolle: 3, stoff: 5, toga: 12, pferde: 15, milch: 1.5,
+  golderz: 4, gold: 10, werkzeug: 10, fisch: 2, kaese: 9, garum: 10, duftoel: 14
 };
 
 /* So heißen die Ziele in der Anzeige. {name} = Name der Ware, des Gebäudes oder der Einheit, {stufe} = Ausbaustufe. */
@@ -190,6 +193,52 @@ export const AUFTRAEGE = [
     titel: 'Bogen für die Jagd', text: 'Ein reicher Römer rüstet eine Jagdgesellschaft aus.',
     ziele: [{ art: 'ware', ware: 'bogen', soll: [4, 8] }], zahlt: { muenzen: 0.7, bretter: 0.3 } },
 
+  /* ---- Händler ab Forum 4 (Dorf-Ausbau) ----
+     Münzen-Rechnung für Forum 6–8 (100 / 200 / 400 Münzen, dazu Theater 50, Triumphbogen 300):
+       Aufträge  An der Tafel hängen drei; ein erfüllter kommt nach einem Tag wieder. Ein Spieler, der nebenher
+                 liefert, schafft etwa einen je Spieltag. Ein Händler ab Forum 4 zahlt für eine Lieferung 20–45 Münzen
+                 (Wert × 1,3, davon 60–80 % in Münzen, je Stufe 40 % mehr Menge), der Senat 15–50. Davon gehen Waren
+                 ab, die man sonst verbaut hätte – netto rund 10–15 Münzen je Tag.
+       Tribut    Ein unterworfenes Volk gibt je Jahreszeit (6 Tage) 5–15 Münzen; ab Forum 5 hat ein Spieler meist
+                 zwei bis vier davon: 2–7 Münzen je Tag.
+       Prägerei  ab Forum 5: Gold-Mine (11,7 Golderz) und eine zweite Schmelze (5,8 Gold) → 29 Münzen je Tag;
+                 ausgebaut auf Stufe 2 an Mine und Schmelze gut 36.
+     Zusammen (MUENZEN_JE_TAG unten ohne Prägerei): Forum 5→6 15 + 29 = 44 je Tag → 100 Münzen und das Theater in
+     gut 3 Tagen; Forum 6→7 18 + 29 = 47 → 250 in 5–6 Tagen; Forum 7→8 20 + 36 = 56 → 460 (Forum, 4 Hausausbauten
+     ohne Münzen) in gut 8 Tagen. Ohne Prägerei bräuchte Forum 8 allein 20 Tage – die Münzprägerei ist also Pflicht,
+     und genau das soll Forum 5 lehren. Die Probe mit echter Produktion: test/ausbau-balance.test.js. */
+  { schluessel: 'h-schilde', art: 'liefern', von: 'haendler', abForum: 4,
+    titel: 'Schilde für die Legion', text: 'Eine Legion zieht an die Grenze und braucht neue Schilde.',
+    ziele: [{ art: 'ware', ware: 'schilde', soll: [4, 8] }], zahlt: { muenzen: 0.7, quader: 0.3 } },
+  { schluessel: 'h-leder', art: 'liefern', von: 'haendler', abForum: 4,
+    titel: 'Leder für den Sattler', text: 'Ein Sattler aus Capua kauft gegerbtes Leder.',
+    ziele: [{ art: 'ware', ware: 'leder', soll: [8, 12] }], zahlt: { muenzen: 0.6, bretter: 0.4 } },
+  { schluessel: 'h-toga', art: 'liefern', von: 'haendler', abForum: 4,
+    titel: 'Togen für den Senat', text: 'Die Senatoren brauchen neue Togen für die Festtage.',
+    ziele: [{ art: 'ware', ware: 'toga', soll: [4, 8] }], zahlt: { muenzen: 0.8, ziegel: 0.2 } },
+  { schluessel: 'h-kaese', art: 'liefern', von: 'haendler', abForum: 4,
+    titel: 'Käse für den Markt', text: 'Auf dem Markt in Rom ist Käse aus dem Land begehrt.',
+    ziele: [{ art: 'ware', ware: 'kaese', soll: [5, 10] }], zahlt: { muenzen: 0.8, quader: 0.2 } },
+  { schluessel: 'h-werkzeug', art: 'liefern', von: 'haendler', abForum: 4,
+    titel: 'Werkzeug für die Werft', text: 'In Ostia werden Schiffe gebaut – es fehlt an Werkzeug.',
+    ziele: [{ art: 'ware', ware: 'werkzeug', soll: [4, 8] }], zahlt: { muenzen: 0.7, bretter: 0.3 } },
+  { schluessel: 'h-pferde', art: 'liefern', von: 'haendler', abForum: 5,
+    titel: 'Pferde für die Post', text: 'Der Kurierdienst des Kaisers sucht ausdauernde Pferde.',
+    ziele: [{ art: 'ware', ware: 'pferde', soll: [3, 5] }], zahlt: { muenzen: 0.8, quader: 0.2 } },
+  { schluessel: 'h-gold', art: 'liefern', von: 'haendler', abForum: 5,
+    titel: 'Gold für den Goldschmied', text: 'Ein Goldschmied fertigt Schmuck für eine Hochzeit.',
+    ziele: [{ art: 'ware', ware: 'gold', soll: [3, 6] }], zahlt: { muenzen: 0.7, quader: 0.3 } },
+  { schluessel: 'h-garum', art: 'liefern', von: 'haendler', abForum: 5,
+    titel: 'Garum für die Küche', text: 'Ein Koch in Rom würzt nur mit dem besten Garum.',
+    ziele: [{ art: 'ware', ware: 'garum', soll: [4, 8] }], zahlt: { muenzen: 0.8, ziegel: 0.2 } },
+  { schluessel: 'h-duftoel', art: 'liefern', von: 'haendler', abForum: 6,
+    titel: 'Duftöl für die Thermen', text: 'Die großen Thermen der Stadt suchen feines Duftöl.',
+    ziele: [{ art: 'ware', ware: 'duftoel', soll: [3, 6] }], zahlt: { muenzen: 0.8, quader: 0.2 } },
+  { schluessel: 'h-gastmahl', art: 'liefern', von: 'haendler', abForum: 6,
+    titel: 'Ein Gastmahl', text: 'Ein Senator lädt zum Gastmahl und will nur das Feinste auftischen.',
+    ziele: [{ art: 'ware', ware: 'kaese', soll: [4, 6] }, { art: 'ware', ware: 'wein', soll: [5, 10] }, { art: 'ware', ware: 'duftoel', soll: [2, 4] }],
+    zahlt: { muenzen: 0.8, quader: 0.2 } },
+
   /* ---- Senat: bauen ---- */
   { schluessel: 's-haus', art: 'bauen', von: 'senat', abForum: 1,
     titel: 'Mehr Wohnraum', text: 'Der Senat wünscht, dass dein Dorf wächst. Bau ein weiteres Haus.',
@@ -240,6 +289,48 @@ export const AUFTRAEGE = [
   { schluessel: 's-oel', art: 'bauen', von: 'senat', abForum: 3, nurOhne: 'oelpresse',
     titel: 'Flüssiges Gold', text: 'Bau einen Olivenhain und eine Ölpresse. Olivenöl ist eine weitere Zugabe zum Essen.',
     ziele: [{ art: 'gebaeude', typ: 'olivenhain', soll: 1 }, { art: 'gebaeude', typ: 'oelpresse', soll: 1 }], belohnung: { quader: 15, muenzen: 15 } },
+  /* ab Forum 4 (Dorf-Ausbau) */
+  { schluessel: 's-weide', art: 'bauen', von: 'senat', abForum: 4, nurOhne: 'gerberei',
+    titel: 'Rinder und Leder', text: 'Bau eine Weide mit Rindern und eine Gerberei. Aus Leder und Brettern werden Schilde.',
+    ziele: [{ art: 'gebaeude', typ: 'weide', soll: 1 }, { art: 'gebaeude', typ: 'gerberei', soll: 1 }], belohnung: { bretter: 20, muenzen: 25 } },
+  { schluessel: 's-weberei', art: 'bauen', von: 'senat', abForum: 4, nurOhne: 'weberei',
+    titel: 'Wolle und Toga', text: 'Stell eine Weide auf Schafe und bau eine Weberei. Togen braucht das Forum.',
+    ziele: [{ art: 'gebaeude', typ: 'weide', soll: 1 }, { art: 'gebaeude', typ: 'weberei', soll: 1 }], belohnung: { ziegel: 20, muenzen: 25 } },
+  { schluessel: 's-kaeserei', art: 'bauen', von: 'senat', abForum: 4, nurOhne: 'kaeserei',
+    titel: 'Käse aus Milch', text: 'Stell eine Weide auf Milch und bau eine Käserei. Käse macht dein Volk froher.',
+    ziele: [{ art: 'gebaeude', typ: 'kaeserei', soll: 1 }], belohnung: { quader: 15, muenzen: 20 } },
+  { schluessel: 's-badehaus', art: 'bauen', von: 'senat', abForum: 4, nurOhne: 'badehaus',
+    titel: 'Ein Badehaus', text: 'Ein Badehaus erfreut viele Häuser auf einmal. Es heizt mit Holz.',
+    ziele: [{ art: 'gebaeude', typ: 'badehaus', soll: 1 }], belohnung: { quader: 15, muenzen: 25 } },
+  { schluessel: 's-fallen', art: 'bauen', von: 'senat', abForum: 4,
+    titel: 'Fallen vor der Mauer', text: 'Leg zehn Fallen vor deine Mauer. Angreifer laufen hinein.',
+    ziele: [{ art: 'gebaeudeNeu', typ: 'fallen', soll: 10 }], belohnung: { holz: 20, muenzen: 15 } },
+  { schluessel: 's-werkzeug', art: 'haben', von: 'senat', abForum: 4, nurMit: 'schmied',
+    titel: 'Gutes Werkzeug', text: 'Lass den Schmied Werkzeug machen. Mit Werkzeug arbeiten alle Betriebe schneller.',
+    ziele: [{ art: 'ware', ware: 'werkzeug', soll: [6, 10] }], belohnung: { eisen: 5, muenzen: 20 } },
+  { schluessel: 's-balliste', art: 'bauen', von: 'senat', abForum: 5,
+    titel: 'Eine Balliste', text: 'Eine Balliste schießt weit und zählt so viel wie zwei Wachtürme.',
+    ziele: [{ art: 'gebaeudeNeu', typ: 'balliste', soll: 1 }], belohnung: { quader: 20, muenzen: 30 } },
+  { schluessel: 's-muenzen', art: 'bauen', von: 'senat', abForum: 5, nurOhne: 'muenzpraegerei',
+    titel: 'Eigene Münzen', text: 'Stell eine Mine auf Golderz, lass es schmelzen und bau eine Münzprägerei. Ab jetzt brauchst du viele Münzen.',
+    ziele: [{ art: 'gebaeude', typ: 'muenzpraegerei', soll: 1 }], belohnung: { quader: 20, muenzen: 40 } },
+  /* Ein Senatsauftrag „Garum-Siederei bauen“ fehlt mit Absicht: Ohne Hafen (Auftrag Fluss) gäbe es keinen Fisch.
+     Wer den Hafen baut, kann ihn mit nurMit: 'hafen' ergänzen. */
+  { schluessel: 's-salben', art: 'bauen', von: 'senat', abForum: 6, nurOhne: 'salbenkueche',
+    titel: 'Duftöl', text: 'Bau eine Salbenküche. Aus Olivenöl wird Duftöl – ein Luxus für dein Volk.',
+    ziele: [{ art: 'gebaeude', typ: 'salbenkueche', soll: 1 }], belohnung: { quader: 20, muenzen: 30 } },
+  { schluessel: 's-theater', art: 'bauen', von: 'senat', abForum: 6, nurOhne: 'theater',
+    titel: 'Ein Theater', text: 'Bau ein Theater mitten zwischen die Häuser. Es braucht Stoff aus der Weberei.',
+    ziele: [{ art: 'gebaeude', typ: 'theater', soll: 1 }], belohnung: { quader: 30, muenzen: 50 } },
+  { schluessel: 's-hausstufe3', art: 'bauen', von: 'senat', abForum: 7,
+    titel: 'Stadthäuser', text: 'Bau zwei Häuser auf Stufe 3 aus. Dann wohnen dort acht statt sechs.',
+    ziele: [{ art: 'gebaeudeNeu', typ: 'haus', stufe: 3, soll: 2 }], belohnung: { quader: 25, muenzen: 40 } },
+  { schluessel: 's-mauer-stark', art: 'bauen', von: 'senat', abForum: 7, nurMit: 'steinmauer',
+    titel: 'Starke Mauern', text: 'Verstärke zehn Stücke Steinmauer (Mauer antippen → „Ganze Mauer“).',
+    ziele: [{ art: 'gebaeudeNeu', typ: 'steinmauer', stufe: 2, soll: 10 }], belohnung: { quader: 20, muenzen: 35 } },
+  { schluessel: 's-triumphbogen', art: 'bauen', von: 'senat', abForum: 8, nurOhne: 'triumphbogen',
+    titel: 'Ein Triumphbogen', text: 'Bau einen Triumphbogen – das Denkmal deines Dorfes. Er braucht Käse, Garum und Duftöl.',
+    ziele: [{ art: 'gebaeude', typ: 'triumphbogen', soll: 1 }], belohnung: { muenzen: 100 } },
 
   /* ---- Senat: haben und erreichen ---- */
   { schluessel: 's-vorrat', art: 'haben', von: 'senat', abForum: 1,
@@ -259,8 +350,27 @@ export const AUFTRAEGE = [
     ziele: [{ art: 'soldatenNeu', einheit: 'bogenschuetze', soll: 2 }], belohnung: { quader: 15, muenzen: 20 } },
   { schluessel: 's-forum3', art: 'erreichen', von: 'senat', abForum: 2, bisForum: 2,
     titel: 'Ein Forum aus Stein', text: 'Bau das Forum auf Stufe 3 aus ({forumKosten}). Dann stehen dir Eisen, Öl und Steinmauern offen.',
-    ziele: [{ art: 'forum', soll: 3 }], belohnung: { quader: 20, ziegel: 20, muenzen: 40 } }
+    ziele: [{ art: 'forum', soll: 3 }], belohnung: { quader: 20, ziegel: 20, muenzen: 40 } },
+  { schluessel: 's-forum4', art: 'erreichen', von: 'senat', abForum: 3, bisForum: 3,
+    titel: 'Ein größeres Forum', text: 'Bau das Forum auf Stufe 4 aus ({forumKosten}). Dann kommen Weide, Weberei und Badehaus.',
+    ziele: [{ art: 'forum', soll: 4 }], belohnung: { quader: 25, muenzen: 40 } },
+  { schluessel: 's-forum5', art: 'erreichen', von: 'senat', abForum: 4, bisForum: 4,
+    titel: 'Forum Stufe 5', text: 'Bau das Forum auf Stufe 5 aus ({forumKosten}). Dann gibt es Gold, Münzen und Ballisten.',
+    ziele: [{ art: 'forum', soll: 5 }], belohnung: { quader: 30, muenzen: 50 } },
+  { schluessel: 's-forum6', art: 'erreichen', von: 'senat', abForum: 5, bisForum: 5,
+    titel: 'Forum Stufe 6', text: 'Bau das Forum auf Stufe 6 aus ({forumKosten}). Dann kannst du ein Theater bauen.',
+    ziele: [{ art: 'forum', soll: 6 }], belohnung: { quader: 30, muenzen: 60 } },
+  { schluessel: 's-forum7', art: 'erreichen', von: 'senat', abForum: 6, bisForum: 6,
+    titel: 'Forum Stufe 7', text: 'Bau das Forum auf Stufe 7 aus ({forumKosten}). Dann gibt es Stadthäuser und starke Mauern.',
+    ziele: [{ art: 'forum', soll: 7 }], belohnung: { quader: 40, muenzen: 80 } },
+  { schluessel: 's-forum8', art: 'erreichen', von: 'senat', abForum: 7, bisForum: 7,
+    titel: 'Das größte Forum', text: 'Bau das Forum auf Stufe 8 aus ({forumKosten}). Dann darfst du den Triumphbogen bauen.',
+    ziele: [{ art: 'forum', soll: 8 }], belohnung: { quader: 40, muenzen: 100 } }
 ];
 
 /* Namen der Auftraggeber für die Anzeige. */
 export const AUFTRAGGEBER = { senat: 'Senat', haendler: 'Händler' };
+
+/* Münzen je Spieltag aus Aufträgen und Tribut (ohne Münzprägerei) je Forum-Stufe – Grundlage der Balance-Rechnung
+   für Forum 4–8 (test/dorf-ausbau-balance.js). Herleitung siehe oben bei den Aufträgen für Forum 4–8. */
+export const MUENZEN_JE_TAG = { 3: 8, 4: 12, 5: 15, 6: 18, 7: 20 };

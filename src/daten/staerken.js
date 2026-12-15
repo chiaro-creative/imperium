@@ -14,7 +14,7 @@ export const STAERKEN = {
   bauer: {
     id: 'bauer', name: 'Bauer', symbol: 'weizen', gewicht: 3,
     satz: 'Kennt Saat und Boden: Felder wachsen schneller.',
-    typen: ['weizenfeld', 'weinberg', 'olivenhain']
+    typen: ['weizenfeld', 'weinberg', 'olivenhain', 'weide']
   },
   holzarbeiter: {
     id: 'holzarbeiter', name: 'Holzarbeiter', symbol: 'holz', gewicht: 3,
@@ -29,12 +29,13 @@ export const STAERKEN = {
   handwerker: {
     id: 'handwerker', name: 'Handwerker', symbol: 'hammer', gewicht: 3,
     satz: 'Geschickte Hände für Mühle, Ofen, Presse und Esse.',
-    typen: ['muehle', 'baeckerei', 'kelterei', 'oelpresse', 'schmelze', 'schmied']
+    typen: ['muehle', 'baeckerei', 'kelterei', 'oelpresse', 'schmelze', 'schmied',
+      'gerberei', 'weberei', 'kaeserei', 'muenzpraegerei', 'garumsiederei', 'salbenkueche']
   },
   wirt: {
     id: 'wirt', name: 'Wirt', symbol: 'wein', gewicht: 1,
     satz: 'Mit ihm hinter dem Tresen kommen die Leute von weiter her.',
-    typen: ['taverne', 'marktplatz']
+    typen: ['taverne', 'marktplatz', 'badehaus', 'theater']
   },
   kaempfer: {
     id: 'kaempfer', name: 'Kämpfer', symbol: 'waffen', gewicht: 2,

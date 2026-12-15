@@ -8,9 +8,12 @@ import { el, symbolBild, setzeText, setzeKlasse, balken } from './dom.js';
 import { ganz } from './format.js';
 
 const BEREICHE = [
-  { titel: 'fenster.lager-gruppe-essen', waren: ['brot', 'weizen', 'mehl', 'wein', 'trauben', 'most', 'oel', 'oliven'] },
+  { titel: 'fenster.lager-gruppe-essen', waren: ['brot', 'weizen', 'mehl', 'fisch', 'wein', 'trauben', 'most', 'oel', 'oliven'] },
   { titel: 'fenster.lager-gruppe-bau', waren: ['holz', 'bretter', 'stein', 'quader', 'ton', 'ziegel'] },
-  { titel: 'fenster.lager-gruppe-armee', waren: ['eisenerz', 'eisen', 'waffen', 'bogen'] },
+  /* Dorf-Ausbau (Forum 4–8): Tiere und Handwerk, Luxus (Texte in texte/ausbau.js) */
+  { titel: 'fenster.lager-gruppe-handwerk', waren: ['rinder', 'schafe', 'milch', 'leder', 'wolle', 'stoff', 'werkzeug', 'golderz', 'gold'] },
+  { titel: 'fenster.lager-gruppe-luxus', waren: ['kaese', 'garum', 'duftoel', 'toga'] },
+  { titel: 'fenster.lager-gruppe-armee', waren: ['eisenerz', 'eisen', 'waffen', 'bogen', 'schilde', 'pferde'] },
   { titel: 'fenster.lager-gruppe-geld', waren: ['muenzen'] }
 ];
 const OHNE_GRENZE = ['muenzen'];
