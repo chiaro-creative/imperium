@@ -39,8 +39,10 @@ export const NAME_LAENGE = 24;
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 const obj = v => v && typeof v === 'object' && !Array.isArray(v);
 const gueltigeNr = nr => AUFSTELLUNG_NUMMERN.includes(Number(nr));
-/* Gebäude, die gerade gebaut, ausgebaut oder umgezogen werden, bleiben stehen, wo sie sind. */
-const unbeweglich = g => g.status === 'bau' || g.status === 'ausbau' || g.status === 'umzug';
+/* Gebäude, die gerade gebaut, ausgebaut oder umgezogen werden, bleiben stehen, wo sie sind – ebenso Gebäude mit
+   festem Platz (der Hafen, dorf/hafen.js; er steht außerhalb des Baufelds). */
+const festerPlatz = typ => !!(GEBAEUDE[typ] && GEBAEUDE[typ].festerPlatz);
+const unbeweglich = g => g.status === 'bau' || g.status === 'ausbau' || g.status === 'umzug' || festerPlatz(g.typ);
 
 function leererPlatz() { return { name: null, gebaeude: null, wege: [], takt: 0 }; }
 
@@ -266,6 +268,12 @@ function setzeUm(z, plan, nr) {
     const o = plan.lage.get(g.id);
     if (o) { g.x = o[0]; g.y = o[1]; }
   }
+  /* Straßen außerhalb des Felds (die feste Straße des Hafens) gehören zu keiner Aufstellung und bleiben liegen */
+  const f = baufeld(z);
+  for (const k in z.wege) {
+    const [x, y] = k.split(',').map(Number);
+    if (z.wege[k] && (x < f.x0 || y < f.y0 || x > f.x1 || y > f.y1)) plan.wege[k] = 1;
+  }
   z.wege = plan.wege;
   geaendert(z);
   bus.melde('aufstellung-geladen', { nr, versetzt: plan.versetzt, umgesetzt: plan.umgesetzt || [] });
@@ -316,7 +324,7 @@ export function planAusZustand(z) {
 export function planRaeumeAb(plan) {
   for (const id in plan.gebaeude) {
     const e = plan.gebaeude[id];
-    if (e[2] !== 'forum') { e[0] = null; e[1] = null; }
+    if (e[2] !== 'forum' && !festerPlatz(e[2])) { e[0] = null; e[1] = null; }
   }
   return plan;
 }
@@ -355,7 +363,7 @@ export function planPruefe(z, plan) {
     const [x, y] = planOrt(plan, g), def = GEBAEUDE[g.typ];
     if (x === null || y === null) { aus.ablage.push(g.id); continue; }
     if (unbeweglich(g) && (x !== g.x || y !== g.y)) aus.imBau.push(g.id);
-    if (!imFeld(f, def, x, y)) aus.draussen.push(g.id);
+    if (!imFeld(f, def, x, y) && !(def.festerPlatz && x === g.x && y === g.y)) aus.draussen.push(g.id);
     for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
       const kx = x + dx, ky = y + dy;
       if (kx < 0 || ky < 0 || kx >= KARTE || ky >= KARTE) continue;
