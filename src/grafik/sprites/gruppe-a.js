@@ -547,6 +547,93 @@ function haus2(c, info) {
   moos(c, art === 2 ? 60 : 4, 47, 18, zf, 2);
 }
 
+/* Stufe 3 (ab Forum 7, Gruppe E): zweistöckiges Stadthaus. Oben zwei Fenster mit Läden und Blumen, in der Mitte eine
+   Balkontür mit Holzbalkon, zwischen den Geschossen ein Steingesims. Unten bei Art 0 und 1 ein Laden mit gestreiftem
+   Sonnendach (Art 0 links mit Amphoren und Broten, Art 1 rechts mit Stoffballen), bei Art 2 der Säulenvorbau.
+   Das Dach ist weniger tief als bei Stufe 2, so bleibt das Bild in derselben Höhe (hoehe 20). */
+const HAUS3_LADEN = [0, 66, -1];                                   // linke Kante des Ladens je Art (-1 = kein Laden)
+function haus3(c, info) {
+  const zf = info.zufall, art = hausArt(info.variante);
+  const laeden = [['u', 'U'], ['7', 'j'], ['m', 'M']][art];
+  const blueten = [['ma1', '1am'], ['a21', '12a'], ['1W3', '3W1']][art];
+  /* Obergeschoss */
+  putzwand(c, 2, 26, 92, 30, zf, { risse: [[art === 1 ? 20 : 70, 31]] });
+  for (let xx = 5; xx < 92; xx += 8) { re(c, xx, 27, 3, 3, 'B'); re(c, xx, 27, 2, 2, 'b'); }   // Balkenköpfe
+  fenster(c, 10, 33, 12, 13, { laden: laeden, ladenB: 5, kasten: blueten[0] });
+  fenster(c, 74, 33, 12, 13, { laden: laeden, ladenB: 5, kasten: blueten[1] });
+  /* Balkontür und Holzbalkon auf zwei Konsolen */
+  re(c, 40, 31, 16, 23, 'k'); re(c, 41, 32, 14, 22, 'N'); re(c, 41, 32, 14, 1, 'B'); re(c, 47, 32, 2, 22, 'k');
+  re(c, 42, 34, 4, 8, 'x'); re(c, 50, 34, 4, 8, 'x');
+  re(c, 33, 44, 30, 9, 'k');
+  re(c, 34, 45, 28, 1, 'e'); re(c, 34, 46, 28, 1, 'b');
+  for (let xx = 35; xx < 62; xx += 3) re(c, xx, 47, 1, 4, 'b');
+  re(c, 34, 51, 28, 1, 'B');
+  re(c, 36, 53, 3, 4, 'k'); re(c, 57, 53, 3, 4, 'k');
+  ding(c, art === 1 ? LORBEER : TOPF, 35, art === 1 ? 35 : 37);
+  ding(c, TOPF, 53, 37);
+  /* Gesims zwischen den Geschossen */
+  putzwand(c, 2, 56, 92, 40, zf, { sockel: 5, risse: [[art === 1 ? 30 : 64, 66]] });
+  re(c, 1, 54, 94, 5, 'k'); re(c, 2, 55, 92, 1, 'q'); re(c, 2, 56, 92, 1, 's'); re(c, 2, 57, 92, 1, 'S');
+  for (let xx = 4; xx < 92; xx += 5) re(c, xx, 57, 2, 1, 'q');
+  re(c, 36, 54, 3, 4, 'k'); re(c, 57, 54, 3, 4, 'k');
+  /* Erdgeschoss */
+  const lx = HAUS3_LADEN[art];
+  if (lx < 0) {
+    /* Art 2: Säulenvorbau wie Stufe 2, dazu zwei Fenster */
+    fenster(c, 9, 66, 13, 15, { laden: laeden, ladenB: 5, sims: true });
+    fenster(c, 74, 66, 13, 15, { laden: laeden, ladenB: 5, sims: true });
+    re(c, 26, 60, 44, 7, 'k'); re(c, 27, 61, 42, 3, 'q'); re(c, 27, 64, 42, 2, 's');
+    for (let xx = 29; xx < 68; xx += 4) re(c, xx, 64, 2, 1, 'q');
+    tuer(c, 39, 68, 18, 28, { ecke: 'p', zwei: true, holz: 'n', hell: 'b', dunkel: 'N' });
+    saeule(c, 31, 66, 28, 6, SAEULE_MARMOR); saeule(c, 59, 66, 28, 6, SAEULE_MARMOR);
+    schwelle(c, 28, 93, 40);
+    ding(c, LORBEER, 18, 83); ding(c, LORBEER, 70, 83);
+  } else {
+    /* Laden: breite Öffnung mit Theke, darüber ein gestreiftes Sonnendach */
+    const lb = 24, ware = art === 0 ? 'amphoren' : 'stoff';
+    re(c, lx + 2, 66, lb, 30, 'k');
+    re(c, lx + 3, 67, lb - 2, 29, 'x'); re(c, lx + 3, 78, lb - 2, 18, 'N');
+    /* Regal hinten */
+    re(c, lx + 3, 73, lb - 2, 1, 'b');
+    if (ware === 'amphoren') {
+      for (let i = 0; i < 4; i++) { re(c, lx + 5 + i * 5, 68, 3, 5, i % 2 ? 'r' : 'R'); re(c, lx + 6 + i * 5, 67, 1, 1, 'r'); }
+    } else {
+      for (let i = 0; i < 5; i++) { re(c, lx + 4 + i * 4, 68, 4, 5, 'k'); re(c, lx + 5 + i * 4, 69, 2, 3, ['m', 'u', 'y', '7', '3'][i]); }
+    }
+    /* Theke aus Stein mit heller Platte, darauf Waren */
+    re(c, lx + 1, 82, lb + 2, 14, 'k'); re(c, lx + 2, 83, lb, 2, 'q'); re(c, lx + 2, 85, lb, 10, 's');
+    re(c, lx + 2, 85, lb, 1, 'S'); re(c, lx + 6, 88, 6, 4, 'S'); re(c, lx + 15, 88, 6, 4, 'S');
+    if (ware === 'amphoren') {
+      ding(c, BROT_LAIB, lx + 4, 79); ding(c, BROT_LAIB, lx + 10, 79);
+      re(c, lx + 17, 77, 5, 6, 'k'); re(c, lx + 18, 78, 3, 4, 'r'); re(c, lx + 20, 78, 1, 4, 'o');   // Krug
+    } else {
+      for (let i = 0; i < 3; i++) { re(c, lx + 4 + i * 7, 78, 7, 5, 'k'); re(c, lx + 5 + i * 7, 79, 5, 3, ['u', 'm', 'y'][i]); re(c, lx + 5 + i * 7, 79, 5, 1, ['6', 'm', 'w'][i]); }
+    }
+    /* Sonnendach in Streifen */
+    const sf = art === 0 ? ['m', 'M', 'W', 'q'] : ['u', 'U', 'W', 'q'];
+    re(c, lx, 60, lb + 6, 8, 'k');
+    for (let i = 0; i < lb + 4; i++) {
+      const voll = Math.floor(i / 3) % 2 === 0;
+      re(c, lx + 1 + i, 61, 1, 5, voll ? sf[0] : sf[2]);
+      re(c, lx + 1 + i, 65, 1, 1, voll ? sf[1] : sf[3]);
+      if (i % 3 === 1) re(c, lx + 1 + i, 67, 1, 1, voll ? sf[1] : sf[3]);
+    }
+    /* Tür in der Mitte, auf der anderen Seite ein Fenster */
+    tuer(c, 40, 68, 16, 28, { ecke: 'p', holz: 'n', hell: 'b', dunkel: 'N' });
+    re(c, 37, 65, 22, 4, 'k'); re(c, 38, 66, 20, 2, 's'); re(c, 38, 66, 20, 1, 'q');
+    schwelle(c, 37, 93, 22);
+    const fx = art === 0 ? 72 : 11;
+    fenster(c, fx, 68, 13, 14, { laden: laeden, ladenB: 5, kasten: blueten[art] });
+    ding(c, art === 0 ? AMPHORE : FASS, art === 0 ? 84 : 3, 83);
+  }
+  grasbueschel(c, 33, 95); grasbueschel(c, 62, 95);
+  /* Dach (weniger tief, dafür sitzt es auf dem Obergeschoss) */
+  dach(c, -2, -18, 100, 47, zf, ZIEGEL, 17);
+  moos(c, art === 2 ? 8 : 58, 25, 28, zf, 3);
+}
+
+const BROT_LAIB = ['.kkkk.', 'kyYyYk', 'kYYAAk', '.kkkk.'];
+
 /* ---------- Taverne (2 × 2) ---------- */
 
 const TAFEL_TAVERNE = [   // Wirtshausschild: Traube und Becher
@@ -1203,8 +1290,12 @@ function forumStufe(stufe, variante) {
 registriereGebaeude('haus', {
   hoehe: 20, rand: 6, eigeneStufen: true,
   variante(geb) { return 'a' + (geb.id || 0) % HAUS_ARTEN; },
-  zeichne(c, info) { if (info.stufe >= 2) haus2(c, info); else haus1(c, info); },
+  zeichne(c, info) { if (info.stufe >= 3) haus3(c, info); else if (info.stufe >= 2) haus2(c, info); else haus1(c, info); },
   licht(geb) {
+    if ((geb.stufe || 1) >= 3) {
+      const lx = HAUS3_LADEN[(geb.id || 0) % HAUS_ARTEN];
+      return [{ x: 16, y: 39, r: 12 }, { x: 80, y: 39, r: 12 }, lx < 0 ? { x: 48, y: 74, r: 10 } : { x: lx + 14, y: 76, r: 13 }];
+    }
     if ((geb.stufe || 1) >= 2) return [{ x: 15, y: 70, r: 13 }, { x: 80, y: 70, r: 13 }];
     return [{ x: (geb.id || 0) % HAUS_ARTEN === 1 ? 75 : 21, y: 76, r: 13 }];   // Art 1 hat das Fenster rechts
   }
