@@ -39,7 +39,7 @@ export const STAERKEN = {
   },
   kaempfer: {
     id: 'kaempfer', name: 'Kämpfer', symbol: 'waffen', gewicht: 2,
-    satz: 'Geht als Erster in die Kaserne, wenn du ausbildest.',
+    satz: 'Wird bevorzugt Soldat, wenn du ausbildest.',
     typen: []
   }
 };
