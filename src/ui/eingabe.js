@@ -26,6 +26,7 @@ import { ui, setzeUi } from './uizustand.js';
 import { bauGeste, gebaeudeBei, grundText } from './baumodus.js';
 import { rodungTippe } from './rodung.js';
 import { tutorialErlaubt } from './tutorial-haken.js';
+import { ereignisBei } from '../grafik/ereignis-figur.js';
 
 const SCHWELLE_FINGER = 10;     // Punkte Bewegung, ab denen ein Finger nicht mehr tippt
 const SCHWELLE_MAUS = 4;
@@ -414,6 +415,8 @@ function tippe(sx, sy, maus) {
   if (!z) return;
   if (bauGeste.aktiv()) { bauGeste.tippe(sx, sy, maus); return; }
   if (rodungTippe(sx, sy)) return;                 // Land roden: Seite wählen (ui/rodung.js)
+  /* Besucher eines Dorf-Ereignisses (KONZEPT 14.4): seine Karte öffnen */
+  if (ereignisBei(z, sx, sy)) { if (tutorialErlaubt('menue', 'ereignis')) setzeUi({ menue: 'ereignis', auswahl: null, info: false }); return; }
 
   const g = gebaeudeBei(z, sx, sy);
   if (!g) {

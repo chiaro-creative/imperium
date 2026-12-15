@@ -27,6 +27,7 @@ import { TEXTE_FUEHRUNG } from './texte/fuehrung.js';
 import { TEXTE_CHRONIK } from './texte/chronik.js';          // Veteranen und Chronik (KONZEPT 14.5, 14.6)
 import { TEXTE_RODUNG } from './texte/rodung.js';
 import { TEXTE_DIPLOMATIE } from './texte/diplomatie.js';
+import { TEXTE_EREIGNISSE } from './texte/ereignisse.js';    // kleine Ereignisse im Dorf (KONZEPT 14.4)
 
 export const TEXTE = {
   /* ---------- Leute und Stärken (ui/fenster-leute.js, daten/staerken.js, dorf/zuweisung.js) ---------- */
@@ -606,6 +607,7 @@ Object.assign(TEXTE, TEXTE_AUSBAU, TEXTE_MILITAER, TEXTE_PLANER, TEXTE_KAMPFBILD
 Object.assign(TEXTE, TEXTE_CHRONIK);
 Object.assign(TEXTE, TEXTE_AUSBAU, TEXTE_MILITAER, TEXTE_PLANER, TEXTE_KAMPFBILD, TEXTE_HANDEL, TEXTE_HAFEN, TEXTE_FUEHRUNG, TEXTE_RODUNG);
 Object.assign(TEXTE, TEXTE_AUSBAU, TEXTE_MILITAER, TEXTE_PLANER, TEXTE_KAMPFBILD, TEXTE_HANDEL, TEXTE_HAFEN, TEXTE_FUEHRUNG, TEXTE_DIPLOMATIE);
+Object.assign(TEXTE, TEXTE_EREIGNISSE);
 
 /** Text zu einem Schlüssel; unbekannte Schlüssel kommen unverändert zurück. */
 export function text(schluessel, werte = {}) {

@@ -244,8 +244,10 @@ function lage(z) {
   const luxus = luxusLage(z);
   for (const w of luxus.waren) if (w.punkte > 0) grund('luxus', true, { ware: w.ware, punkte: w.punkte });
   if (!luxus.punkte && z.forum && z.forum.stufe >= 4 && VOLK.luxus) grund('luxus-fehlt', false, { punkte: VOLK.luxus.hoechstens });
+  const aufZeit = zufriedenheitAufZeit(z);                                  // Dorf-Ereignisse (KONZEPT 14.4)
+  if (aufZeit > 0) grund('auf-zeit', true, { punkte: aufZeit });
 
-  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte);
+  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte + aufZeit);
 
   return {
     soll: { essen, sicherheit, vergnuegen, wert },
@@ -277,7 +279,8 @@ export function taktZufriedenheit(z) {
   s.essen = naehere(s.essen, soll.essen, Z.steigt, Z.faellt);
   s.sicherheit = naehere(s.sicherheit, soll.sicherheit, Z.steigt, Z.faellt);
   s.vergnuegen = naehere(s.vergnuegen, soll.vergnuegen, Z.steigt, Z.faellt);
-  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte), Z.wertTempo, Z.wertTempo);
+  if (Array.isArray(s.aufZeit)) s.aufZeit = s.aufZeit.filter(a => a && a.bis > z.zeit.takt);   // Abgelaufenes fällt weg
+  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte + zufriedenheitAufZeit(z)), Z.wertTempo, Z.wertTempo);
 
   /* Meldung, wenn das Volk unzufrieden oder zufrieden wird (mit etwas Abstand, damit es an der Grenze nicht flackert) */
   const unter = VOLK.wegzug.unter, ueber = VOLK.zuzug.ab;
@@ -290,6 +293,26 @@ export function taktZufriedenheit(z) {
     if (neu === -1) bus.melde('meldung', { code: 'volk-unzufrieden', werte: {}, art: 'schlecht' });
     if (neu === 1) bus.melde('meldung', { code: 'volk-zufrieden', werte: {}, art: 'gut' });
   }
+}
+
+/* Zufriedenheit auf Zeit (Dorf-Ereignisse, KONZEPT 14.4): z.zufriedenheit.aufZeit = [ { punkte, bis (Takt), grund } ].
+   Hebt den Gesamtwert wie der Luxus, solange bis nicht erreicht ist; fehlt in alten Spielständen (= nichts). */
+
+/** Gibt dem Dorf für takte Takte punkte Zufriedenheit dazu (wird zum Gesamtwert gezählt, danach fällt es weg). */
+export function gibZufriedenheitAufZeit(z, punkte, takte, grund = 'ereignis') {
+  const s = z.zufriedenheit;
+  if (!s || !(punkte > 0) || !(takte > 0)) return;
+  if (!Array.isArray(s.aufZeit)) s.aufZeit = [];
+  s.aufZeit.push({ punkte, bis: z.zeit.takt + Math.round(takte), grund });
+}
+
+/** Summe der Zufriedenheit auf Zeit, die gerade wirkt (Punkte). */
+export function zufriedenheitAufZeit(z) {
+  const l = z.zufriedenheit && z.zufriedenheit.aufZeit;
+  if (!Array.isArray(l)) return 0;
+  let p = 0;
+  for (const a of l) if (a && a.bis > z.zeit.takt && a.punkte > 0) p += a.punkte;
+  return p;
 }
 
 /** Auskunft für die Anzeige. Verändert nichts.

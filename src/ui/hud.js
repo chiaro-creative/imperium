@@ -50,6 +50,7 @@ import { VOLK_FENSTER } from './fenster-volk.js';
 import { KASERNE_FENSTER, EINHEIT_SYMBOL } from './fenster-kaserne.js';
 import { MENUE_FENSTER, HILFE_FENSTER, BEGRUESSUNG_FENSTER, FORUM_FENSTER, bedienStand } from './fenster-menue.js';
 import { CHRONIK_FENSTER } from './fenster-chronik.js';
+import { EREIGNIS_FENSTER, starteEreignisAnzeige } from './ereignis.js';
 import { spieleVorgeschichte, introLaeuft } from '../intro/intro.js';
 
 const FENSTER = {
@@ -59,6 +60,7 @@ const FENSTER = {
   aufstellung: AUFSTELLUNG_FENSTER
 };
 FENSTER.chronik = CHRONIK_FENSTER;          // Chronik (KONZEPT 14.6)
+FENSTER.ereignis = EREIGNIS_FENSTER;        // Dorf-Ereignisse (KONZEPT 14.4)
 
 /* Symbole zu den Meldungs-Codes der Spiellogik */
 const MELDUNG_SYMBOL = {
@@ -87,6 +89,7 @@ export function starteHud(uiEl) {
   uiEl.appendChild(wurzel);
 
   const leisten = baueLeisten(wurzel);
+  starteEreignisAnzeige(wurzel);            // Eintrag links unter dem Senats-Ziel (KONZEPT 14.4)
   starteMeldungen(wurzel);
   const karte = baueKarte(wurzel);
   const aktionen = baueAktionen(wurzel);

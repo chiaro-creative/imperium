@@ -37,6 +37,7 @@ import { spieleVorgeschichte } from '../intro/intro.js';
 import { tonStand, setzeTon } from '../ton/ton.js';
 import { schalteEntwickler } from './entwickler.js';
 import { VETERANEN } from '../dorf/veteranen.js';
+import { EREIGNIS_REGELN } from '../daten/ereignisse.js';
 
 /* ------------------------------------------------------------------ Menü */
 
@@ -209,6 +210,7 @@ const HILFE = [
     { id: 'forum', sym: 'ausbau' },
     { id: 'muenzen', sym: 'muenzen', werte: () => ({ stufe: GEBAEUDE.muenzpraegerei?.abForum ?? 5 }) },
     { id: 'auftraege', sym: 'auftraege' },
+    { id: 'ereignisse', sym: 'einwohner', werte: () => ({ von: EREIGNIS_REGELN.abstand[0] / 600, bis: EREIGNIS_REGELN.abstand[1] / 600 }) },   // KONZEPT 14.4
     { id: 'krieg', sym: 'armee' },
     { id: 'zeit', sym: 'zeit', werte: () => ({ minuten: Math.round(ZEIT.tagSekunden / 6) / 10, tage: ZEIT.tageProJahreszeit }) },
     { id: 'schlafen', sym: 'schlafen' },

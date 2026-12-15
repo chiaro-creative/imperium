@@ -13,6 +13,7 @@ import { FORUM_MAX } from '../src/daten/forum.js';
 import { AUFTRAEGE } from '../src/daten/auftraege.js';
 import { richteWeltEin } from '../src/welt/welt.js';
 import { stand as rivaleStand } from '../src/welt/rivale.js';
+import { starte as starteEreignis } from '../src/dorf/ereignisse.js';
 import { text, hatText } from '../src/texte.js';
 import {
   HINWEISE, HINWEIS_PAUSE, naechsterHinweis, merkeHinweis, hinweisStand, hinweisGesehen, aufstiegInhalt, AUFSTIEG,
@@ -33,6 +34,7 @@ function vollesDorf() {
   erzeugeGebaeude(z, 'hafen', 24, 48, 'aktiv');
   erzeugeGebaeude(z, 'marktplatz', 30, 30, 'aktiv');
   Object.assign(z.einwohner[0], { rolle: 'soldat', einheit: 'wache', kaempfe: 5, beiname: 'Standhafte' });   // ein Veteran (KONZEPT 14.5)
+  starteEreignis(z, 'gaukler', { erzwinge: true });   // ein Besucher im Dorf (KONZEPT 14.4)
   return z;
 }
 
