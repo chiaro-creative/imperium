@@ -37,6 +37,9 @@ import { kampfschirmOffen } from './kampfschirm.js';
 import { starteHandel, wegText, handelTeil, zielInhalt, handelSig, schliesseHandel } from './handel.js';
 import { starteSpielende } from './spielende.js';
 import { hatHafen } from '../welt/welt.js';
+import { startePlaner, oeffnePlaner, schliessePlaner, spaeherTeil, spaeherSig } from './planer.js';
+import { text } from '../texte.js';
+import { WELT } from '../daten/welt.js';
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -94,6 +97,7 @@ export function starteWeltschirm(uiEl) {
   haengeEreignisseAn();
   starteHandel(uiEl);          // Handelsfenster, Meldungen zu bedrohten Tributpflichtigen (ui/handel.js)
   starteSpielende(uiEl);       // Siegbild (ui/spielende.js)
+  startePlaner(uiEl);          // Angriffsplaner (ui/planer.js)
   setInterval(takt, 250);
 
   /* Prüfen: ?pruef&welt (Karte offen), &welt=etrusker (Volk gewählt), &weltmodus=angriff|berichte */
@@ -101,6 +105,7 @@ export function starteWeltschirm(uiEl) {
   if (param.has('pruef') && param.has('welt')) setTimeout(() => {
     oeffne(param.get('welt') || null);
     if (param.get('weltmodus') === 'angriff') { const s = soldaten(spiel.z); for (const id of EINHEITEN_IDS) trupps[id] = s[id] || 0; modus = 'angriff'; }
+    else if (param.get('weltmodus') === 'planer' && gewaehlt) oeffnePlaner(gewaehlt, { nachLos: () => { modus = 'volk'; tafelSig = ''; takt(); } });
     else if (param.get('weltmodus')) modus = param.get('weltmodus');
     tafelSig = ''; takt();
   }, 300);
@@ -140,6 +145,7 @@ function oeffne(auswahl = null) {
 
 function schliesse() {
   schliesseHandel();
+  schliessePlaner();
   offen = false;
   schirm.hidden = true;
   hud.classList.remove('welt-offen');
@@ -340,7 +346,7 @@ function baueTafel(z, info, u) {
   const sol = soldaten(z);
   const sig = JSON.stringify([modus, gewaehlt, v && [v.haltung, v.herr, v.bekannt, v.staerkeVon, v.staerkeBis, v.angreifbar, v.loyalitaet], trupps, formation, sol,
     u && [u.von, Math.ceil(u.restTakte / 100)], f && [f.ziel, f.phase, Math.ceil(f.restTakte / 100)], berichtId, berichte(z).length, z.forum.stufe,
-    modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0, handelSig(z), v && [v.weg, v.reisetage]]);
+    modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0, handelSig(z), v && [v.weg, v.reisetage], v && v.bekannt ? spaeherSig(z, v) : '']);
   if (sig === tafelSig) return;
   tafelSig = sig;
   tafel.textContent = '';
@@ -399,12 +405,23 @@ function baueTafel(z, info, u) {
   if (p.ok || p.grund === 'keine-truppen' || p.grund === 'zu-wenig-soldaten') {
     const gesamt = EINHEITEN_IDS.reduce((s, id) => s + (sol[id] || 0), 0);
     if (gesamt === 0) tafel.appendChild(zeile('warn', 'Du hast keine Soldaten. Bilde in der Kaserne welche aus.'));
-    else tafel.appendChild(knopf('knopf-haupt welt-breit', TW('karte.angreifen'), 'armee', () => {
-      trupps = {}; for (const id of EINHEITEN_IDS) trupps[id] = sol[id] || 0;
-      formation = 'linie'; modus = 'angriff'; tafelSig = ''; takt();
-    }));
+    else {
+      /* Angriff: der schnelle Weg (ein Schritt, wie das Tutorial ihn zeigt) und daneben der Planer (ui/planer.js) */
+      const reihe = el('div', 'planer-tafel-knoepfe');
+      reihe.append(knopf('knopf-haupt', TW('karte.angreifen'), null, () => {
+        trupps = {}; for (const id of EINHEITEN_IDS) trupps[id] = sol[id] || 0;
+        formation = 'linie'; modus = 'angriff'; tafelSig = ''; takt();
+      }), knopf('planer-oeffnen', text('planer.knopf'), null, () => oeffnePlaner(v.id, { nachLos: () => { modus = 'volk'; tafelSig = ''; takt(); } })));
+      tafel.appendChild(reihe);
+    }
   } else {
     tafel.appendChild(zeile('warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
+  }
+  /* Späher: Knopf mit Preis und Dauer, unterwegs die Rückkehr, danach wie lange erkundet (ui/planer.js) */
+  const spaeher = spaeherTeil(z, v, 'welt-breit');
+  if (spaeher) {
+    tafel.appendChild(spaeher);
+    if (spaeher.tagName === 'BUTTON') tafel.appendChild(zeile('leise', text('planer.spaeher.wozu', { tage: WELT.spaeher.sichtTage + ' Tage' })));
   }
   const handel = handelTeil(z, v);
   if (handel) tafel.appendChild(handel);

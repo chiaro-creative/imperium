@@ -1,1 +1,160 @@
 /* Angriffsplaner. Eigene Datei, damit sich die Bereiche nicht in stil.css begegnen. */
+
+/* ---------------- Tafel des Volks: „Angreifen“ und „Angriff planen“ gleich groß nebeneinander, Späher ---------------- */
+.hud .planer-tafel-knoepfe { display: flex; gap: 6px; }
+.hud .planer-tafel-knoepfe .knopf { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 6px; font-size: 15px; }
+.hud .planer-tafel-knoepfe .knopf-text { white-space: normal; line-height: 1.15; text-align: center; }
+.hud .planer-oeffnen { background: var(--perg); }
+.hud .planer-spaeher-knopf {
+  flex-direction: column; gap: 0; min-height: 48px; padding: 3px 8px; background: var(--perg);
+}
+.hud .planer-spaeher-knopf .knopf-text { font-size: 15px; line-height: 1.2; }
+.hud .planer-spaeher-preis { font-size: 13px; line-height: 1.2; color: var(--text-leise); }
+.hud .planer-spaeher-stand { padding: 3px 8px; border-left: 4px solid var(--stein-dunkel); background: var(--perg); }
+.hud .planer-spaeher-stand.gut { border-left-color: var(--gruen); color: var(--text); }
+.hud .planer-spaeher-stand.warn { border-left-color: var(--rot); }
+
+/* ---------------- Der Planer: eigener Schirm über der Weltkarte ---------------- */
+.hud .planer {
+  position: absolute; inset: 0; z-index: 46; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(42, 26, 28, .45);
+}
+.hud .planer[hidden] { display: none; }
+.hud .planer-blatt {
+  box-sizing: border-box; width: 100%; height: 100%; max-width: 1040px; max-height: 640px;
+  display: flex; flex-direction: column; background: var(--perg);
+  animation: fenster-rein 140ms steps(4, end);
+}
+@media (min-width: 1060px) and (min-height: 660px) { .hud .planer-blatt { border: var(--rand); box-shadow: var(--schatten); } }
+
+.hud .planer-kopf {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  min-height: 44px; padding: var(--oben) 4px 0 var(--voll-links);
+  padding-right: max(4px, env(safe-area-inset-right, 0px));
+  background: var(--holz); color: var(--perg-hell);
+  border-bottom: var(--rand); box-shadow: inset 0 -2px 0 0 var(--holz-tief);
+}
+.hud .planer-titel { margin: 0; font-size: 17px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .planer-weg { font-size: 14px; color: var(--leinen); white-space: nowrap; margin-right: auto; }
+.hud .planer-zu { flex: none; }
+
+/* Drei Spalten: Lagebild | Gruppe | Vorhersage, unten rechts die Knöpfe. */
+.hud .planer-koerper {
+  --lage: clamp(150px, calc(100vh - 196px), 280px);
+  flex: 1 1 auto; min-height: 0;
+  display: grid; gap: 6px 8px;
+  grid-template-columns: var(--lage) minmax(0, 1fr) minmax(140px, min(210px, 26vw));
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 6px var(--voll-rechts) calc(env(safe-area-inset-bottom, 0px) + 6px) var(--voll-links);
+}
+@supports (height: 100dvh) { .hud .planer-koerper { --lage: clamp(150px, calc(100dvh - 196px), 280px); } }
+@media (min-height: 660px) and (min-width: 1060px) { .hud .planer-koerper { --lage: 300px; grid-template-columns: var(--lage) minmax(0, 1fr) 250px; } }
+
+/* ---- links: Lagebild ---- */
+.hud .planer-lage { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.hud .planer-karte { position: relative; width: var(--lage); height: var(--lage); flex: none; border: var(--rand); box-sizing: border-box; }
+.hud .planer-bild { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; image-rendering: pixelated; }
+.hud .planer-seite {
+  position: absolute; pointer-events: none; padding: 0 4px;
+  font-size: 13px; line-height: 17px; white-space: nowrap;
+  background: rgba(251, 246, 230, .9); color: var(--text); border: 1px solid var(--umriss);
+}
+.hud .planer-seite.s-n { top: 2px; left: 50%; transform: translateX(-50%); }
+.hud .planer-seite.s-s { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.hud .planer-seite.s-w { left: 2px; top: 13%; max-width: 66px; white-space: normal; text-align: center; }
+.hud .planer-seite.s-o { right: 2px; top: 13%; max-width: 66px; white-space: normal; text-align: center; }
+.hud .planer-seite.zu { border-color: var(--rot); box-shadow: inset 0 -3px 0 0 var(--rot); }
+.hud .planer-seite.schwach { background: var(--perg-hell); color: var(--gruen-dunkel); }
+.hud .planer-seite.stark { background: var(--perg-hell); color: var(--rot-dunkel); }
+.hud .planer-seite.gewaehlt { border-width: 2px; border-color: var(--gold-dunkel); }
+.hud .planer-hinweis { margin: 0; font-size: 13px; line-height: 1.25; }
+.hud .planer-ankunft { margin: 0; font-size: 13px; line-height: 1.25; color: var(--text-leise); }
+.hud .planer-spaeher { margin-top: auto; }
+.hud .planer-spaeher:empty { display: none; }
+.hud .planer-breit { width: 100%; }
+.hud .planer-spaeher .welt-zeile { font-size: 13px; }
+
+/* ---- Mitte: Gruppe ---- */
+.hud .planer-gruppe { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; gap: 4px; min-height: 0; min-width: 0; }
+.hud .planer-reiter { display: flex; gap: 4px; flex: none; }
+.hud .planer-reiter-knopf {
+  flex: 1 1 0; min-width: 0; min-height: 46px; padding: 2px 3px; gap: 4px; justify-content: flex-start;
+  background: var(--perg); box-shadow: none; border-bottom-width: 4px;
+}
+.hud .planer-reiter-knopf.aktiv { background: var(--tief); color: var(--perg-hell); }
+.hud .planer-reiter-knopf.leer:not(.aktiv) { background: var(--stein-hell); }
+.hud .planer-marke { flex: none; width: 7px; height: 26px; border: 1px solid var(--umriss); }
+.hud .planer-reiter-texte { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; text-align: left; }
+.hud .planer-reiter-name { font-size: 14px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hud .planer-reiter-zahl { font-size: 13px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: .85; }
+
+.hud .planer-truppen-rahmen { position: relative; flex: 1 1 auto; min-height: 46px; display: flex; flex-direction: column; }
+.hud .planer-truppen {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 2px; padding: 2px 0;
+  border-top: 1px solid var(--perg-schatten); border-bottom: 1px solid var(--perg-schatten);
+}
+.hud .planer-trupp { display: flex; align-items: center; gap: 4px; flex: none; }
+.hud .planer-trupp-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.15; }
+.hud .planer-trupp-name > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .planer-trupp-frei { font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
+.hud .planer-trupp-frei.null { color: var(--stein-dunkel); }
+.hud .planer-stufe { flex: none; width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; box-shadow: 0 2px 0 0 var(--tief); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hud .planer-trupp-zahl { flex: none; width: 30px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.hud .planer-alle { flex: none; width: 58px; min-width: 0; min-height: 44px; padding: 0 2px; font-size: 13px; background: var(--perg); box-shadow: 0 2px 0 0 var(--tief); }
+.hud .planer-stufe:disabled, .hud .planer-alle:disabled { background: var(--marmor); color: var(--stein-dunkel); box-shadow: none; border-color: var(--stein-dunkel); }
+
+.hud .planer-formen { display: flex; gap: 4px; flex: none; }
+.hud .planer-form {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 2px; background: var(--stein-hell);
+  box-shadow: none; border-bottom-width: 5px;
+}
+.hud .planer-form.passt { border-bottom-color: var(--gruen-dunkel); }
+.hud .planer-form.passt-nicht { border-bottom-color: var(--rot); }
+.hud .planer-form.aktiv { background: var(--tief); }
+.hud .planer-form-bild { width: 100%; max-width: 60px; height: auto; aspect-ratio: 120 / 76; image-rendering: pixelated; background: var(--gruen); border: 1px solid var(--umriss); }
+.hud .planer-form-satz { margin: 0; flex: none; font-size: 13px; line-height: 1.25; }
+
+/* ---- rechts: Vorhersage ---- */
+.hud .planer-vorhersage { grid-row: 1; grid-column: 3; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+.hud .planer-chance { padding: 2px 8px; font-size: 16px; line-height: 1.3; background: var(--perg-hell); border: var(--rand); border-left-width: 8px; }
+.hud .planer-chance.gut { border-left-color: var(--gruen); }
+.hud .planer-chance.offen { border-left-color: var(--gold-dunkel); }
+.hud .planer-chance.schlecht { border-left-color: var(--rot); }
+.hud .planer-vorhersage .welt-werte { gap: 4px; }
+.hud .planer-vorhersage .welt-wert-zahl { font-size: 18px; }
+.hud .planer-vorhersage .welt-wert-name { font-size: 13px; }
+.hud .planer-proviant { margin: 0; font-size: 13px; line-height: 1.25; color: var(--text-leise); }
+.hud .planer-gruende { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.hud .planer-grund { font-size: 13px; line-height: 1.25; padding-left: 6px; border-left: 4px solid var(--stein-dunkel); }
+.hud .planer-grund.gut { border-left-color: var(--gruen); }
+.hud .planer-grund.warn { border-left-color: var(--rot); color: var(--rot-dunkel); }
+.hud .planer-grund.tipp { border-left-color: var(--gold-dunkel); }
+
+/* ---- unten: Vorschlag, Absage, Losmarschieren ---- */
+.hud .planer-fuss { grid-row: 2; grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; }
+.hud .planer-vorschlag { flex: none; min-height: 46px; padding: 4px 14px; font-size: 15px; background: var(--perg-hell); }
+.hud .planer-absage { flex: 1 1 auto; margin: 0; min-width: 0; font-size: 13px; line-height: 1.25; color: var(--rot-dunkel); text-align: right; }
+.hud .planer-absage[hidden] { display: block; visibility: hidden; }
+.hud .planer-los { flex: none; margin-left: auto; min-height: 46px; padding: 4px 14px 4px 8px; font-size: 16px; }
+.hud .planer-los:disabled { background: var(--marmor); color: var(--stein-tief); box-shadow: none; border-color: var(--stein-dunkel); }
+.hud .planer-los:disabled .knopf-text { color: var(--stein-tief); }
+.hud .planer-los:disabled .sym { opacity: .45; }
+
+/* „mehr ▾“: die Truppenliste hat unten noch Zeilen */
+.hud .planer-mehr {
+  position: absolute; left: 0; bottom: 2px; min-height: 30px; min-width: 0; padding: 0 10px;
+  font-size: 13px; background: var(--holz); color: var(--perg-hell); box-shadow: none;
+}
+.hud .planer-mehr::after { content: ''; position: absolute; inset: -8px -4px; }
+.hud .planer-mehr[hidden] { display: none; }
+
+/* kleines Handy: Truppenzeilen und Reiter enger */
+@media (max-width: 720px) {
+  .hud .planer-reiter-name { font-size: 13px; }
+  .hud .planer-trupp { gap: 3px; }
+  .hud .planer-trupp-name { font-size: 13px; }
+  .hud .planer-trupp-zahl { width: 26px; }
+  .hud .planer-alle { width: 50px; }
+}
