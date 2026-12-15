@@ -24,6 +24,7 @@ export const TEXTE_ABWESENHEIT = {
   'abw.zugezogen-1': 'Ein neuer Einwohner ist zugezogen.',
   'abw.tribut': 'Tribut: {liste}',
   'abw.wartet': 'Deine Armee steht vor der Siedlung der {volk} und wartet auf dich.',
+  'abw.essen-aus': 'Das Essen ist aus. Sorge zuerst für Brot oder Fisch.',
   'abw.heim': 'Deine Armee ist heimgekehrt.',
   'abw.spaeher': 'Dein Späher ist zurück.',
   'abw.gerodet': 'Neues Land ist gerodet.',

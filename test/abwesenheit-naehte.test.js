@@ -79,3 +79,16 @@ test('Abwesenheit: kein Besuch kommt, ein offener läuft nicht ab', () => {
   assert.ok(offenesEreignis(z2), 'der Besuch wartet auf den Spieler');
   assert.equal(ereignisStand(z2).offen.rest, rest);
 });
+
+test('Abwesenheit: geht das Essen aus, steht es im Fenster gleich nach der Dauer', () => {
+  const z = dorf();
+  for (const w of ['brot', 'fisch', 'weizen', 'mehl']) if (z.lager[w] !== undefined) z.lager[w] = 0;
+  z.gebaeude = z.gebaeude.filter(g => !['weizenfeld', 'feld', 'muehle', 'baeckerei', 'fischer', 'hafen'].includes(g.typ));
+  const r = holeNach(z, 7200);
+  assert.ok(r.zeilen.length <= 6);
+  assert.ok(r.zeilen.some(s => s.startsWith('Das Essen ist aus')), r.zeilen.join(' | '));
+  assert.equal(r.nennenswert, true, 'dann kommt das Fenster auf jeden Fall');
+  const satt = dorf();
+  satt.lager.brot = 500;
+  assert.ok(!holeNach(satt, 600).zeilen.some(s => s.startsWith('Das Essen ist aus')));
+});

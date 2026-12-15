@@ -25,6 +25,7 @@ import { WAREN } from '../daten/waren.js';
 import { EINHEITEN } from '../daten/einheiten.js';
 import { volkDef } from '../daten/voelker.js';
 import { text } from '../texte.js';
+import { menge } from '../dorf/lager.js';
 
 /** Die Zahlen (KONZEPT 14.7). */
 export const ABWESENHEIT = {
@@ -187,6 +188,7 @@ export function beginneNachholen(z, sekundenWeg) {
       teile.hergestellt = hergestellt;
       const f = z.welt && z.welt.feldzug;
       teile.wartet = obj(f) && f.phase === 'hin' && z.zeit.takt >= f.ankunft ? f.ziel : null;
+      teile.essenAus = ['brot', 'fisch', 'weizen'].every(w => menge(z, w) < 1);   // nichts mehr zu essen: der Spieler soll es gleich sehen
       fertig = { takte: gemacht, ...zeilenAus(teile, gemacht), teile };
       bus.melde('abwesenheit', { takte: fertig.takte, zeilen: fertig.zeilen.slice() });
       return fertig;
@@ -233,6 +235,7 @@ function zeilenAus(t, takte) {
   for (const typ in t.ausgebaut) gebaut.push(text('abw.ausgebaut', { name: anzahl(t.ausgebaut[typ], GEBAEUDE[typ]?.name || typ) }));
   if (t.forum) gebaut.push(text('abw.forum', { stufe: t.forum }));
   if (t.wartet) kandidaten.push(['armee', text('abw.wartet', { volk: volkDef(t.wartet)?.name || t.wartet })]);
+  if (t.essenAus) kandidaten.push(['brot', text('abw.essen-aus')]);
   if (gebaut.length) kandidaten.push(['hammer', text('abw.gebaut', { liste: liste(gebaut) })]);
   const her = t.hergestellt || {}, summe = Object.values(her).reduce((a, b) => a + b, 0);
   if (summe >= A.hergestelltAb) {
