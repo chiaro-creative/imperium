@@ -1195,6 +1195,7 @@ function dorfKopie(vorlage) {
   z.fallen = alle.filter(g => g.typ === 'fallen');
   z.wege = { ...(vorlage.wege || {}) };
   z.forum = { ...(vorlage.forum || { stufe: 1 }) };
+  if (vorlage.rodung) z.rodung = JSON.parse(JSON.stringify(vorlage.rodung));   // gerodetes Land gehört zum Feld
   if (vorlage.zeit) z.zeit = { ...vorlage.zeit };
   if (vorlage.lager) z.lager = { ...vorlage.lager };
   if (vorlage.zufriedenheit) z.zufriedenheit = { ...vorlage.zufriedenheit };

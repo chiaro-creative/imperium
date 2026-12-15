@@ -24,6 +24,8 @@ import { warenNamenText } from './format.js';
 import { gegenText, EINHEIT_SYMBOL } from './fenster-kaserne.js';
 import { aufstiegInhalt, forumSpanne } from './hinweise.js';
 import { hatText } from '../texte.js';
+import { RODUNG } from '../daten/rodung.js';
+import { rodungsKosten } from '../dorf/rodung.js';
 import { zeige } from './kamera.js';
 import { setzeUi } from './uizustand.js';
 import { text } from '../texte.js';
@@ -215,6 +217,7 @@ const HILFE = [
     { id: 'werkzeug', sym: 'werkzeug', ab: AB4, werte: () => ({ prozent: Math.round(REGELN.werkzeugBonus * 100), tage: Math.round(REGELN.werkzeugTakte / TAKTE_PRO_TAG * 10) / 10 }) },
     { id: 'luxus', sym: 'kaese', ab: AB4, werte: () => ({ waren: warenNamenText(VOLK.luxus.waren), max: VOLK.luxus.hoechstens }), mehr: () => warenReihe(VOLK.luxus.waren) },
     { id: 'hafen', sym: 'fisch', ab: GEBAEUDE.hafen?.abForum ?? AB4 },
+    { id: 'rodung', sym: 'holz', ab: RODUNG.abForum, werte: () => ({ stufe: RODUNG.abForum, muenzen: rodungsKosten(1).muenzen, werkzeug: rodungsKosten(1).werkzeug }) },
     { id: 'handel', sym: 'muenzen', ab: GEBAEUDE.marktplatz?.abForum ?? 2 },
     { id: 'einheiten', sym: 'armee', ab: 2, mehr: () => einheitenListe() },
     { id: 'spaeher', sym: 'weltkarte', ab: WELT.feldzug.abForum, werte: () => ({ tage: WELT.spaeher.sichtTage,

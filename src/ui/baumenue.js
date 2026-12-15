@@ -16,6 +16,7 @@ import { warenText, uhrText, warenName } from './format.js';
 import { kette } from '../daten/ketten.js';
 import { melde } from './meldungen.js';
 import { tutorialErlaubt } from './tutorial-haken.js';
+import { rodungsKarte } from './rodung.js';
 
 let letzterReiter = null;
 
@@ -63,10 +64,10 @@ export const BAUMENUE = {
       reiter.appendChild(r);
     }
 
-    let karten = [];
+    let karten = [], rodung = null;
     function zeigeGruppe() {
       raster.textContent = '';
-      karten = [];
+      karten = []; rodung = null;
       for (const id in reiterKnoepfe) {
         setzeKlasse(reiterKnoepfe[id], 'aktiv', id === aktiv);
         reiterKnoepfe[id].setAttribute('aria-selected', id === aktiv);
@@ -101,6 +102,8 @@ export const BAUMENUE = {
         raster.appendChild(karte);
         karten.push({ typ, karte, k, schild, schloss });
       }
+      /* Land roden (ui/rodung.js): letzte Karte im Reiter Zentrum */
+      if (aktiv === 'zentrum') { rodung = rodungsKarte(); raster.appendChild(rodung.karte); }
       aktualisiere(spiel.z);
       inhalt.scrollLeft = 0;
       reiterKnoepfe[aktiv]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -120,6 +123,7 @@ export const BAUMENUE = {
     }
 
     function aktualisiere(z) {
+      rodung?.aktualisiere(z);
       const wunschJetzt = senatTyp(z);
       for (const k of karten) {
         const def = GEBAEUDE[k.typ];

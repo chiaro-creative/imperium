@@ -13,7 +13,7 @@ import { bus } from '../kern/bus.js';
 import { erzeugeGebaeude, geaendert, gebaeudeNachId } from '../kern/zustand.js';
 import { imBaufeld, gebaeudeAuf, hatWeg } from '../kern/raster.js';
 import { fehlt, nimm, gib } from './lager.js';
-import { pruefeFestenPlatz, legeFesteStrasse, raeumeFesteStrasse, istFesteStrasse } from './hafen.js';
+import { pruefeFestenPlatz, legeFesteStrasse, raeumeFesteStrasse, istFesteStrasse, festerPlatzAuf } from './hafen.js';
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 
@@ -31,6 +31,8 @@ function pruefeFlaeche(z, def, x, y, eigenes = null) {
   let belegt = false;
   for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
     if (!imBaufeld(z, x + dx, y + dy)) return 'ausserhalb';
+    const fest = festerPlatzAuf(x + dx, y + dy);                 // Platz des Hafens im gerodeten Süden
+    if (fest && GEBAEUDE[fest] !== def) return 'hafen-platz';
     const g = gebaeudeAuf(z, x + dx, y + dy);
     if (g && g !== eigenes) belegt = true;
   }

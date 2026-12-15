@@ -9,11 +9,13 @@ import { taktWelt } from '../welt/welt.js';
 import { taktEinwohner } from '../dorf/einwohner.js';
 import { taktZufriedenheit } from '../dorf/zufriedenheit.js';
 import { taktAuftraege } from '../dorf/auftraege.js';
+import { taktRodung } from '../dorf/rodung.js';
 
 /** Genau ein Takt (1/10 Sekunde Spielzeit). Reihenfolge ist fest. */
 export function spielTakt(z) {
   taktZeit(z);
   taktBauen(z);
+  taktRodung(z);
   taktProduktion(z);
   taktMilitaer(z);
   taktWelt(z);

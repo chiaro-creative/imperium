@@ -7,6 +7,7 @@ import { KACHEL } from '../src/kern/konstanten.js';
 import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
 import { gebaeudeAuf } from '../src/kern/raster.js';
 import { legeFesteStrasse } from '../src/dorf/hafen.js';
+import { rode } from '../src/dorf/rodung.js';
 
 export const SZENEN = {
   /* Ein gewachsenes Dorf, wie es ein Spieler nach gut einer Stunde haben könnte: Forum 3, rund 40 Einwohner,
@@ -114,6 +115,19 @@ export const SZENEN = {
   hafen4(z) { hafenSzene(z, 4, 'aktiv'); },
   hafenbau(z) { hafenSzene(z, 4, 'bau'); },
   hafen8(z) { hafenSzene(z, 8, 'aktiv'); },
+  /* Land roden (dorf/rodung.js): roden = Forum 4 mit Hafen, genug Münzen und Werkzeug, noch nichts gerodet;
+     rodungarbeit = dazu läuft im Norden die erste Rodung, knapp zur Hälfte; gerodet = Norden 1, Westen 2, Süden 4 Streifen
+     (bis ans Ufer, der Platz des Hafens liegt im Feld). Kamera z. B. &x=26&y=10&zoom=2 oder &x=26&y=46&zoom=2. */
+  roden(z) { hafenSzene(z, 4, 'aktiv'); Object.assign(z.lager, { muenzen: 2000, werkzeug: 40 }); },
+  rodungarbeit(z) {
+    hafenSzene(z, 4, 'aktiv'); Object.assign(z.lager, { muenzen: 2000, werkzeug: 40 });
+    rode(z, 'norden'); z.rodung.laeuft.start -= Math.round(z.rodung.laeuft.dauer * 0.45);
+  },
+  gerodet(z) {
+    hafenSzene(z, 4, 'aktiv'); Object.assign(z.lager, { muenzen: 2000, werkzeug: 40 });
+    z.rodung = { norden: 1, osten: 0, sueden: 4, westen: 2, zahl: 7, laeuft: null };
+    geaendert(z);
+  },
 
   /* Betriebe ab Forum 4 (Grafik Gruppe E): Forum 8, die sechs neuen Werkstätten in Stufe 1–3 neben Bäckerei und
      Schmied, vier Weiden (Rinder, Schafe, Pferde, Milch), Häuser in Stufe 3, volles Lager, 40 Einwohner.

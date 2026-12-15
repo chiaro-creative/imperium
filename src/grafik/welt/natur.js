@@ -14,6 +14,11 @@ export const WELT = KARTE * KACHEL;      // Kantenlänge der Karte in Weltpixeln
 const ZELLE = 16;                        // Abstand der möglichen Plätze
 export const FERN_AB = 6.3;              // ab so vielen Kacheln Abstand wird der Wald fest in den Boden gemalt
 
+/** Ein Feld in Kacheln ({ x0, y0, x1, y1 } einschließlich, wie kern/raster.js: baufeld) in Weltpixeln. */
+export function feldInPixeln(f) {
+  return { x0: f.x0 * KACHEL, y0: f.y0 * KACHEL, x1: (f.x1 + 1) * KACHEL, y1: (f.y1 + 1) * KACHEL };
+}
+
 /** Das Baufeld einer Forum-Stufe in Weltpixeln: { x0, y0, x1, y1 } – x1, y1 liegen schon außerhalb. */
 export function feldPixel(stufe) {
   const g = feldGroesse(stufe) * KACHEL, x0 = (WELT - g) / 2;
@@ -66,9 +71,11 @@ const KRONE_HALB = 28, KRONE_HOCH = 66;
     fern: dichter Wald weit draußen, wird einmal in den Boden gemalt
     Jedes Ding: { x, y, typ, v } – x, y = Fußpunkt in Weltpixeln, v = Spielart des Bildes.
     Am Fluss weicht die Natur (fluss.js: amFluss); lichtung = true (ein Hafen steht oder wird gebaut): auch um den
-    Hafen und seine Straße steht nichts. */
+    Hafen und seine Straße steht nichts.
+    stufe = Forum-Stufe (Feld ohne Rodung) oder gleich das Feld in Weltpixeln { x0, y0, x1, y1 } (gerodetes Land ist
+    ein Rechteck, dorf/rodung.js; Umrechnung mit feldInPixeln). */
 export function naturPlan(stufe, lichtung = false) {
-  const f = feldPixel(stufe);
+  const f = typeof stufe === 'object' && stufe ? stufe : feldPixel(stufe);
   const nah = [], fern = [];
   const n = WELT / ZELLE;
   for (let zy = 0; zy < n; zy++) for (let zx = 0; zx < n; zx++) {
@@ -113,14 +120,12 @@ export function naturPlan(stufe, lichtung = false) {
   const stein = (x, y, typ) => {
     const sy = feldwegY(x), sx = feldwegX(y);
     if ((sy !== null && Math.abs(y - sy) < 16) || (sx !== null && Math.abs(x - sx) < 16)) return;
-    if (lichtung && inHafenLichtung(x, y)) return;
+    if ((lichtung && inHafenLichtung(x, y)) || amFluss(x, y)) return;     // gerodet bis ans Ufer: kein Stein im Fluss
     nah.push({ x, y, typ, v: 0 });
   };
   const schritt = 4 * KACHEL;
-  for (let p = f.x0 + schritt; p < f.x1; p += schritt) {
-    stein(p, f.y0 - 2, 'grenzstein'); stein(p, f.y1 + 8, 'grenzstein');
-    stein(f.x0 - 5, p + 4, 'grenzstein'); stein(f.x1 + 4, p + 4, 'grenzstein');
-  }
+  for (let p = f.x0 + schritt; p < f.x1; p += schritt) { stein(p, f.y0 - 2, 'grenzstein'); stein(p, f.y1 + 8, 'grenzstein'); }
+  for (let p = f.y0 + schritt; p < f.y1; p += schritt) { stein(f.x0 - 5, p + 4, 'grenzstein'); stein(f.x1 + 4, p + 4, 'grenzstein'); }
   stein(f.x0 - 5, f.y0 - 1, 'eckstein'); stein(f.x1 + 4, f.y0 - 1, 'eckstein');
   stein(f.x0 - 5, f.y1 + 9, 'eckstein'); stein(f.x1 + 4, f.y1 + 9, 'eckstein');
 

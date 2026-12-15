@@ -1,0 +1,68 @@
+/* Land roden (ui/rodung.js): Schilder an den Seiten des Felds und die Leiste unten im Modus 'roden'.
+   Gleiche Sprache wie die Bauleiste (ui/bau.css): Pergament, dunkler Umriss, harte Schatten, keine Verläufe.
+   Tippflächen mindestens 44 × 44 Punkte, Schrift mindestens 13 px. */
+
+/* ---------- Karte im Baumenü ---------- */
+.hud .rodung-karte .rodung-bild { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.hud .rodung-kosten { display: block; padding: 0 8px; }
+.hud .rodung-kosten .kosten { padding: 0; }
+
+/* ---------- Schilder an den Seiten ---------- */
+.rodung-schild {
+  position: absolute; left: 0; top: 0; z-index: 13;
+  display: none; flex-direction: column; align-items: flex-start; gap: 1px;
+  min-width: 96px; min-height: 44px; padding: 4px 8px 5px;
+  background: #ede0c6; color: #2a1a1c;
+  border: 2px solid #3b2424; border-radius: 0; box-shadow: 0 3px 0 #3b2424;
+  font: 400 14px/1.2 system-ui, -apple-system, sans-serif; text-align: left; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.rodung-schild.an { display: flex; }
+.rodung-schild-kopf { font-size: 15px; }
+.rodung-schild-flaeche { font-size: 13px; color: #55321f; }
+.rodung-schild-kosten .kosten { display: inline-flex; gap: 8px; padding: 0; }
+.rodung-schild-kosten .kosten-teil { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; }
+.rodung-schild-kosten .kosten-teil img { width: 16px; height: 16px; image-rendering: pixelated; }
+.rodung-schild .kosten-teil.fehlt { color: #b8302c; text-decoration: underline 2px; text-underline-offset: 3px; }
+.rodung-schild.gewaehlt { background: #e9bd4c; border-color: #3b2424; }
+.rodung-schild.gewaehlt .rodung-schild-flaeche { color: #2a1a1c; }
+.rodung-schild.voll { background: #b9ae9b; color: #4a4038; box-shadow: 0 3px 0 #8c8070; border-color: #8c8070; min-height: 44px; }
+.rodung-schild.voll .rodung-schild-flaeche { color: #4a4038; }
+.rodung-schild:active { transform: none; }
+.rodung-schild:focus-visible { outline: 3px solid #e9bd4c; outline-offset: 1px; }
+
+/* ---------- Leiste unten ---------- */
+.rodung-leiste {
+  position: absolute; z-index: 14;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  width: max-content; max-width: calc(100% - 16px); box-sizing: border-box;
+  padding: 4px 4px 4px 10px;
+  background: #ede0c6; color: #2a1a1c;
+  border: 2px solid #3b2424; box-shadow: 0 3px 0 #3b2424;
+  font: 400 15px/1.25 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums;
+  pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  display: none;
+}
+.rodung-leiste.an { display: block; }
+.rodung-leiste-kopf { display: flex; align-items: center; gap: 10px; }
+.rodung-leiste-titel { display: flex; flex-direction: column; min-width: 0; }
+.rodung-leiste-name { font-size: 15px; white-space: nowrap; }
+.rodung-leiste-lage { font-size: 13px; color: #55321f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.rodung-leiste-kosten .kosten { display: inline-flex; gap: 8px; padding: 0; }
+.rodung-leiste-kosten .kosten-teil { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; white-space: nowrap; }
+.rodung-leiste-kosten .kosten-teil img { width: 16px; height: 16px; image-rendering: pixelated; }
+.rodung-leiste-kosten .kosten-teil.fehlt { color: #b8302c; text-decoration: underline 2px; text-underline-offset: 3px; }
+.rodung-leiste-kosten:empty { display: none; }
+.rodung-leiste .bl-knopf { min-height: 44px; flex: none; }
+.rodung-leiste .rodung-nein { background: #e2d8c4; }
+.rodung-leiste .rodung-ja.aus { background: #b9ae9b; color: #655a50; box-shadow: 0 3px 0 #8c8070; border-color: #8c8070; }
+.rodung-leiste .rodung-ja.aus img { opacity: .5; }
+
+/* Kleine Handys: Abbrechen nur als Zeichen */
+@media (max-width: 700px) {
+  .rodung-leiste .rodung-nein span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rodung-leiste-lage { max-width: 220px; }
+}
