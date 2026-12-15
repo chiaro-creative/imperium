@@ -109,7 +109,7 @@ export const GEBAEUDE = {
 
   /* ---------- Wohnen ---------- */
   haus: {
-    name: 'Haus', gruppe: 'wohnen', b: 3, t: 3, abForum: 1, kosten: { holz: 20, stein: 10 }, bauzeit: 500,
+    name: 'Haus', gruppe: 'wohnen', b: 3, t: 3, abForum: 1, kosten: { holz: 10, stein: 20 }, bauzeit: 250,
     wohnplaetze: [4, 6, 8], stufen: [
       { kosten: { bretter: 20, ziegel: 15, muenzen: 10 }, bauzeit: 600, abForum: 2 },
       { kosten: { quader: 20, ziegel: 20, toga: 5 }, bauzeit: 800, abForum: 7 }      // KONZEPT 13.1: Stufe 3 ab Forum 7, kostet Toga
@@ -123,12 +123,12 @@ export const GEBAEUDE = {
     feld: { ware: 'weizen', ertrag: 48, saeenIn: [0, 1], reifNach: 9600 }
   },
   holzfaeller: {
-    name: 'Holzfäller', gruppe: 'rohstoffe', b: 2, t: 2, abForum: 1, kosten: {}, bauzeit: 300,   // kostet nichts: siehe „Keine Sackgasse“ oben
+    name: 'Holzfäller', gruppe: 'rohstoffe', b: 2, t: 2, abForum: 1, kosten: {}, bauzeit: 150,   // kostet nichts: siehe „Keine Sackgasse“ oben
     arbeitsplaetze: 1, rezepte: [{ rein: {}, raus: { holz: 4 }, takte: 200 }],
     stufen: werkStufen()
   },
   steinbruch: {
-    name: 'Steinbruch', gruppe: 'rohstoffe', b: 3, t: 2, abForum: 1, kosten: { holz: 20 }, bauzeit: 400,
+    name: 'Steinbruch', gruppe: 'rohstoffe', b: 3, t: 2, abForum: 1, kosten: { holz: 20 }, bauzeit: 200,
     arbeitsplaetze: 1, rezepte: [{ rein: {}, raus: { stein: 3 }, takte: 200 }],
     stufen: werkStufen()
   },
@@ -177,17 +177,17 @@ export const GEBAEUDE = {
 
   /* ---------- Handwerk ---------- */
   muehle: {
-    name: 'Mühle', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 20, stein: 15 }, bauzeit: 400,
+    name: 'Mühle', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 20, stein: 15 }, bauzeit: 200,
     arbeitsplaetze: 1, rezepte: [{ rein: { weizen: 2 }, raus: { mehl: 2 }, takte: 150 }],
     stufen: werkStufen()
   },
   baeckerei: {
-    name: 'Bäckerei', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 15, stein: 20 }, bauzeit: 400,
+    name: 'Bäckerei', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 15, stein: 20 }, bauzeit: 200,
     arbeitsplaetze: 1, vorrang: 1, rezepte: [{ rein: { mehl: 2, holz: 1 }, raus: { brot: 3 }, takte: 200 }],
     stufen: werkStufen()
   },
   saegewerk: {
-    name: 'Sägewerk', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 25 }, bauzeit: 400,
+    name: 'Sägewerk', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 25 }, bauzeit: 200,
     arbeitsplaetze: 1, rezepte: [{ rein: { holz: 2 }, raus: { bretter: 2 }, takte: 300 }],
     stufen: werkStufen()
   },
@@ -275,7 +275,7 @@ export const GEBAEUDE = {
 
   /* ---------- Vergnügen ---------- */
   taverne: {
-    name: 'Taverne', gruppe: 'vergnuegen', b: 2, t: 2, abForum: 1, kosten: { holz: 25, stein: 10 }, bauzeit: 500,
+    name: 'Taverne', gruppe: 'vergnuegen', b: 2, t: 2, abForum: 1, kosten: { holz: 25, stein: 10 }, bauzeit: 250,
     arbeitsplaetze: 1, vergnuegen: { wert: 60, radius: 10 },
     stufen: [                                     // mehr Gäste: stärker und weiter; mit dem Forum (20) reicht Stufe 3 allein für 100
       { kosten: { bretter: 25, ziegel: 15 }, bauzeit: 500, abForum: 2, vergnuegen: { wert: 70, radius: 12 } },

@@ -22,7 +22,7 @@
 export const SPIELER = { id: 'rom', name: 'Dein Dorf', region: 'Latium', ort: { lon: 12.5, lat: 41.9 } };
 
 export const VOELKER = [
-  { id: 'etrusker', name: 'Etrusker', region: 'Mittelitalien', ort: { lon: 11.3, lat: 43.3 }, staerke: 12,
+  { id: 'etrusker', name: 'Etrusker', region: 'Mittelitalien', ort: { lon: 11.3, lat: 43.3 }, staerke: 14,
     eigenheit: 'Direkte Nachbarn in befestigten Hügelstädten – sie haben Vicus Albus niedergebrannt.',
     tribut: { weizen: 20, ton: 10, muenzen: 5 }, nachbarn: ['rom', 'roemer', 'gallier', 'illyrer'],
     merkmale: ['mauern'], haltung: 'feindlich' },

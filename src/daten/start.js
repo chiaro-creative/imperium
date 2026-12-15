@@ -15,5 +15,5 @@ export const START = {
      siehe daten/gebaeude.js) und lassen etwas für Taverne und erste Straßen übrig – der erste Spieltag soll
      voller Bauen sein, nicht voller Warten. Weizen und Brot tragen das Dorf bis zur ersten Ernte am 5. Tag.
      Bretter gibt es erst aus dem eigenen Sägewerk. */
-  lager: { weizen: 30, brot: 40, holz: 130, stein: 60, muenzen: 20 }
+  lager: { weizen: 30, brot: 40, holz: 130, stein: 70, muenzen: 20 }
 };
