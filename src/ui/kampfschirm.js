@@ -14,21 +14,34 @@
            &reserve=3&gegner=14&kampftempo=1
            Gruppen und Seiten: &vorhut=4 (so viele Einheiten in die Vorhut) &vseite=n &seite=w (Hauptheer) &rseite=w
            &vform=linie &rform=linie
-           window.kampf = { stand(), angriff(), reserve(), rueckzug(), ereignis(code), szene(), springe(gruppe), ziehe(dx, dy) } */
+           window.kampf = { stand(), angriff(), reserve(), rueckzug(), ereignis(code), szene(), springe(gruppe), ziehe(dx, dy) }
+
+   Überfall auf das eigene Dorf (KONZEPT 13.6): Kommt ein Überfall an ('ueberfall-angekommen') und ist der Schirm frei
+   und die Seite zu sehen, übernimmt er auch diesen Kampf. Weltkarte, Bau-Modus und Fenster gehen vorher zu. Dieselbe
+   Szene zeigt dann das eigene Dorf, die Rollen sind getauscht („Dorf“ gegen das Volk). Statt Rückzug und Reserve gibt
+   es „In die Häuser“ (links, zweimal tippen) und „Alle an die Mauer“ (rechts). Ergebnis: gehalten oder geplündert, was
+   fehlt, was beschädigt ist, wer gefallen ist, was die Befehle gekostet haben.
+   Prüfen: ?pruef&szene=voll&ueberfall=gallier&ring=zu|stein|offen|kein&soldaten=6&bogen=2&gegner=24&richtung=westen
+           &tuerme=2&ballisten=1&fallen=3&kampftempo=1 – window.kampf.mauer() / haeuser() / verteidigen() */
 
 import { spiel } from '../kern/aktuell.js';
 import { bus } from '../kern/bus.js';
-import { erzeugeEinwohner } from '../kern/zustand.js';
+import { erzeugeEinwohner, geaendert, erzeugeGebaeude } from '../kern/zustand.js';
 import { KACHEL } from '../kern/konstanten.js';
 import { EINHEITEN, leuteJe } from '../daten/einheiten.js';
 import { WELT, FORMATIONEN } from '../daten/welt.js';
 import { VOELKER } from '../daten/voelker.js';
-import { beginneGefecht, beendeGefecht, schickeArmee, zugewandteSeite, istAngreifbar } from '../welt/welt.js';
-import { gefechtRunde, sendeReserve, zieheZurueck, soldatenIn, leuteIn, reserveAus } from '../welt/kampf.js';
+import { beginneGefecht, beendeGefecht, schickeArmee, zugewandteSeite, istAngreifbar, beginneUeberfall, beendeUeberfall } from '../welt/welt.js';
+import { gefechtRunde, sendeReserve, zieheZurueck, soldatenIn, leuteIn, reserveAus, rufeMiliz, inDieHaeuser, kannMiliz } from '../welt/kampf.js';
+import { richtungVon } from '../daten/voelker.js';
+import { GEBAEUDE } from '../daten/gebaeude.js';
+import { text, hatText } from '../texte.js';
+import { ui, setzeUi, beendeModus } from './uizustand.js';
+import { tutorialHaken } from './tutorial-haken.js';
 import { textWelt } from '../welt/texte-welt.js';
 import {
   neueSzene, szeneStart, szeneSoll, szeneReserve, szeneEreignis, szeneEnde, szeneSchritt, zeichneSzene, szeneStand,
-  szeneZiehe, szeneSpringe, szeneZoom, szeneFrontSichtbar
+  szeneZiehe, szeneSpringe, szeneZoom, szeneFrontSichtbar, szeneMiliz
 } from '../grafik/kampfszene.js';
 import { el, knopf, setzeText, setzeKlasse } from './dom.js';
 import { warenText } from './format.js';
@@ -37,10 +50,11 @@ const TW = textWelt;
 const RUNDE_S = 10;          // Sekunden je Runde
 const ANLAUF_S = 1.6;        // nach „Angriff“: so lange laufen die Reihen aufeinander zu
 const FINALE_S = 3.4;        // nach dem Ende: Flucht oder Sturm, dann das Ergebnis
+const FINALE_PLUENDERN_S = 5.5;   // Überfall verloren: Zeit für Plünderer mit Säcken und die ersten Flammen
 const NAMEN = ['vorhut', 'haupt', 'reserve'];
 
 let schirm = null, leinwand = null, hudEl = null;
-let kopf, balkenE, balkenG, zahlE, zahlG, nameG, rundeEl, markenEl, ereignisEl, knopfReserve, knopfRueckzug, karte, sprungEl, sprungV, sprungH;
+let kopf, balkenE, balkenG, zahlE, zahlG, nameE, nameG, rundeEl, markenEl, ereignisEl, knopfReserve, knopfRueckzug, karte, sprungEl, sprungV, sprungH;
 let marken = {};
 let K = null;                // laufender Kampf: { G, S, phase, zeit, rundeZeit, vorE, vorG, … }
 let letzte = 0, zeit = 0, tempo = 1, ereignisBis = 0, sicherBis = 0, zug = null;
@@ -62,7 +76,7 @@ export function starteKampfschirm(uiEl) {
     return { s, n, z, f };
   };
   const e = seite('eigen', TW('kampf.du')), g = seite('gegner', '');
-  balkenE = e.f; zahlE = e.z; balkenG = g.f; zahlG = g.z; nameG = g.n;
+  balkenE = e.f; zahlE = e.z; balkenG = g.f; zahlG = g.z; nameE = e.n; nameG = g.n;
   rundeEl = el('div', 'kampf-runde', '');
   kopf.append(e.s, rundeEl, g.s);
   markenEl = el('div', 'kampf-marken');
@@ -106,6 +120,8 @@ export function starteKampfschirm(uiEl) {
 
   /* Die Armee steht vor der Siedlung: übernehmen und zusehen */
   bus.an('feldzug-angekommen', d => { d.uebernimm(); setTimeout(oeffne, 0); });
+  /* Ein Überfall kommt an: zusehen, wenn der Schirm frei ist und jemand die Seite sieht – sonst kämpft das Dorf allein */
+  bus.an('ueberfall-angekommen', d => { if (K || document.hidden) return; d.uebernimm(); setTimeout(oeffne, 0); });
   bus.an('spiel-geladen', () => { schliesse(); setTimeout(oeffne, 0); });
   setTimeout(oeffne, 0);                     // Spielstand mitten im Kampf geladen
 
@@ -118,10 +134,13 @@ export function starteKampfschirm(uiEl) {
         gruppen: gruppenStand(), sprung: !sprungEl.hidden
       } : null,
       angriff: beginneAngriff, reserve: tippeReserve, rueckzug: () => { sicherBis = Infinity; tippeRueckzug(); },
+      verteidigen: beginneAngriff, mauer: tippeReserve, haeuser: () => { sicherBis = Infinity; tippeRueckzug(); },
+      art: () => K && K.art, bericht: () => K && K.bericht,
       ereignis: code => K && szeneEreignis(K.S, code), szene: () => K && K.S,
       springe, ziehe: (dx, dy) => K && szeneZiehe(K.S, dx, dy)
     };
     if (param.has('kampf')) setTimeout(() => pruefKampf(param), 200);
+    else if (param.has('ueberfall')) setTimeout(() => pruefUeberfall(param), 200);
   }
 }
 
@@ -171,9 +190,9 @@ function oeffne() {
   const z = spiel.z;
   if (K || !z || !schirm) return;
   const G = beginneGefecht(z);
-  if (!G) return;
+  if (!G) { const U = beginneUeberfall(z); if (U) oeffneUeberfall(z, U); return; }
   const S = neueSzene(z, G.lage, z.welt?.feldzug?.kampfSaat || 1);
-  K = { G, S, phase: 'vor', zeit: 0, rundeZeit: 0, vorE: G.e, vorG: G.g, bericht: null, reserveGerufen: false, reserveDa: false };
+  K = { art: 'feldzug', G, S, phase: 'vor', zeit: 0, rundeZeit: 0, vorE: G.e, vorG: G.g, bericht: null, reserveGerufen: false, reserveDa: false };
   schirm.hidden = false;
   hudEl.classList.add('kampf-offen');
   setzeText(nameG, G.lage.name);
@@ -191,11 +210,19 @@ function oeffne() {
 
 function schliesse() {
   if (!K) return;
+  const war = K;
   K = null; zug = null;
   schirm.hidden = true;
   hudEl.classList.remove('kampf-offen');
   karte.replaceChildren();
   markenEl.replaceChildren(); marken = {};
+  if (war.art === 'ueberfall') {
+    schirm.classList.remove('ueberfall');
+    setzeText(nameE, TW('kampf.du'));
+    /* das Bericht-Fenster, das die Weltkarte zum Überfall geöffnet hat, steht schon hier auf der Karte */
+    if (ui.menue === 'bericht' && (!war.bericht || ui.bericht === war.bericht.id)) setzeUi({ menue: null });
+  }
+  setTimeout(oeffne, 0);                     // wartet noch ein Kampf (z. B. ein Feldzug kam während des Überfalls an)?
 }
 
 const MEHRZAHL = Object.fromEntries(Object.entries(EINHEITEN).map(([id, def]) => [id, def.mehrzahl || def.name]));
@@ -234,6 +261,7 @@ function zeigeVorKarte() {
 }
 
 function beginneAngriff() {
+  if (K && K.art === 'ueberfall') { beginneVerteidigung(); return; }
   if (!K || K.phase !== 'vor') return;
   K.phase = 'anlauf'; K.zeit = 0;
   karte.hidden = true;
@@ -258,6 +286,7 @@ function springe(gruppe) {
 /* ------------------------------------------------------------------ Die zwei Befehle */
 
 function tippeReserve() {
+  if (K && K.art === 'ueberfall') { tippeMauer(); return; }
   if (!K || (K.phase !== 'anlauf' && K.phase !== 'laeuft') || K.reserveGerufen) return;
   if (!sendeReserve(K.G)) return;
   rufeReserve(TW('kampf.reserve-los'));
@@ -274,14 +303,16 @@ function rufeReserve(satz) {
 
 function tippeRueckzug() {
   if (!K || (K.phase !== 'anlauf' && K.phase !== 'laeuft')) return;
-  /* Rückzug ist endgültig: erst beim zweiten Tippen (innerhalb von 3 Sekunden) */
+  const ueberfall = K.art === 'ueberfall';
+  /* Rückzug (und „In die Häuser“) ist endgültig: erst beim zweiten Tippen (innerhalb von 3 Sekunden) */
   if (zeit > sicherBis) {
     sicherBis = zeit + 3;
-    setzeText(knopfRueckzug.querySelector('.knopf-text'), TW('kampf.knopf-rueckzug-sicher'));
+    setzeText(knopfRueckzug.querySelector('.knopf-text'), ueberfall ? text('ueberfall.knopf-haeuser-sicher') : TW('kampf.knopf-rueckzug-sicher'));
     knopfRueckzug.classList.add('sicher');
     return;
   }
-  zieheZurueck(K.G, K.phase === 'laeuft' ? Math.min(1, K.rundeZeit / RUNDE_S) : 1);
+  const anteil = K.phase === 'laeuft' ? Math.min(1, K.rundeZeit / RUNDE_S) : 1;
+  if (ueberfall) inDieHaeuser(K.G, anteil); else zieheZurueck(K.G, anteil);
   beende();
 }
 
@@ -304,6 +335,7 @@ function naechsteRunde() {
   const seite = szeneEreignis(K.S, schritt.ereignis);
   if (G.reserveSelbst && !K.reserveGerufen) rufeReserve(TW('kampf.reserve-selbst'));
   else zeigeEreignis(ortSatz(seite, TW('ereignis.' + schritt.ereignis)));
+  if (K.art === 'ueberfall' && !K.milizGerufen && !kannMiliz(G)) knopfReserve.disabled = true;     // schon entschieden
   setzeText(rundeEl, TW('kampf.runde', { zahl: G.runde, von: Math.max(G.runde, WELT.kampf.runden) }));
 }
 
@@ -311,6 +343,7 @@ function beende() {
   if (!K || K.phase === 'finale' || K.phase === 'ergebnis') return;
   const G = K.G;
   if (!G.fertig) while (gefechtRunde(G)) { /* sollte nicht vorkommen */ }
+  if (K.art === 'ueberfall') { beendeVerteidigung(); return; }
   K.ausgang = G.rueckzug ? 'rueckzug' : G.sieg ? 'sieg' : 'niederlage';
   K.phase = 'finale'; K.zeit = 0;
   knopfReserve.hidden = knopfRueckzug.hidden = true;
@@ -322,6 +355,7 @@ function beende() {
 }
 
 function zeigeErgebnis() {
+  if (K.art === 'ueberfall') { zeigeUeberfallErgebnis(); return; }
   K.phase = 'ergebnis';
   const b = K.bericht || {}, L = K.G.lage;
   karte.replaceChildren();
@@ -403,6 +437,8 @@ function aktualisiereKopf(p) {
   balkenG.style.width = Math.round(ag * 100) + '%';
   setzeText(zahlE, Math.round(ae * 100) + ' %');
   setzeText(zahlG, Math.round(ag * 100) + ' %');
+  /* Überfall: die Gruppe in der Szene sind die Angreifer (Anteil des Gegners), die Verteidiger das Dorf */
+  if (K.art === 'ueberfall') { szeneSoll(S, { haupt: stehen(S.gruppen.haupt.figuren, ag) }, stehen(S.zahlG, ae)); return; }
   const soll = {};
   for (const name in S.gruppen) {
     const a = gruppenAnteil(name, p);
@@ -431,13 +467,14 @@ function bild(jetzt) {
     K.rundeZeit += dt;
     if (K.rundeZeit >= RUNDE_S) naechsteRunde();
     if (K && K.phase === 'laeuft') aktualisiereKopf(Math.min(1, K.rundeZeit / RUNDE_S));
-  } else if (K.phase === 'finale' && K.zeit >= FINALE_S) zeigeErgebnis();
+  } else if (K.phase === 'finale' && K.zeit >= (K.art === 'ueberfall' && K.ausgang !== 'gehalten' ? FINALE_PLUENDERN_S : FINALE_S)) zeigeErgebnis();
   if (!K) return;
   if (!ereignisEl.hidden && zeit > ereignisBis) ereignisEl.hidden = true;
   if (sicherBis && zeit > sicherBis && knopfRueckzug.classList.contains('sicher')) {
     knopfRueckzug.classList.remove('sicher');
-    setzeText(knopfRueckzug.querySelector('.knopf-text'), TW('kampf.knopf-rueckzug'));
+    setzeText(knopfRueckzug.querySelector('.knopf-text'), K.art === 'ueberfall' ? text('ueberfall.knopf-haeuser') : TW('kampf.knopf-rueckzug'));
   }
+  if (K.S.meldungen && K.S.meldungen.length) { if (K.S.meldungen.includes('falle') && K.phase !== 'finale') zeigeEreignis(text('ueberfall.falle')); K.S.meldungen.length = 0; }
   szeneSchritt(K.S, dt);
 
   const dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -450,4 +487,185 @@ function bild(jetzt) {
     setzeKlasse(sprungH, 'hier', szeneFrontSichtbar(K.S, K.S.gruppen.haupt.seite, B, H));
   }
   requestAnimationFrame(bild);
+}
+
+/* ================================================================== Überfall auf das eigene Dorf (KONZEPT 13.6) */
+
+const T = text;
+const SEITE_VON = { norden: 'n', osten: 'o', sueden: 's', westen: 'w' };
+
+/* Bevor der Überfall sich zeigt: Weltkarte, Bau-Modus, Gebäudekarte und Fenster zu – danach ist man im Dorf. */
+function raeumeAuf() {
+  try { const w = tutorialHaken.welt && tutorialHaken.welt(); if (w && w.offen) w.schliesse(); } catch (fehler) { console.error(fehler); }
+  if (ui.modus !== 'normal') beendeModus();
+  if (ui.menue || ui.auswahl != null || ui.info) setzeUi({ menue: null, auswahl: null, info: false });
+}
+
+function oeffneUeberfall(z, G) {
+  raeumeAuf();
+  const S = neueSzene(z, G.lage, (z.welt?.ueberfall?.kampfSaat | 0) || 1);
+  K = { art: 'ueberfall', G, S, phase: 'vor', zeit: 0, rundeZeit: 0, vorE: G.e, vorG: G.g, bericht: null, milizGerufen: false, reserveGerufen: false, reserveDa: false };
+  schirm.hidden = false;
+  schirm.classList.add('ueberfall');
+  hudEl.classList.add('kampf-offen');
+  setzeText(nameE, T('ueberfall.dorf'));
+  setzeText(nameG, G.lage.name);
+  knopfReserve.hidden = knopfRueckzug.hidden = true;
+  ereignisEl.hidden = true;
+  setzeText(rundeEl, '');
+  markenEl.replaceChildren(); marken = {}; markenEl.hidden = true;
+  sprungEl.hidden = true;
+  zeigeUeberfallKarte();
+  letzte = 0; sicherBis = 0; zug = null;
+  aktualisiereKopf(1);
+  requestAnimationFrame(bild);
+}
+
+function besondereText(S) {
+  const arten = [...new Set(S.einheiten.filter(u => u.seite === 'e' && ['reiter', 'streitwagen', 'elefant'].includes(u.art)).map(u => u.art))];
+  return arten.map(a => T('ueberfall.besondere.' + a)).join(', ');
+}
+
+function zeigeUeberfallKarte() {
+  const L = K.G.lage, S = K.S, ein = S.eingang;
+  karte.replaceChildren();
+  karte.className = 'kampf-karte vor ueberfall';
+  karte.append(el('div', 'kampf-titel', T('ueberfall.titel', { volk: L.name })));
+  karte.append(el('p', 'kampf-zeile kampf-gruppe haupt', T('ueberfall.eingang.' + ein.art, { von: T('ueberfall.von.' + ein.seite) })));
+  const mit = besondereText(S);
+  if (mit) karte.append(el('p', 'kampf-zeile kampf-gruppe haupt', T('ueberfall.mit', { liste: mit })));
+  const tuerme = L.tuerme === 1 ? T('ueberfall.tuerme-1') : L.tuerme > 1 ? T('ueberfall.tuerme', { zahl: L.tuerme }) : '';
+  karte.append(el('p', 'kampf-zeile kampf-gruppe vorhut', T('ueberfall.dein-dorf', {
+    soldaten: soldatenIn(L.soldaten) ? truppenText(L.soldaten) : T('ueberfall.keine-soldaten'), tuerme
+  })));
+  karte.append(el('p', 'kampf-zeile leise', T('ueberfall.hilfe')));
+  karte.append(knopf('knopf-haupt kampf-los', T('ueberfall.los'), 'armee', beginneVerteidigung));
+  karte.hidden = false;
+}
+
+function beginneVerteidigung() {
+  if (!K || K.art !== 'ueberfall' || K.phase !== 'vor') return;
+  K.phase = 'anlauf'; K.zeit = 0;
+  karte.hidden = true;
+  szeneStart(K.S);
+  const leute = K.G.lage.miliz.leute;
+  knopfReserve.hidden = knopfRueckzug.hidden = false;
+  knopfReserve.disabled = !(leute > 0);
+  setzeText(knopfReserve.querySelector('.knopf-text'), T('ueberfall.knopf-mauer'));
+  setzeText(knopfReserve.querySelector('.kampf-knopf-klein'), leute > 1 ? T('ueberfall.mauer-leute', { zahl: leute }) : leute === 1 ? T('ueberfall.mauer-leute-1') : T('ueberfall.mauer-keine'));
+  knopfRueckzug.disabled = false;
+  knopfRueckzug.classList.remove('sicher');
+  setzeText(knopfRueckzug.querySelector('.knopf-text'), T('ueberfall.knopf-haeuser'));
+  zeigeEreignis(TW('ereignis.angreifer-kommen'));
+}
+
+/* „Alle an die Mauer“: die Rechnung bekommt die Miliz ab der nächsten Runde, die Szene lässt die Leute zum Tor rennen */
+function tippeMauer() {
+  if (!K || (K.phase !== 'anlauf' && K.phase !== 'laeuft') || K.milizGerufen) return;
+  const L = K.G.lage;
+  if (!rufeMiliz(K.G, L.miliz.wert, L.miliz.leute)) {
+    if (!kannMiliz(K.G)) { knopfReserve.disabled = true; zeigeEreignis(T('ueberfall.mauer-zu-spaet')); }
+    return;
+  }
+  K.milizGerufen = true;
+  szeneMiliz(K.S, L.miliz.leute);
+  knopfReserve.disabled = true;
+  setzeText(knopfReserve.querySelector('.knopf-text'), T('ueberfall.knopf-mauer-weg'));
+  setzeText(knopfReserve.querySelector('.kampf-knopf-klein'), '');
+  zeigeEreignis(T('ueberfall.mauer-los', { zahl: L.miliz.leute }));
+}
+
+function beendeVerteidigung() {
+  const G = K.G;
+  K.ausgang = G.haeuser ? 'haeuser' : G.sieg ? 'gehalten' : 'gepluendert';
+  K.phase = 'finale'; K.zeit = 0;
+  knopfReserve.hidden = knopfRueckzug.hidden = true;
+  knopfRueckzug.classList.remove('sicher');
+  aktualisiereKopf(1);
+  K.bericht = beendeUeberfall(spiel.z, G);
+  szeneEnde(K.S, K.ausgang, { brennt: (K.bericht && K.bericht.beschaedigt) || [] });
+  zeigeEreignis(T('ueberfall.ende.' + K.ausgang));
+}
+
+/* „2 × Weizenfeld, Sägewerk“ */
+function gebaeudeListe(ids) {
+  const z = spiel.z, zahl = new Map();
+  for (const id of ids || []) {
+    const g = z.gebaeude.find(x => x.id === id);
+    const name = g ? GEBAEUDE[g.typ]?.name || g.typ : '?';
+    zahl.set(name, (zahl.get(name) || 0) + 1);
+  }
+  return [...zahl].map(([name, n]) => n > 1 ? n + ' × ' + name : name).join(', ');
+}
+
+function zeigeUeberfallErgebnis() {
+  K.phase = 'ergebnis';
+  const b = K.bericht || {}, L = K.G.lage;
+  karte.replaceChildren();
+  karte.className = 'kampf-karte ergebnis ueberfall ' + (b.sieg ? 'sieg' : 'niederlage');
+  karte.append(el('div', 'kampf-titel', T(b.sieg ? 'ueberfall.gehalten' : 'ueberfall.gepluendert')));
+  const satz = b.sieg ? 'ueberfall.gehalten-satz' : K.ausgang === 'haeuser' ? 'ueberfall.haeuser-satz' : 'ueberfall.gepluendert-satz';
+  karte.append(el('p', 'kampf-zeile', T(satz, { volk: L.name })));
+  const tote = b.verluste || {};
+  karte.append(el('p', 'kampf-zeile', soldatenIn(tote) ? T('ueberfall.gefallen', { text: truppenText(tote) }) : T('ueberfall.niemand-gefallen')));
+  if (b.toteEinwohner && b.toteEinwohner.length) karte.append(el('p', 'kampf-zeile schlecht', T('ueberfall.einwohner-gefallen', { namen: b.toteEinwohner.join(', ') })));
+  if (b.gepluendert && Object.keys(b.gepluendert).length) {
+    /* höchstens fünf Waren (die größten Mengen), der Rest als Zahl – sonst wird die Karte zu lang */
+    const liste = Object.entries(b.gepluendert).sort((a, c) => c[1] - a[1]);
+    const waren = warenText(Object.fromEntries(liste.slice(0, 5))) + (liste.length > 5 ? T('ueberfall.weitere', { zahl: liste.length - 5 }) : '');
+    karte.append(el('p', 'kampf-zeile schlecht', TW('bericht.gepluendert', { waren })));
+  }
+  if (b.beschaedigt && b.beschaedigt.length) karte.append(el('p', 'kampf-zeile schlecht', T('ueberfall.beschaedigt', { liste: gebaeudeListe(b.beschaedigt) })));
+  if (b.ernteVerloren && b.ernteVerloren.length) karte.append(el('p', 'kampf-zeile', TW('bericht.ernte-verloren', { zahl: b.ernteVerloren.length })));
+  if (b.beute && Object.keys(b.beute).length) karte.append(el('p', 'kampf-zeile gut', TW('bericht.beute', { waren: warenText(b.beute) })));
+  if (b.befehle && b.befehle.mauer) karte.append(el('p', 'kampf-zeile leise', T('ueberfall.kosten-mauer', { zahl: b.miliz ? b.miliz.leute : L.miliz.leute })));
+  if (b.befehle && b.befehle.haeuser) karte.append(el('p', 'kampf-zeile leise', T('ueberfall.kosten-haeuser')));
+  karte.append(knopf('knopf-haupt kampf-los', T('ueberfall.heim'), 'ok', schliesse));
+  karte.hidden = false;
+  ereignisEl.hidden = true;
+}
+
+/* Prüfen: baut einen Mauerring (Kachel 12 … 39, je Seite ein Tor in der Mitte) um das Prüfdorf, stellt Soldaten,
+   Türme, eine Balliste und Fallen an die Seite der Angreifer und lässt den Überfall in drei Takten ankommen. */
+function pruefUeberfall(param) {
+  const z = spiel.z, zahl = (name, sonst) => param.has(name) ? Math.max(0, Number(param.get(name)) || 0) : sonst;
+  const volk = z.welt.voelker[param.get('ueberfall')] ? param.get('ueberfall') : 'gallier';
+  const richtung = SEITE_VON[param.get('richtung')] ? param.get('richtung') : richtungVon(volk);
+  const s = SEITE_VON[richtung];
+  const trupps = { wache: zahl('soldaten', 6), bogenschuetze: zahl('bogen', 2), speertraeger: zahl('speer', 0), legionaer: zahl('legio', 0), reiter: zahl('reiter', 0) };
+  for (const id in trupps) for (let i = 0; i < trupps[id]; i++) { const e = erzeugeEinwohner(z, 26 * KACHEL, 30 * KACHEL); e.rolle = 'soldat'; e.einheit = id; }
+  const platz = (typ, x, y) => {
+    const def = GEBAEUDE[typ];
+    z.gebaeude = z.gebaeude.filter(g => {
+      const d = GEBAEUDE[g.typ];
+      return g.typ === 'forum' || g.x + d.b <= x || g.x >= x + def.b || g.y + d.t <= y || g.y >= y + def.t;
+    });
+    return erzeugeGebaeude(z, typ, x, y, 'aktiv');
+  };
+  const ring = param.get('ring') || 'zu';
+  const A = 12, B = 39, M = 26;
+  const tor = { n: [M, A], s: [M, B], w: [A, M], o: [B, M] }[s];
+  const aussen = { n: [0, -1], s: [0, 1], w: [-1, 0], o: [1, 0] }[s], quer = aussen[0] ? [0, 1] : [1, 0];
+  const bei = (t, q) => [tor[0] + aussen[0] * t + quer[0] * q, tor[1] + aussen[1] * t + quer[1] * q];
+  if (ring !== 'kein') {
+    const typ = ring === 'stein' ? 'steinmauer' : 'palisade';
+    const luecke = ring === 'offen' ? new Set([-3, -4, -5].map(q => bei(0, q).join(','))) : new Set();
+    const tore = new Set([[M, A], [M, B], [A, M], [B, M]].map(p => p.join(',')));
+    for (let i = A; i <= B; i++) for (const [x, y] of [[i, A], [i, B], [A, i], [B, i]]) {
+      const k = x + ',' + y;
+      if (luecke.has(k) || z.gebaeude.some(g => g.x === x && g.y === y && GEBAEUDE[g.typ].mauer)) continue;
+      platz(tore.has(k) ? 'tor' : typ, x, y);
+    }
+  }
+  /* Türme links und rechts hinter dem Tor, eine Balliste etwas weiter, Fallen davor */
+  const innen = (t, q) => { const [x, y] = bei(-t, q); return [Math.min(x, x - (aussen[0] > 0 ? 1 : 0)), Math.min(y, y - (aussen[1] > 0 ? 1 : 0))]; };
+  const tuerme = zahl('tuerme', 2), ballisten = zahl('ballisten', 1), fallen = zahl('fallen', 3);
+  if (tuerme > 0) platz('wachturm', ...innen(1, -5));
+  if (tuerme > 1) platz('wachturm', ...innen(1, 4));
+  if (ballisten > 0) platz('balliste', ...innen(4, -2));
+  for (let i = 0; i < fallen; i++) platz('fallen', ...bei(2 + i * 2, i % 2 ? 1 : 0));
+  z.welt.erster.stand = 'vorbei';
+  z.welt.feldzug = null;
+  z.welt.ueberfall = { von: volk, richtung, ankunft: z.zeit.takt + (Number(param.get('ankunft')) || 3), staerke: Number(param.get('gegner')) || 24, erster: false };
+  geaendert(z);
 }

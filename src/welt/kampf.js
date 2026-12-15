@@ -360,6 +360,11 @@ export function gefechtRunde(G) {
     if (rg) { rg.e = rg.e0 = G.reservePlus; rg.stand = 'da'; rg.runde = G.runde; }
     ereignis = 'reserve-greift-an';
   }
+  if (G.miliz && G.miliz.stand === 'unterwegs') {                // Überfall: „Alle an die Mauer“
+    G.e += G.miliz.wert; G.e0 += G.miliz.wert;
+    G.miliz.stand = 'da'; G.miliz.runde = G.runde;
+    ereignis = ereignis || 'miliz-kommt';
+  }
   const r = G.runde;
   G.vor = { e: G.e, g: G.g, gruppen: Object.fromEntries(Object.entries(G.gruppen).map(([n, g]) => [n, g.e])) };
   const verlustE = G.g * K.hieb * G.streu(K.rundenStreuung);
@@ -405,6 +410,30 @@ export function zieheZurueck(G, anteil = 1) {
   G.rueckzug = true;
   schliesse(G);
   return true;
+}
+
+/* ------------------------------------------------------------------ Überfall auf das eigene Dorf (KONZEPT 13.6)
+   Zwei Befehle, jeder einmal, nur wer zusieht (ui/kampfschirm.js) bekommt sie:
+   - rufeMiliz: „Alle an die Mauer“ – die Einwohner kämpfen ab der nächsten Runde mit (wert = Stärke der Miliz,
+     WELT.ueberfall.mauer.jeEinwohner × Leute). Sie zählen wie frische Kämpfer: e und e0 wachsen um wert.
+     Geht nicht mehr, wenn der Kampf schon entschieden ist (endeFaellig).
+   - inDieHaeuser: Der Kampf endet sofort als verloren, wie ein Rückzug (G.haeuser = true). */
+
+/** Kann „Alle an die Mauer“ noch befohlen werden? */
+export function kannMiliz(G) { return !!G && !G.fertig && !G.endeFaellig && !G.miliz; }
+
+/** „Alle an die Mauer“. → true, wenn die Miliz jetzt kommt */
+export function rufeMiliz(G, wert, leute = 0) {
+  if (!kannMiliz(G) || !(wert > 0)) return false;
+  G.miliz = { wert, leute, stand: 'unterwegs', runde: null };
+  return true;
+}
+
+/** „In die Häuser“ (beendet den Kampf). anteil wie bei zieheZurueck. */
+export function inDieHaeuser(G, anteil = 1) {
+  if (!G || G.fertig) return false;
+  G.haeuser = true;
+  return zieheZurueck(G, anteil);
 }
 
 /** Ergebnis eines beendeten Gefechts – wie kaempfe, dazu rueckzug, reserve ('keine' | 'wartet' | 'da'),

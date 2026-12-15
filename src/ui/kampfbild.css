@@ -43,3 +43,12 @@
   .hud .kampf-karte { max-height: calc(100% - 56px); transform: translate(-50%, -50%); }
   .hud .kampf-karte .kampf-zeile.leise { font-size: 13px; line-height: 1.25; }
 }
+
+/* Überfall auf das eigene Dorf (KONZEPT 13.6): gleiche Karten, Zeilen für Verluste rot */
+.hud .kampfschirm.ueberfall .kampf-zeile.schlecht { color: var(--rot); }
+.hud .kampfschirm.ueberfall .kampf-karte.ergebnis { width: min(470px, calc(100% - 32px)); gap: 4px; }
+.hud .kampfschirm.ueberfall .kampf-reserve { max-width: 220px; }
+@media (max-height: 400px) {
+  .hud .kampfschirm.ueberfall .kampf-karte .kampf-zeile { font-size: 13px; line-height: 1.3; }
+  .hud .kampfschirm.ueberfall .kampf-titel { font-size: 18px; }
+}

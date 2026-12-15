@@ -24,6 +24,7 @@ const GRUND = {
   'lager-voll': 'Lager voll',
   pausiert: 'pausiert',
   beschaedigt: 'beschädigt',
+  'arbeit-ruht': 'Arbeit ruht nach dem Überfall',
   'im-bau': 'im Bau'
 };
 

@@ -22,7 +22,16 @@
    Jede Gruppe kämpft an ihrer Seite (n, o, s, w). Damit die Kampf-Regeln nur einmal geschrieben sind, rechnet jede
    Figur in einem „Front-Raster“ wie die alte Szene: x läuft von außen auf das Tor zu (Mauer bei x = 9 Kacheln, innen
    ab 10), y quer dazu (Tor bei y = 5 Kacheln + 21). welt(seite, x, y) dreht das an die richtige Seite des Rings.
-   Maße: Mauerring Kachel 19 bis 33, Tore bei 26; sichtbar sind wie bisher mindestens 12 × 6 Kacheln. */
+   Maße: Mauerring Kachel 19 bis 33, Tore bei 26; sichtbar sind wie bisher mindestens 12 × 6 Kacheln.
+
+   Überfall auf das eigene Dorf (KONZEPT 13.6, lage.ueberfall aus welt.beginneUeberfall): Die Szene zeigt das echte Dorf
+   des Spielers (eine Kopie seiner Gebäude und Straßen, an ihren Plätzen). findeEingang sucht die Stelle, auf die die
+   Angreifer zulaufen: ein Tor auf ihrer Seite (sonst ein anderes Tor), bei offenem Ring die Lücke. Das Front-Raster
+   wird für diese Szene an diese Stelle gelegt (S.geo: Mauerlinie und Mitte des Eingangs), sonst läuft alles wie beim
+   Angriff. Die Rollen sind getauscht: „e“ sind jetzt die Angreifer (eine Gruppe 'haupt', gezeichnet im Look ihres
+   Volks), „g“ die eigenen Soldaten und die Miliz (Dorf-Figuren mit Werkzeug). Türme und Ballisten in der Nähe schießen,
+   Fallen schnappen zu, wenn ein Angreifer darüber läuft. szeneMiliz = „Alle an die Mauer“, szeneEnde(S, 'gehalten' |
+   'gepluendert' | 'haeuser', { brennt: [Gebäude-IDs] }) = Flucht oder Plünderung (Säcke vom Lager, Feuer). */
 
 import { KACHEL } from '../kern/konstanten.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
@@ -32,7 +41,7 @@ import { PAL } from './palette.js';
 import { holeSpriteFuer, spriteArt } from './sprites/register.js';
 import { zeichneBoden, naturObjekte } from './boden.js';
 import { zeichneSchatten, zeichneLicht } from './licht.js';
-import { zeichneFigur } from './figuren.js';
+import { zeichneFigur, zeichneFigurBau } from './figuren.js';
 import { zeichneFeind, zeichneEigenenReiter, zeichneRammbock, zeichneKatapult, halbeBreite } from './kampffiguren.js';
 import { lookVon, dachBild, turmBild, kreisBau, zeichneBanner } from './kampfvoelker.js';
 
@@ -51,7 +60,12 @@ const SEITE = {
   n: { aussen: [0, -1], wand: R0 * K, vor: 40, nach: 6, richtung: [2, 3, 0, 1] },
   s: { aussen: [0, 1], wand: (R1 + 1) * K, vor: 8, nach: 30, richtung: [2, 0, 3, 1] }
 };
-const QUER_WO = MITTE * K + 21, QUER_NS = MITTE * K + 16;
+/* Wo das Front-Raster in der Welt liegt: Außenkante der Mauer je Seite und Mitte des Tors (quer). Beim Angriff fest
+   (Ring 19 … 33, Tore bei 26); beim Überfall auf das eigene Dorf legt S.geo es an den Eingang des Dorfs. Jede
+   Funktion, die eine Szene bekommt, stellt GEO mit geo(S) ein (es läuft immer nur eine Szene). */
+const GEO_FEST = { wand: { w: SEITE.w.wand, o: SEITE.o.wand, n: SEITE.n.wand, s: SEITE.s.wand }, querWO: MITTE * K + 21, querNS: MITTE * K + 16 };
+let GEO = GEO_FEST;
+function geo(S) { GEO = (S && S.geo) || GEO_FEST; }
 
 const FIGUREN_HOECHSTENS = 30, GEGNER_HOECHSTENS = 30;
 const GEHEN = 44, LAUFEN = 74;                         // Weltpixel je Sekunde
@@ -78,8 +92,14 @@ function lokalAusTiefe(seite, d) {
 /** Punkt im Front-Raster einer Seite → Weltpixel [x, y]. */
 export function welt(seite, x, y) {
   const G = SEITE[seite], d = tiefe(G, WX0 - x), q = y - TY;
-  if (G.aussen[0]) return [G.wand + G.aussen[0] * d, QUER_WO + q];
-  return [QUER_NS + q, G.wand + G.aussen[1] * d];
+  if (G.aussen[0]) return [GEO.wand[seite] + G.aussen[0] * d, GEO.querWO + q];
+  return [GEO.querNS + q, GEO.wand[seite] + G.aussen[1] * d];
+}
+/** Weltpixel → Punkt im Front-Raster einer Seite (Umkehrung von welt). */
+function lokal(seite, wx, wy) {
+  const G = SEITE[seite];
+  if (G.aussen[0]) return [lokalAusTiefe(seite, (wx - GEO.wand[seite]) * G.aussen[0]), wy - GEO.querWO + TY];
+  return [lokalAusTiefe(seite, (wy - GEO.wand[seite]) * G.aussen[1]), wx - GEO.querNS + TY];
 }
 /** Richtung im Front-Raster (2 = aufs Tor zu) → Blickrichtung im Bild. */
 const weltRichtung = (seite, r) => SEITE[seite].richtung[r];
@@ -252,6 +272,8 @@ export function verteidigerPlan(lage, fronten, gewichte) {
     { volk, merkmale, gegner (Stärke), gruppen { name: { trupps, formation, seite } }, zugewandt, … }.
     optionen.siedlung = fertige Siedlung (Form wie baueSiedlung) statt der gebauten – für den Überfall aufs eigene Dorf. */
 export function neueSzene(vorlage, lage, saat = 1, optionen = {}) {
+  if (lage && lage.ueberfall) return neueUeberfallSzene(vorlage, lage, saat);
+  geo(null);
   const zufall = festerZufall(saat);
   const look = lookVon(lage.volk);
   const ort = optionen.siedlung || baueSiedlung(vorlage, lage, saat, look);
@@ -378,6 +400,7 @@ const BLICK_RAMM = { w: 2.5, o: 2.5, n: 2, s: 1.2 };
 
 /** Weltpunkt, auf den das Bild für die Front einer Gruppe (oder Seite) schaut. */
 export function szeneFrontPunkt(S, gruppeOderSeite) {
+  geo(S);
   const seite = SEITE[gruppeOderSeite] ? gruppeOderSeite : S.gruppen[gruppeOderSeite]?.seite || S.fronten?.[0] || 'w';
   const [min, max, naeher] = BLICK[seite];
   let summe = 0, n = 0, ramm = false;
@@ -388,6 +411,7 @@ export function szeneFrontPunkt(S, gruppeOderSeite) {
   }
   let tiefe = n ? Math.max(min, Math.min(max, summe / n - naeher)) : min;
   if (ramm) tiefe = Math.min(tiefe, BLICK_RAMM[seite]);
+  if (S.eigenesDorf) tiefe = S.offen[seite] ? min - 1.6 : min;      // Überfall: Mauer und Eingang bleiben im Bild
   return welt(seite, WX0 - tiefe * K, TY);
 }
 
@@ -404,6 +428,7 @@ function sicht(S, B, H) {
 
 /** Ist die Front dieser Seite gerade (ungefähr) im Bild? */
 export function szeneFrontSichtbar(S, seite, B, H) {
+  geo(S);
   const v = sicht(S, B, H), p = welt(seite, WX0 - 1.2 * K, TY);
   return p[0] > v.x0 && p[0] < v.x1 && p[1] > v.y0 && p[1] < v.y1;
 }
@@ -414,6 +439,7 @@ const lebt = u => u.stand !== 'weg' && u.stand !== 'faellt';
 const kaempft = u => u.stand === 'kampf';
 
 export function szeneStart(S) {
+  geo(S);
   if (S.phase !== 'aufmarsch') return;
   S.phase = 'kampf';
   for (const u of S.einheiten) if (lebt(u) && !u.reserve) u.stand = 'kampf';
@@ -428,6 +454,7 @@ export function szeneSoll(S, soll, gegner) {
 }
 
 export function szeneReserve(S) {
+  geo(S);
   let n = 0;
   for (const u of S.einheiten) if (u.reserve && lebt(u)) {
     u.reserve = false; u.stand = S.phase === 'kampf' ? 'kampf' : u.stand; u.eilt = 6;
@@ -446,6 +473,7 @@ function seiteMit(S, pruefe) {
 
 /** Ereignis der Runde. → die Seite, an der es zu sehen ist (oder null, wenn es keine bestimmte Seite hat). */
 export function szeneEreignis(S, code) {
+  geo(S);
   const haupt = S.gruppen.haupt?.seite || S.gruppen.vorhut?.seite || S.fronten[0];
   if (code === 'pfeilhagel' || code === 'schildkroete-haelt') { S.salve = { rest: 16, warte: 0, front: haupt }; return haupt; }
   if (code === 'tor-durchbrochen') { brichTor(S, haupt); return haupt; }
@@ -487,8 +515,10 @@ function brichTor(S, seite) {
   }
 }
 
-export function szeneEnde(S, ausgang) {
+export function szeneEnde(S, ausgang, mehr = {}) {
+  geo(S);
   if (S.phase === 'ende') return;
+  if (S.eigenesDorf) { endeUeberfall(S, ausgang, mehr); return; }
   S.phase = 'ende'; S.ausgang = ausgang; S.salve = null;
   const z = S.zufall;
   const eigene = S.einheiten.filter(u => u.seite === 'e' && lebt(u)), gegner = S.einheiten.filter(u => u.seite === 'g' && lebt(u));
@@ -554,11 +584,12 @@ function naechster(u, liste, last) {
 }
 
 /** Pfeil von einem Weltpunkt auf eine Figur. */
-function schiesse(S, wx, wy, ziel) {
+function schiesse(S, wx, wy, ziel, bolzen = false) {
   const [zx, zy] = welt(ziel.front, ziel.x, ziel.y);
   const dist = Math.hypot(zx - wx, zy - wy);
   const prallt = ziel.seite === 'e' && !ziel.reserve && S.gruppen[ziel.gruppe]?.formation === 'schildkroete' && S.zufall() < 0.85;
   S.pfeile.push({ x0: wx, y0: wy, x1: zx + (S.zufall() - 0.5) * 6, y1: zy - 7 - S.zufall() * 5, t: 0, dauer: 0.32 + dist / 300, hoch: Math.min(30, 6 + dist * 0.16), prallt });
+  if (bolzen) { const a = S.pfeile[S.pfeile.length - 1]; a.bolzen = true; a.hoch *= 0.4; a.dauer *= 0.7; }      // Balliste: flach und schnell
 }
 
 /* Wo der Rammbock zustößt: so weit vor der Außenkante der Mauer (Weltpixel) steht sein Fußpunkt. */
@@ -612,6 +643,7 @@ function wirf(S, u) {
 }
 
 export function szeneSchritt(S, dt) {
+  geo(S);
   if (!(dt > 0)) return;
   dt = Math.min(dt, 0.1);
   S.zeit += dt;
@@ -641,11 +673,16 @@ export function szeneSchritt(S, dt) {
       if (u.fall <= 0) { u.stand = 'weg'; const [x, y] = welt(u.front, u.x, u.y); S.marken.push({ x, y, seite: u.seite, art: u.art, t: 0 }); }
       continue;
     }
+    if (u.stolpert > 0) { u.stolpert -= dt; u.aktion = 'steht'; continue; }          // Überfall: in eine Falle getreten
     if (u.stand === 'marsch') {
-      if (geheZu(u, u.slotX, u.slotY, dt, GEHEN)) { u.stand = u.reserve ? 'wartet' : S.phase === 'kampf' ? 'kampf' : 'bereit'; u.richtung = 2; }
+      if (geheZu(u, u.slotX, u.slotY, dt, u.rennt ? LAUFEN : GEHEN)) { u.stand = u.reserve ? 'wartet' : S.phase === 'kampf' ? 'kampf' : 'bereit'; u.richtung = eigen ? 2 : 1; }
       continue;
     }
-    if (u.stand === 'flieht') { if (geheZu(u, u.zx, u.zy, dt, u.belagerung ? GEHEN * 0.6 : LAUFEN)) u.stand = 'weg'; continue; }
+    if (u.stand === 'flieht') { if (geheZu(u, u.zx, u.zy, dt, u.belagerung ? GEHEN * 0.6 : u.sack ? GEHEN : LAUFEN)) u.stand = 'weg'; continue; }
+    if (u.stand === 'pluendert') {                                                    // Überfall: zum Lager, Sack holen, weg
+      if (geheZu(u, u.zx, u.zy, dt, LAUFEN)) { u.sack = true; u.stand = 'flieht'; u.zx = WX0 - (12 + z() * 2) * K; u.zy = TY + (z() - 0.5) * 60; }
+      continue;
+    }
     if (u.stand === 'stuermt') { if (geheZu(u, u.zx, u.zy, dt, LAUFEN)) { u.stand = 'jubelt'; u.richtung = 0; } continue; }
     if (u.stand !== 'kampf') { u.aktion = 'steht'; if (u.einheit === 'katapult') u.arm = Math.max(0, (u.arm || 0) - dt); continue; }
 
@@ -710,7 +747,7 @@ export function szeneSchritt(S, dt) {
       const ziele = F[t.front].zielE;
       if (!ziele.length || S.schaden.has(t.turm.id) && z() < 0.5) continue;
       t.rest -= dt;
-      if (t.rest <= 0) { t.rest = 1.5 + z() * 1.2; schiesse(S, t.x, t.y, ziele[Math.floor(z() * ziele.length)]); }
+      if (t.rest <= 0) { t.rest = (t.bolzen ? 2.6 : 1.5) + z() * 1.2; schiesse(S, t.x, t.y, ziele[Math.floor(z() * ziele.length)], t.bolzen); }
     }
     if (S.salve) {
       const ziele = F[S.salve.front].zielE;
@@ -724,6 +761,22 @@ export function szeneSchritt(S, dt) {
       if (S.salve && !ziele.length) S.salve = null;
     }
   }
+
+  /* Überfall: Fallen schnappen zu, sobald ein Angreifer darüber läuft (er stolpert kurz; wer fällt, sagt die Logik) */
+  if (S.fallen && S.fallen.length) for (const f of S.fallen) {
+    if (f.zu) continue;
+    for (const u of lebende) {
+      if (u.seite !== 'e' || u.belagerung || u.stand === 'flieht') continue;
+      const [wx, wy] = welt(u.front, u.x, u.y);
+      if (Math.abs(wx - f.x) > 18 || Math.abs(wy - f.y) > 14) continue;
+      f.zu = true; u.stolpert = 0.9;
+      for (let k = 0; k < 3; k++) S.funken.push({ x: f.x + (z() - 0.5) * 14, y: f.y - 4 - z() * 6, t: 0 });
+      for (let k = 0; k < 5; k++) S.staub.push({ x: f.x + (z() - 0.5) * 20, y: f.y - z() * 6, t: -k * 0.04, dauer: 0.6 });
+      S.meldungen.push('falle');
+      break;
+    }
+  }
+  if (S.feuer) for (const f of S.feuer) f.t += dt;
 
   /* Wer fällt: die Logik gibt je Gruppe vor, wie viele noch stehen */
   S.fallPause -= dt;
@@ -795,6 +848,7 @@ function faellt(liste, z) {
 
 /** Zahlen für Prüfläufe. */
 export function szeneStand(S) {
+  geo(S);
   const n = f => S.einheiten.filter(f).length;
   const gruppen = {};
   for (const name in S.gruppen) {
@@ -805,7 +859,8 @@ export function szeneStand(S) {
     phase: S.phase, eigene: n(u => u.seite === 'e' && lebt(u) && !u.reserve), reserve: n(u => u.reserve && lebt(u)),
     gegner: n(u => u.seite === 'g' && lebt(u)), pfeile: S.pfeile.length, steine: S.steine.length,
     torOffen: Object.values(S.offen).some(Boolean), offen: { ...S.offen }, fronten: [...S.fronten], gruppen,
-    kamera: { x: Math.round(S.kamera.x), y: Math.round(S.kamera.y) }, tuermeGetroffen: S.schaden.size, volk: S.look.id, kreis: S.look.kreis
+    kamera: { x: Math.round(S.kamera.x), y: Math.round(S.kamera.y) }, tuermeGetroffen: S.schaden.size, volk: S.look.id, kreis: S.look.kreis,
+    ...(S.eigenesDorf ? { ueberfall: ueberfallStand(S) } : {})
   };
 }
 
@@ -886,6 +941,7 @@ const MANNSCHAFT = {
 };
 
 export function zeichneSzene(c, S, B, H, t) {
+  geo(S);
   const v = sicht(S, B, H), s = v.s;
   const ox = Math.round(B / 2 - S.kamera.x * s), oy = Math.round(H / 2 - S.kamera.y * s);
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -926,11 +982,13 @@ export function zeichneSzene(c, S, B, H, t) {
     }
     c.globalAlpha = m.t > 7 ? Math.max(0, (9 - m.t) / 2) : 1;
     const x = Math.round(m.x) - 3, y = Math.round(m.y) - 2;
+    const feind = S.eigenesDorf ? m.seite === 'e' : m.seite === 'g';       // beim Überfall sind die Rollen getauscht
     c.fillStyle = PAL.k; c.fillRect(x, y, 6, 3);
-    c.fillStyle = m.seite === 'e' ? PAL.b : PAL[look.kleid[2]]; c.fillRect(x + 1, y, 4, 2);
-    c.fillStyle = m.seite === 'e' ? PAL.a : PAL[look.kleid[0]]; c.fillRect(x + 2, y, 2, 1);
+    c.fillStyle = feind ? PAL[look.kleid[2]] : PAL.b; c.fillRect(x + 1, y, 4, 2);
+    c.fillStyle = feind ? PAL[look.kleid[0]] : PAL.a; c.fillRect(x + 2, y, 2, 1);
   }
   c.globalAlpha = 1;
+  if (S.fallen) for (const f of S.fallen) (f.zu ? zeichneFalleZu : zeichneFalleOffen)(c, f.x, f.y);
 
   const liste = [];
   for (const o of hoch) liste.push({ y: o.fuss, o });
@@ -947,15 +1005,19 @@ export function zeichneSzene(c, S, B, H, t) {
   }
   /* Banner des Volks an jedem Tor (auf den Türmen oder an Masten) */
   for (const f of SEITEN) {
-    if (S.stein) break;                                // die Türme tragen ihr eigenes Banner (umgefärbt)
+    if (S.stein || S.eigenesDorf) break;               // die Türme tragen ihr eigenes Banner (umgefärbt); im eigenen Dorf keins
     const pl = bannerMasten(f).map(([x, y]) => [x, y, y + 0.5]);
     for (const [x, y, tief] of pl) if (x > si.x0 - 20 && x < si.x1 + 20 && y > si.y0 - 10 && y < si.y1 + 60) liste.push({ y: tief, fahne: [x, y, 30] });
   }
-  sicher(() => { for (const n of naturObjekte(zs, si)) liste.push(n); }, 'Natur');
+  sicher(() => {
+    const frei = S.lichtung;                 // Überfall: vor dem Eingang stehen keine Bäume im Weg
+    for (const n of naturObjekte(zs, si)) if (!frei || n.x < frei.x0 || n.x > frei.x1 || n.y < frei.y0 || n.y > frei.y1) liste.push(n);
+  }, 'Natur');
   liste.sort((a, b) => a.y - b.y);
   for (const n of liste) {
     if (n.o) {
-      const bild = DACH_TYPEN[n.o.geb.typ] ? dachBild(n.o.sprite.bild, look) : n.o.geb.typ === 'wachturm' || n.o.geb.typ === 'tor' ? turmBild(n.o.sprite.bild, look) : n.o.sprite.bild;
+      const bild = S.eigenesDorf ? n.o.sprite.bild
+        : DACH_TYPEN[n.o.geb.typ] ? dachBild(n.o.sprite.bild, look) : n.o.geb.typ === 'wachturm' || n.o.geb.typ === 'tor' ? turmBild(n.o.sprite.bild, look) : n.o.sprite.bild;
       const torSeite = n.o.geb.typ === 'tor' ? SEITEN.find(f => S.tore[f] === n.o.geb) : null;
       if (torSeite === 'w' || torSeite === 'o') {
         /* senkrechtes Tor: den offen aufgeschwungenen Flügel des Dorf-Bilds weglassen */
@@ -963,7 +1025,7 @@ export function zeichneSzene(c, S, B, H, t) {
         c.drawImage(bild, n.o.x - n.o.sprite.ox, n.o.y - n.o.sprite.oy);
         c.restore();
       } else c.drawImage(bild, n.o.x - n.o.sprite.ox, n.o.y - n.o.sprite.oy);
-      if (torSeite && !S.offen[torSeite]) zeichneTorZu(c, S, torSeite, n.o.x, n.o.y);
+      if (torSeite && !S.offen[torSeite] && !(S.torAufBis > S.zeit)) zeichneTorZu(c, S, torSeite, n.o.x, n.o.y);
       const art = spriteArt(n.o.geb.typ);
       if (art?.animation && n.o.geb.typ !== 'wachturm') { c.save(); c.translate(n.o.x, n.o.y); sicher(() => art.animation(c, n.o.geb, t, zs), 'Animation ' + n.o.geb.typ); c.restore(); }
       if (S.schaden.has(n.o.geb.id)) zeichneTurmSchaden(c, n.o.x, n.o.y);
@@ -978,6 +1040,14 @@ export function zeichneSzene(c, S, B, H, t) {
     } else if (n.zeichne) sicher(() => n.zeichne(c, t), 'Objekt');
   }
   fest(c, s, ox, oy);
+  /* Überfall: getroffene Gebäude brennen (zwei, drei Flammen auf dem Dach) */
+  if (S.feuer) for (const f of S.feuer) {
+    if (f.t < 0) continue;
+    const gross = Math.min(1, f.t / 1.2);
+    zeichneFlamme(c, Math.round(f.x - 8), Math.round(f.y), t * 1.1 + f.g.id);
+    if (gross > 0.5) zeichneFlamme(c, Math.round(f.x + 9), Math.round(f.y + 5), t * 0.9 + f.g.id * 0.37);
+    if (gross >= 1 && f.breit) zeichneFlamme(c, Math.round(f.x + 1), Math.round(f.y - 6), t + 0.5 + f.g.id);
+  }
 
   /* Siegesfahne am Tor */
   if (S.fahne) {
@@ -999,6 +1069,13 @@ export function zeichneSzene(c, S, B, H, t) {
     const x = a.x0 + (a.x1 - a.x0) * p, y = a.y0 + (a.y1 - a.y0) * p - Math.sin(Math.PI * p) * a.hoch;
     let dx = a.x1 - a.x0, dy = (a.y1 - a.y0) - Math.cos(Math.PI * p) * Math.PI * a.hoch;
     const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    if (a.bolzen) {                                    // Bolzen der Balliste: lang und dick
+      for (let i = 0; i < 13; i++) {
+        c.fillStyle = i < 2 ? PAL.W : i >= 10 ? PAL.q : PAL.k;
+        c.fillRect(Math.round(x - dx * i), Math.round(y - dy * i), 2, 2);
+      }
+      continue;
+    }
     for (let i = 0; i < 8; i++) {
       c.fillStyle = i === 0 ? PAL.W : i >= 6 ? PAL.q : PAL.N;
       c.fillRect(Math.round(x - dx * i), Math.round(y - dy * i), 1, 1);
@@ -1078,6 +1155,7 @@ function zeichneEinheit(c, S, u, t, s) {
   if (r === 1 || r === 2) u.seitlich = r;
   const geht = u.aktion === 'geht';
   const tt = t + u.takt;
+  if (S.eigenesDorf) { zeichneImDorf(c, S, u, r, geht, t, tt, x, y); return; }
   if (u.seite === 'g') { zeichneFeind(c, u.art, S.look, u.aussehen, r, geht, t, u.takt, x, y, u.seitlich); return; }
   if (u.art === 'reiter') { zeichneEigenenReiter(c, u.aussehen, r, geht, t, u.takt, x, y); return; }
   if (u.einheit === 'rammbock' || u.einheit === 'katapult') {
@@ -1098,6 +1176,342 @@ function zeichneEinheit(c, S, u, t, s) {
     return;
   }
   eigeneFigur(c, S.z, u.einheit, u.aussehen, r, geht ? 'geht' : 'steht', u.id, x, y, tt);
+}
+
+/* ================================================================== Überfall auf das eigene Dorf (KONZEPT 13.6) */
+
+const AUSSEN = { n: [0, -1], o: [1, 0], s: [0, 1], w: [-1, 0] };
+const imBetrieb = g => g.status === 'aktiv' || g.status === 'ausbau';
+const WERKZEUGE = ['hacke', 'axt', 'spitzhacke', 'hammer'];
+
+/* Das Dorf des Spielers als eigener kleiner Spielzustand für die Szene: Kopien der Gebäude (an ihren Plätzen),
+   Straßen, Forum-Stufe, Uhrzeit. Die Szene verändert nichts am echten Dorf. Zwei Abweichungen, damit man den Kampf
+   sieht: vor dem Eingang lässt die Szene die Bäume weg (S.lichtung), und die Fallen zeichnet sie selbst (offen oder
+   zugeschnappt). */
+function dorfKopie(vorlage) {
+  const z = neuerZustand(1);
+  const alle = (vorlage.gebaeude || []).filter(g => GEBAEUDE[g.typ]).map(g => ({ ...g }));
+  z.gebaeude = alle.filter(g => g.typ !== 'fallen');
+  z.fallen = alle.filter(g => g.typ === 'fallen');
+  z.wege = { ...(vorlage.wege || {}) };
+  z.forum = { ...(vorlage.forum || { stufe: 1 }) };
+  if (vorlage.zeit) z.zeit = { ...vorlage.zeit };
+  if (vorlage.lager) z.lager = { ...vorlage.lager };
+  if (vorlage.zufriedenheit) z.zufriedenheit = { ...vorlage.zufriedenheit };
+  z.einwohner = [];
+  z.naechsteId = Math.max(z.naechsteId, vorlage.naechsteId || 0);
+  geaendert(z);
+  return z;
+}
+
+/** Wo laufen die Angreifer auf das Dorf zu? seite = Seite ihres Volks ('n' | 'o' | 's' | 'w'), geschlossen = Mauerring zu.
+    Je Seite wird vom Forum aus nach außen geschaut, wo die Mauer liegt (Strahlen nebeneinander, Mitte der Treffer).
+    Ring zu: ein Tor auf ihrer Seite (nächst an der Achse), sonst ein Tor auf einer anderen Seite, sonst die Mauer auf
+    ihrer Seite. Ring offen: die Lücke auf ihrer Seite (oder eine Seite ganz ohne Mauer), sonst eine Lücke anderswo.
+    → { seite, art: 'tor' | 'mauer' | 'luecke' | 'offen', x, y (Kachel), tor (Gebäude oder null), stein } */
+export function findeEingang(z, seite, geschlossen) {
+  const mauer = new Map();
+  for (const g of z.gebaeude) {
+    const def = GEBAEUDE[g.typ];
+    if (!def || !def.mauer || !imBetrieb(g)) continue;
+    for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) mauer.set((g.x + dx) + ',' + (g.y + dy), g);
+  }
+  const forum = z.gebaeude.find(g => g.typ === 'forum');
+  const fx = forum ? forum.x + Math.floor(GEBAEUDE.forum.b / 2) : MITTE, fy = forum ? forum.y + Math.floor(GEBAEUDE.forum.t / 2) : MITTE;
+  const pruefe = s => {
+    const [ax, ay] = AUSSEN[s], qx = ay ? 1 : 0, qy = ax ? 1 : 0;
+    const kachel = (t, q) => [fx + ax * t + qx * q, fy + ay * t + qy * q];
+    const treffer = [];
+    for (let q = -12; q <= 12; q++) for (let t = 1; t < 26; t++) {
+      const [x, y] = kachel(t, q);
+      if (x < 0 || y < 0 || x >= 52 || y >= 52) break;
+      const g = mauer.get(x + ',' + y);
+      if (g) { treffer.push({ q, t, g }); break; }
+    }
+    if (treffer.length < 3) {
+      /* keine Mauer auf dieser Seite: die Angreifer kommen bis an den Rand der Bebauung */
+      let weit = 3;
+      for (const g of z.gebaeude) {
+        const def = GEBAEUDE[g.typ];
+        if (!def || def.deko) continue;
+        for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
+          const rx = g.x + dx - fx, ry = g.y + dy - fy;
+          if (Math.abs(rx * qx + ry * qy) <= 3) weit = Math.max(weit, rx * ax + ry * ay);
+        }
+      }
+      const [x, y] = kachel(Math.min(22, weit + 2), 0);
+      return { art: 'offen', x, y, tor: null };
+    }
+    const ts = treffer.map(h => h.t).sort((a, b) => a - b), m = ts[Math.floor(ts.length / 2)];
+    const qs = treffer.map(h => h.q), qmin = Math.min(...qs), qmax = Math.max(...qs), tVon = new Map(treffer.map(h => [h.q, h.t]));
+    let luecke = null;
+    for (let d = 0; d <= 12 && !luecke; d++) for (const q of d ? [-d, d] : [0]) {
+      if (q < qmin || q > qmax) continue;
+      const t = tVon.get(q);
+      if (t == null || t > m + 1) { const [x, y] = kachel(m, q); luecke = { art: 'luecke', x, y, tor: null }; break; }
+    }
+    const tore = treffer.filter(h => h.g.typ === 'tor' && Math.abs(h.t - m) <= 1).sort((a, b) => Math.abs(a.q) - Math.abs(b.q));
+    if (tore.length) { const [x, y] = kachel(tore[0].t, tore[0].q); return { art: 'tor', x, y, tor: tore[0].g, luecke }; }
+    if (luecke) return { ...luecke, luecke };
+    const [x, y] = kachel(m, 0);
+    return { art: 'mauer', x, y, tor: null, luecke };
+  };
+  const reihe = [seite, ...{ n: ['o', 'w', 's'], s: ['w', 'o', 'n'], o: ['s', 'n', 'w'], w: ['n', 's', 'o'] }[seite] || ['n', 'o', 's', 'w']];
+  const info = {};
+  for (const s of reihe) info[s] = pruefe(s);
+  let wahl;
+  if (geschlossen) {
+    const s = reihe.find(x => info[x].art === 'tor');
+    wahl = s ? { seite: s, ...info[s] } : { seite, ...info[seite], art: 'mauer', tor: null };
+  } else {
+    const s = reihe.find(x => info[x].luecke || info[x].art === 'offen');
+    wahl = !s ? { seite, ...info[seite], art: 'luecke', tor: null } : info[s].luecke ? { seite: s, ...info[s].luecke } : { seite: s, ...info[s] };
+  }
+  delete wahl.luecke;
+  wahl.stein = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => mauer.get((wahl.x + dx) + ',' + (wahl.y + dy))?.typ === 'steinmauer');
+  return wahl;
+}
+
+function geoFuer(e) {
+  const g = { wand: { ...GEO_FEST.wand }, querWO: GEO_FEST.querWO, querNS: GEO_FEST.querNS };
+  if (e.seite === 'w') g.wand.w = e.x * K;
+  else if (e.seite === 'o') g.wand.o = (e.x + 1) * K;
+  else if (e.seite === 'n') g.wand.n = e.y * K;
+  else g.wand.s = (e.y + 1) * K;
+  if (e.seite === 'w' || e.seite === 'o') g.querWO = e.y * K + 21; else g.querNS = e.x * K + 16;
+  return g;
+}
+
+/* Tür eines Gebäudes (Mitte der Unterkante) im Front-Raster der Seite. */
+function tuerLokal(seite, g) {
+  const def = GEBAEUDE[g.typ];
+  return lokal(seite, (g.x + def.b / 2) * K, (g.y + def.t) * K + 3);
+}
+
+function neueUeberfallSzene(vorlage, lage, saat) {
+  const zufall = festerZufall(saat);
+  const look = lookVon(lage.volk);
+  const z = dorfKopie(vorlage);
+  const ein = findeEingang(z, SEITEN.includes(lage.seite) ? lage.seite : 'n', !!lage.ring);
+  const seite = ein.seite;
+  const S = {
+    z, tore: {}, tuerme: { n: [], o: [], s: [], w: [] }, haeuser: z.gebaeude.filter(g => g.typ === 'haus' && imBetrieb(g)), bauten: [],
+    stein: ein.stein, eigenesDorf: true, eingang: ein, geo: geoFuer(ein),
+    look, zufall, gruppen: {}, phase: 'aufmarsch', ausgang: null, zeit: 0,
+    offen: { n: false, o: false, s: false, w: false }, schaden: new Set(),
+    einheiten: [], pfeile: [], steine: [], funken: [], staub: [], marken: [], rauch: [], qualm: [], fahne: null, salve: null,
+    soll: {}, sollG: 0, fallPause: 0, nr: 1, rammBruch: {}, torStoss: {}, katapultTurm: {}, kamera: { x: 0, y: 0, zx: null, zy: null }, puffer: null,
+    fallen: [], feuer: [], meldungen: [], milizGerufen: false, fronten: [seite]
+  };
+  geo(S);
+  {
+    /* Lichtung vor dem Eingang: 13 Kacheln hinaus, 5 zu jeder Seite (lokales Raster → Weltpixel) */
+    const [ax, ay] = welt(seite, WX0 - 13 * K, TY - 5 * K), [bx, by] = welt(seite, WX0 - 4, TY + 5 * K);
+    S.lichtung = { x0: Math.min(ax, bx), x1: Math.max(ax, bx), y0: Math.min(ay, by), y1: Math.max(ay, by) + 20 };
+  }
+  if (ein.tor) S.tore[seite] = ein.tor;
+  else if (ein.art !== 'mauer') S.offen[seite] = true;
+  const ex = (ein.x + 0.5) * K, ey = (ein.y + 0.5) * K;
+  const nahe = (g, r) => { const def = GEBAEUDE[g.typ]; return Math.hypot((g.x + def.b / 2) * K - ex, (g.y + def.t / 2) * K - ey) <= r * K; };
+  S.tuerme[seite] = z.gebaeude.filter(g => (g.typ === 'wachturm' || g.typ === 'balliste') && imBetrieb(g) && nahe(g, 10)).slice(0, 6);
+  S.fallen = z.fallen.filter(g => imBetrieb(g) && nahe(g, 12)).map(g => ({ g, x: (g.x + 0.5) * K, y: (g.y + 0.5) * K, zu: false }));
+
+  const neu = (s, einheit, sx, sy, mehr) => {
+    const u = {
+      id: S.nr++, seite: s, front: seite, einheit, gruppe: null, rolle: 'soldat', aussehen: Math.floor(zufall() * 8),
+      fern: einheit === 'bogenschuetze' || einheit === 'schuetze', belagerung: false,
+      x: lx(sx), y: ly(sy), slotX: lx(sx), slotY: ly(sy), richtung: s === 'e' ? 2 : 1, aktion: 'steht', stand: 'bereit', reserve: false,
+      kontakt: false, hieb: zufall() * 0.6, hiebZeit: 0, schuss: 0.4 + zufall() * 1.6, fall: 0, takt: zufall() * 6, seitlich: 2, ...mehr
+    };
+    u.breite = halbeBreite(u.art || einheit);
+    S.einheiten.push(u);
+    return u;
+  };
+
+  /* --- die Angreifer: eine Gruppe, Krieger ihres Volks mit ihren besonderen Truppen --- */
+  const plan = verteidigerPlan({ gegner: lage.gegner, merkmale: lage.merkmale }, [seite], { [seite]: 1 })[seite];
+  const nahArten = [...plan.besondere, ...Array(plan.nah).fill(plan.fuss)];
+  const p = plaetze('linie', nahArten.length, plan.schuetzen, zufall);
+  const trupps = {};
+  const setze = (art, q) => {
+    trupps[art] = (trupps[art] || 0) + 1;
+    const u = neu('e', art === 'schuetze' ? 'schuetze' : art, q[0], q[1], { gruppe: 'haupt', stand: 'marsch', art });
+    u.breite = halbeBreite(art);
+    u.kampfX = u.slotX; u.kampfY = u.slotY;
+    u.x = u.slotX - 8.2 * K - zufall() * 30;
+    return u;
+  };
+  nahArten.forEach((art, i) => setze(art, p.nah[i]));
+  for (let i = 0; i < plan.schuetzen; i++) setze('schuetze', p.fern[i]);
+  S.gruppen.haupt = { name: 'haupt', seite, formation: 'linie', figuren: nahArten.length + plan.schuetzen, trupps };
+
+  /* --- die Verteidiger: eigene Soldaten vor dem Tor und auf der Mauer, dazu ein paar Leute aus dem Dorf --- */
+  const sold = lage.soldaten || {};
+  let fuss = 0;
+  for (const id in sold) if (id !== 'rammbock' && id !== 'katapult') fuss += sold[id] || 0;
+  const faktor = fuss ? Math.min(1, 22 / fuss) : 1;
+  const nahIds = [], fernIds = [];
+  for (const id of ['speertraeger', 'legionaer', 'wache', 'reiter', 'bogenschuetze']) {
+    const n = sold[id] > 0 ? Math.max(1, Math.round(sold[id] * faktor)) : 0;
+    for (let i = 0; i < n; i++) (id === 'bogenschuetze' ? fernIds : nahIds).push(id);
+  }
+  const dorfLeute = Math.max(1, Math.min(4, Math.round(((lage.miliz && lage.miliz.grund) || 2) / 2)));
+  for (let i = 0; i < dorfLeute; i++) nahIds.push('miliz');
+  /* Tor zu: die Nahkämpfer stehen vor dem Tor. Offen (Lücke oder keine Mauer): sie warten dahinter, die Angreifer
+     kommen durch die Lücke herein. */
+  const offen = S.offen[seite], nahX = s => offen ? 10.9 + s * 0.55 : 8.35 - s * 0.55;
+  nahIds.forEach((id, i) => {
+    const spalte = Math.floor(i / 7), k = Math.min(7, nahIds.length - spalte * 7);
+    const sy = 5.62 + ((i % 7) - (k - 1) / 2) * 0.6;
+    if (id === 'miliz') neu('g', 'miliz', nahX(spalte), sy, { art: 'volk', werkzeug: WERKZEUGE[i % WERKZEUGE.length] });
+    else neu('g', id, nahX(spalte), sy, { art: id === 'reiter' ? 'reiter' : 'fuss' });
+  });
+  fernIds.forEach((id, i) => {
+    const spalte = Math.floor(i / 4), k = Math.min(4, fernIds.length - spalte * 4);
+    neu('g', id, (offen ? 12.4 : 11.3) + spalte * 0.42, 5.55 + ((i % 4) - (k - 1) / 2) * 0.5, { art: 'fuss' });
+  });
+  S.zahlG = S.einheiten.filter(u => u.seite === 'g').length;
+  S.sollG = S.zahlG;
+  S.soll.haupt = S.gruppen.haupt.figuren;
+  S.turmSchuss = S.tuerme[seite].map((t, i) => ({ front: seite, turm: t, x: (t.x + 1) * K, y: t.y * K - 6, rest: 1 + i * 0.7, bolzen: t.typ === 'balliste' }));
+  const blick = szeneFrontPunkt(S, 'haupt');
+  S.kamera.x = blick[0]; S.kamera.y = blick[1];
+  return S;
+}
+
+/** „Alle an die Mauer“: Einwohner rennen aus den Häusern zum Tor und kämpfen mit (Figuren: drei von vier, höchstens 12).
+    → Zahl der neuen Figuren. */
+export function szeneMiliz(S, leute) {
+  geo(S);
+  if (!S.eigenesDorf || S.milizGerufen) return 0;
+  S.milizGerufen = true;
+  const seite = S.fronten[0], z = S.zufall;
+  const n = Math.max(1, Math.min(12, Math.ceil((leute || 0) * 0.75)));
+  /* sie kommen aus den Häusern nahe am Tor (bis 7 Kacheln), sonst aus den Gassen gleich dahinter */
+  const quellen = S.haeuser.map(h => tuerLokal(seite, h)).filter(q => q[0] > WX1 + 8 && Math.hypot(q[0] - WX1, q[1] - TY) < 7 * K)
+    .sort((a, b) => Math.hypot(a[0] - WX1, a[1] - TY) - Math.hypot(b[0] - WX1, b[1] - TY)).slice(0, 5);
+  for (let i = 0; i < n; i++) {
+    const von = quellen.length && i % 2 === 0 ? quellen[(i / 2) % quellen.length] : [WX1 + (2.5 + (i % 3) * 0.8) * K, TY + ((i % 5) - 2) * 14];
+    const spalte = Math.floor(i / 4);
+    const u = {
+      id: S.nr++, seite: 'g', front: seite, einheit: 'miliz', gruppe: null, rolle: 'volk', art: 'volk', aussehen: Math.floor(z() * 8),
+      werkzeug: WERKZEUGE[Math.floor(z() * WERKZEUGE.length)], fern: false, belagerung: false,
+      x: von[0] + (z() - 0.5) * 10, y: von[1] + (z() - 0.5) * 8, slotY: ly(5.62 + ((i % 4) - 1.5) * 0.7),
+      slotX: S.offen[seite] ? WX1 + (0.9 + spalte * 0.55) * K : WX0 - (0.9 + spalte * 0.55) * K,
+      richtung: 1, aktion: 'geht', stand: 'marsch', rennt: true, reserve: false, kontakt: false, hieb: z() * 0.6, hiebZeit: 0, schuss: 9,
+      fall: 0, takt: z() * 6, seitlich: 1, breite: 0
+    };
+    S.einheiten.push(u);
+  }
+  S.zahlG += n;
+  S.torAufBis = S.zeit + 4.5;                // das Tor geht kurz auf, damit sie hinauskönnen
+  [S.kamera.zx, S.kamera.zy] = welt(seite, WX1 + K, TY);   // das Bild schwenkt ans Tor, man sieht sie kommen
+  return n;
+}
+
+/* Ende eines Überfalls: gehalten (die Angreifer fliehen) oder geplündert/in die Häuser (die Verteidiger laufen in die
+   Häuser, das Tor bricht, Plünderer tragen Säcke vom Lager weg, getroffene Gebäude brennen). */
+function endeUeberfall(S, ausgang, mehr) {
+  S.phase = 'ende'; S.ausgang = ausgang; S.salve = null;
+  const z = S.zufall, seite = S.fronten[0];
+  const angreifer = S.einheiten.filter(u => u.seite === 'e' && lebt(u)), verteidiger = S.einheiten.filter(u => u.seite === 'g' && lebt(u));
+  if (ausgang === 'gehalten') {
+    for (const u of angreifer) { u.stand = 'flieht'; u.zx = WX0 - (12 + z() * 2) * K; u.zy = u.y + (z() - 0.5) * 16; u.stolpert = 0; }
+    for (const u of verteidiger) u.stand = 'jubelt';
+    return;
+  }
+  if (!S.offen[seite]) brichTor(S, seite);
+  [S.kamera.zx, S.kamera.zy] = welt(seite, WX1 + 2.5 * K, TY);   // das Bild geht mit ins Dorf
+  const tor = [WX1 + 8, TY];
+  const nah = (a, b) => Math.hypot(a[0] - tor[0], a[1] - tor[1]) - Math.hypot(b[0] - tor[0], b[1] - tor[1]);
+  const haeuser = S.haeuser.map(h => tuerLokal(seite, h)).sort(nah).slice(0, 4);
+  verteidiger.forEach((u, i) => {
+    const h = haeuser.length ? haeuser[i % haeuser.length] : [WX1 + 6 * K, TY];
+    u.stand = 'flieht'; u.zx = h[0] + (z() - 0.5) * 8; u.zy = h[1]; u.insHaus = true;
+  });
+  /* Ziel der Plünderer: ein Lager (oder das Forum) nahe am Tor; liegt keins in 8 Kacheln, nehmen sie, was in den
+     nächsten Betrieben liegt – sonst laufen sie zu weit aus dem Bild, bevor das Ergebnis kommt */
+  const naheTuer = g => tuerLokal(seite, g), weit = p => Math.hypot(p[0] - tor[0], p[1] - tor[1]);
+  let ziel = S.z.gebaeude.filter(g => (g.typ === 'lager' || g.typ === 'forum') && imBetrieb(g)).map(naheTuer).filter(p => p[0] > WX1 && weit(p) < 8 * K).sort(nah).slice(0, 2);
+  if (!ziel.length) ziel = S.z.gebaeude.filter(g => { const d = GEBAEUDE[g.typ]; return imBetrieb(g) && !d.mauer && !d.deko && d.gruppe !== 'verteidigung'; })
+    .map(naheTuer).filter(p => p[0] > WX1 + 8).sort(nah).slice(0, 2);
+  if (!ziel.length) ziel = [[WX1 + 5 * K, TY]];
+  angreifer.forEach((u, i) => {
+    u.stolpert = 0;
+    if (u.art === 'elefant' || u.art === 'streitwagen' || u.fern || i % 3 === 2) { u.stand = 'jubelt'; return; }
+    const p = ziel[i % ziel.length];
+    u.stand = 'pluendert'; u.zx = p[0] + (z() - 0.5) * 24; u.zy = p[1] + (z() - 0.5) * 14;
+  });
+  for (const id of mehr.brennt || []) {
+    const g = S.z.gebaeude.find(b => b.id === id);
+    if (!g) continue;
+    const def = GEBAEUDE[g.typ];
+    const x = (g.x + def.b / 2) * K, y = (g.y + def.t * 0.45) * K;
+    S.feuer.push({ g, x, y, t: -0.8 - z() * 2.5, breit: def.b >= 3 });
+    S.rauch.push({ x, y: y - 14, rest: 1.2 + z() * 2 });
+  }
+}
+
+/* Figuren im eigenen Dorf: Angreifer im Look ihres Volks, Verteidiger als eigene Soldaten oder Dorf-Leute mit Werkzeug. */
+function zeichneImDorf(c, S, u, r, geht, t, tt, x, y) {
+  if (u.seite === 'e') {
+    zeichneFeind(c, u.art, S.look, u.aussehen, r, geht, t, u.takt, x, y, u.seitlich);
+    if (u.sack) zeichneSack(c, x, y - (u.art === 'reiter' ? 8 : 0));
+    return;
+  }
+  if (u.art === 'reiter') { zeichneEigenenReiter(c, u.aussehen, r, geht, t, u.takt, x, y); return; }
+  if (u.art === 'volk') {
+    const haut = u.stand === 'kampf' && !geht;
+    zeichneFigurBau(c, {
+      typ: 'volk', aussehen: u.aussehen % 8, richtung: r, pose: geht ? 'geht' : haut ? 'arbeitet' : 'steht',
+      bild: geht ? Math.floor(tt * 7) % 4 : haut ? ((tt * 1.4) % 1 < 0.55 ? 0 : 1) : 0, werkzeug: u.werkzeug || 'hacke'
+    }, x, y);
+    return;
+  }
+  eigeneFigur(c, S.z, u.einheit, u.aussehen, r, geht ? 'geht' : 'steht', u.id, x, y, tt);
+}
+
+/* Ein voller Sack auf der Schulter eines Plünderers. (x, y) = Fußpunkt. */
+function zeichneSack(c, x, y) {
+  x = Math.round(x); y = Math.round(y);
+  c.fillStyle = PAL.k; c.fillRect(x - 6, y - 19, 8, 8); c.fillRect(x - 4, y - 21, 4, 2);
+  c.fillStyle = PAL.t; c.fillRect(x - 5, y - 18, 6, 6);
+  c.fillStyle = PAL.T; c.fillRect(x - 5, y - 14, 6, 2); c.fillRect(x - 1, y - 18, 2, 4);
+  c.fillStyle = PAL.b; c.fillRect(x - 3, y - 20, 2, 2);
+}
+
+/* Eine offene Falle: ein Rahmen aus Holz mit flach liegenden Eisenbügeln, halb im Gras. (x, y) = Mitte der Kachel. */
+function zeichneFalleOffen(c, x, y) {
+  x = Math.round(x); y = Math.round(y);
+  c.fillStyle = PAL.k; c.fillRect(x - 9, y - 4, 18, 8);
+  c.fillStyle = PAL.T; c.fillRect(x - 8, y - 3, 16, 6);
+  c.fillStyle = PAL.t; c.fillRect(x - 6, y - 2, 12, 4);
+  c.fillStyle = PAL.s; c.fillRect(x - 6, y - 3, 12, 1); c.fillRect(x - 6, y + 2, 12, 1);
+  c.fillStyle = PAL.k; c.fillRect(x - 1, y - 1, 2, 2);
+}
+
+/* Eine zugeschnappte Falle: Zähne ragen aus dem Boden. (x, y) = Mitte der Kachel. */
+function zeichneFalleZu(c, x, y) {
+  x = Math.round(x); y = Math.round(y);
+  c.fillStyle = PAL.k; c.fillRect(x - 9, y - 2, 18, 4);
+  for (let i = 0; i < 5; i++) {
+    const zx = x - 8 + i * 4;
+    c.fillStyle = PAL.k; c.fillRect(zx, y - 8, 3, 7);
+    c.fillStyle = PAL.s; c.fillRect(zx + 1, y - 7, 1, 5);
+  }
+}
+
+function ueberfallStand(S) {
+  const n = f => S.einheiten.filter(f).length;
+  return {
+    eigenesDorf: true, eingang: { seite: S.eingang.seite, art: S.eingang.art, x: S.eingang.x, y: S.eingang.y, tor: !!S.eingang.tor },
+    angreifer: n(u => u.seite === 'e' && lebt(u)), verteidiger: n(u => u.seite === 'g' && lebt(u)),
+    miliz: n(u => u.seite === 'g' && u.art === 'volk' && lebt(u)), tuerme: S.tuerme[S.fronten[0]].length,
+    ballisten: S.tuerme[S.fronten[0]].filter(t => t.typ === 'balliste').length, bolzen: S.pfeile.filter(a => a.bolzen).length,
+    fallen: S.fallen.length, fallenZu: S.fallen.filter(f => f.zu).length, feuer: S.feuer.length,
+    pluendern: n(u => u.stand === 'pluendert'), saecke: n(u => u.sack && lebt(u)), imHaus: n(u => u.insHaus && u.stand === 'weg'),
+    ausgang: S.ausgang
+  };
 }
 
 /* ------------------------------------------------------------------ Bild einer Formation (für das Angriffsfenster) */
