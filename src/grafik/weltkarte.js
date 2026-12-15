@@ -1019,7 +1019,21 @@ function holeMarken() {
     fahneFeind: fahnenBilder(5, 3, 'X', 'x', null),
     marschEigen: inNeueLeinwand(marsch('m', 'M', 'm', 'I')),
     marschFeind: inNeueLeinwand(marsch('X', 'x', 'n', 'E')),
-    nebel: nebelBild(22)
+    nebel: nebelBild(22),
+    /* Rivale (KONZEPT 14.2): Krone über seiner Hauptstadt, kleine Krone bei seinen Untertanen */
+    krone: inNeueLeinwand(bildAusKarte([
+      '.k.k.k.',
+      'kakakak',
+      'kawaaak',
+      'kAmAmAk',
+      'kkkkkkk'
+    ])),
+    kroneKlein: inNeueLeinwand(bildAusKarte([
+      'k.k.k',
+      'kakak',
+      'kAAAk',
+      'kkkkk'
+    ]))
   };
   return markenCache;
 }
@@ -1110,7 +1124,7 @@ function baueEbene(lage) {
  * Zeichnet die Weltkarte in Kartenpixeln (der Aufrufer setzt Verschiebung und ganzzahligen Zoom).
  * lage = { siedlungen: [{ id, lon, lat, haltung: 'eigen'|'tribut'|'feindlich'|'neutral', nebel, angreifbar, gewaehlt, bedroht, art? }],
  *          wege: [[idA, idB], …], marsch: null | { von, nach, anteil 0…1, eigen, weg?: 'land' | 'see' },
- *          hafen?: true = Hafen-Zeichen bei Rom }
+ *          hafen?: true = Hafen-Zeichen bei Rom, rivale?: { volk, reich: [ids] } = Krone über dem Rivalen (KONZEPT 14.2) }
  * Über See (marsch.weg 'see') fährt ein Schiff auf der Seeroute (seeRoute), an Land marschiert der Trupp.
  * t = Sekunden (Fahnen wehen, Auswahl pulsiert, Überfall-Zeichen blinkt).
  */
@@ -1143,6 +1157,16 @@ export function zeichneWeltkarte(c, lage, t = 0) {
       ecken(c, o.x - 12 - p, o.y - 18 - p, 25 + p * 2, 23 + p * 2, 5, PAL.k, PAL.W);
     }
     if (s.bedroht && (t * 2) % 1 < 0.65) c.drawImage(marken.gefahr, o.x - 14, o.y - 22);
+  }
+  /* Rivale: Krone über der Hauptstadt, kleine Kronen bei den Untertanen (lage.rivale = { volk, reich: [ids] }) */
+  if (lage.rivale && nachId.has(lage.rivale.volk)) {
+    const o = ortVon(nachId.get(lage.rivale.volk));
+    c.drawImage(marken.krone, o.x - 10, o.y - 25);
+    for (const id of lage.rivale.reich || []) {
+      if (!nachId.has(id)) continue;
+      const u = ortVon(nachId.get(id));
+      c.drawImage(marken.kroneKlein, u.x - 9, u.y - 22);
+    }
   }
   /* Hafen-Zeichen bei Rom */
   if (lage.hafen && nachId.has('rom')) zeichneHafenZeichen(c, ortVon(nachId.get('rom')));

@@ -87,6 +87,7 @@ const DATEIEN = [
   'src/texte/hafen.js',
   'src/texte/fuehrung.js',
   'src/texte/chronik.js',
+  'src/texte/diplomatie.js',
   'src/ui/bau.css',
   'src/ui/baumenue.js',
   'src/ui/baumodus.js',
@@ -146,6 +147,7 @@ const DATEIEN = [
   'src/ui/planer.css',
   'src/ui/kampfbild.css',
   'src/ui/handel.css',
+  'src/ui/diplomatie.css',
   'src/ui/fuehrung.css',
   'src/ui/chronik.css',
   'src/ui/fenster-chronik.js',
@@ -160,6 +162,11 @@ const DATEIEN = [
   'src/daten/handel.js',
   'src/welt/handel.js',
   'src/ui/handel.js',
+  'src/daten/diplomatie.js',
+  'src/welt/diplomatie.js',
+  'src/welt/rivale.js',
+  'src/ui/diplomatie.js',
+  'src/grafik/anfuehrer.js',
   'src/ui/spielende.js'
 ];
 

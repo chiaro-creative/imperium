@@ -24,6 +24,7 @@ import { menge } from '../dorf/lager.js';
 import { hafenVon, hatHafen } from '../dorf/hafen.js';
 import { hatMarkt, handelInfo } from '../welt/handel.js';
 import { weltInfo, ueberfallInfo } from '../welt/welt.js';
+import { rivaleInfo } from '../welt/rivale.js';
 import { warenName, warenNamenText } from './format.js';
 import { VETERANEN, rangVon, kaempfeVon, anzeigeName } from '../dorf/veteranen.js';
 import { RODUNG } from '../daten/rodung.js';
@@ -64,6 +65,22 @@ export const HINWEISE = [
       { schluessel: 'hinweis.planer-1', werte: { tage: WELT.spaeher.sichtTage }, zeigeAuf: l.spaeherKnopf ? '.welt-tafel .planer-spaeher-knopf' : null },
       { schluessel: 'hinweis.planer-2', werte: { prozent: prozent(1 - WELT.gruppen.seiteSchwach) } },
       { schluessel: 'hinweis.planer-3', zeigeAuf: '.welt-tafel .planer-oeffnen' }
+    ]
+  },
+  {
+    id: 'gunst', amOrt: true,                          // Diplomatie (KONZEPT 14.1): Tafel eines Volks mit Gunst-Balken
+    wann: (z, l) => l.ort === 'welt' && l.weltModus === 'volk' && !!l.gunstTeil,
+    zeilen: () => [
+      { schluessel: 'hinweis.gunst-1', zeigeAuf: '.welt-tafel .gunst-geschenk' },
+      { schluessel: 'hinweis.gunst-2', zeigeAuf: '.welt-tafel .gunst-balken' }
+    ]
+  },
+  {
+    id: 'rivale', amOrt: true,                         // Rivale (KONZEPT 14.2): Karte offen, er hat sein erstes Volk
+    wann: (z, l) => l.ort === 'welt' && l.weltModus !== 'angriff' && rivaleInfo(z).voelker >= 2,
+    zeilen: z => [
+      { schluessel: 'hinweis.rivale-1', werte: { name: rivaleInfo(z).anfuehrer.name }, zeigeAuf: '.welt-kopf .welt-rivale' },
+      { schluessel: 'hinweis.rivale-2' }
     ]
   },
   {

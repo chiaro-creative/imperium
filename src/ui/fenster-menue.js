@@ -17,6 +17,7 @@ import { FORUM } from '../daten/forum.js';
 import { VOLK } from '../daten/volk.js';
 import { REGELN } from '../daten/regeln.js';
 import { WELT } from '../daten/welt.js';
+import { DIPLOMATIE, RIVALE } from '../daten/diplomatie.js';
 import { ZEIT } from '../daten/zeit.js';
 import { EINHEITEN, EINHEITEN_IDS, leuteJe } from '../daten/einheiten.js';
 import { TAKTE_PRO_TAG } from '../kern/zeit.js';
@@ -228,7 +229,10 @@ const HILFE = [
       mindest: WELT.gruppen.frontMindestLeute, runde: WELT.feldzug.reserveSelbstNach }), mehr: () => el('p', 'abschnitt-text', text('hilfe.formationen')) },
     { id: 'ueberfall', sym: 'sicherheit', ab: 1 },
     { id: 'veteranen', sym: 'armee', ab: 2, werte: () => ({ erfahren: VETERANEN.erfahrenAb, veteran: VETERANEN.veteranAb,
-      pErfahren: Math.round(VETERANEN.erfahrenBonus * 100), pVeteran: Math.round(VETERANEN.veteranBonus * 100) }) }
+      pErfahren: Math.round(VETERANEN.erfahrenBonus * 100), pVeteran: Math.round(VETERANEN.veteranBonus * 100) }) },
+    { id: 'diplomatie', sym: 'weltkarte', ab: DIPLOMATIE.abForum, werte: () => ({ verfall: DIPLOMATIE.verfallJeTag,
+      nachbarn: DIPLOMATIE.nachbarnNoetig, frieden: DIPLOMATIE.friedenAb }) },
+    { id: 'rivale', sym: 'armee', ab: 1, werte: () => ({ abstand: RIVALE.abstandTage }) }
   ] }
 ];
 

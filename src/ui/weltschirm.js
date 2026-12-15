@@ -41,6 +41,8 @@ import { startePlaner, oeffnePlaner, schliessePlaner, spaeherTeil, spaeherSig } 
 import { text } from '../texte.js';
 import { WELT } from '../daten/welt.js';
 import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
+import { starteDiplomatie, gunstTeil, gunstSig, haltungText, rivaleKopf, rivaleSig, rivaleTeil, schliesseGeschenk } from './diplomatie.js';
+import { rivaleInfo } from '../welt/rivale.js';
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -49,7 +51,7 @@ const ANZEIGE_ORT = { etrusker: { lon: 10.5, lat: 44.3 } };
 const anzeigeOrt = v => ANZEIGE_ORT[v.id] || v.ort;
 const TW = textWelt;
 
-let schirm = null, leinwand = null, namenEl = null, tafel = null, zielEl = null, warnung = null, hud = null;
+let schirm = null, leinwand = null, namenEl = null, tafel = null, zielEl = null, warnung = null, hud = null, rivaleKnopf = null;
 let offen = false;
 let zoom = 6, ox = 0, oy = 0;         // Gerätepixel je Kartenpixel; Verschiebung in Gerätepixeln
 let dpr = 1, B = 0, H = 0;
@@ -75,7 +77,12 @@ export function starteWeltschirm(uiEl) {
   const berichteKnopf = knopf('welt-knopf', 'Berichte', 'auftraege', () => { modus = modus === 'berichte' ? 'volk' : 'berichte'; tafelSig = ''; });
   const zu = knopf('knopf-zu welt-zu', '', 'abbruch', schliesse);
   zu.setAttribute('aria-label', 'Schließen');
-  kopf.append(zielEl, berichteKnopf, zu);
+  /* Rivale (KONZEPT 14.2): Bild und „Rivale: Name · n Völker“; Antippen zeigt sein Volk (ui/diplomatie.js) */
+  rivaleKnopf = knopf('welt-knopf welt-rivale', '', null, () => {
+    const r = rivaleInfo(spiel.z);
+    gewaehlt = r.volk; modus = 'volk'; zeigeVolk(r.volk); tafelSig = ''; takt();
+  });
+  kopf.append(zielEl, rivaleKnopf, berichteKnopf, zu);
   tafel = el('div', 'welt-tafel');
   tafel.addEventListener('pointerdown', e => e.stopPropagation());
   schirm.append(leinwand, namenEl, kopf, tafel);
@@ -99,6 +106,7 @@ export function starteWeltschirm(uiEl) {
   starteHandel(uiEl);          // Handelsfenster, Meldungen zu bedrohten Tributpflichtigen (ui/handel.js)
   starteSpielende(uiEl);       // Siegbild (ui/spielende.js)
   startePlaner(uiEl);          // Angriffsplaner (ui/planer.js)
+  starteDiplomatie(uiEl);      // Geschenke, Bündnis, Rivale (ui/diplomatie.js)
   setInterval(takt, 250);
 
   /* Prüfen: ?pruef&welt (Karte offen), &welt=etrusker (Volk gewählt), &weltmodus=angriff|berichte */
@@ -147,6 +155,7 @@ function oeffne(auswahl = null) {
 function schliesse() {
   schliesseHandel();
   schliessePlaner();
+  schliesseGeschenk();
   offen = false;
   schirm.hidden = true;
   hud.classList.remove('welt-offen');
@@ -281,7 +290,8 @@ function baueLage(z, info) {
   } else if (u) {
     marsch = { von: u.von, nach: SPIELER.id, anteil: Math.max(0, Math.min(1, 1 - u.restTakte / 2400)), eigen: false };
   }
-  return { siedlungen, wege, marsch, hafen: hatHafen(z) };
+  const r = rivaleInfo(z);                          // Rivale: Krone über seiner Hauptstadt, Zeichen bei seinen Untertanen
+  return { siedlungen, wege, marsch, hafen: hatHafen(z), rivale: r.besiegt ? null : { volk: r.volk, reich: r.untertanen } };
 }
 
 /* ------------------------------------------------------------------ Zeichnen */
@@ -336,6 +346,7 @@ function takt() {
   lage = baueLage(z, info);
   const tribut = info.voelker.filter(v => v.haltung === 'tribut' || v.herr === SPIELER.id).length;
   zielInhalt(zielEl, z, tribut, info.voelker.length);
+  rivaleKopf(rivaleKnopf, z);
   baueTafel(z, info, u);
 }
 
@@ -347,7 +358,8 @@ function baueTafel(z, info, u) {
   const sol = soldaten(z);
   const sig = JSON.stringify([modus, gewaehlt, v && [v.haltung, v.herr, v.bekannt, v.staerkeVon, v.staerkeBis, v.angreifbar, v.loyalitaet, v.droht && [v.droht.von, v.droht.tage]], trupps, formation, sol,
     u && [u.von, Math.ceil(u.restTakte / 100)], f && [f.ziel, f.phase, Math.ceil(f.restTakte / 100)], berichtId, berichte(z).length, z.forum.stufe,
-    modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0, handelSig(z), v && [v.weg, v.reisetage], v && v.bekannt ? spaeherSig(z, v) : '']);
+    modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0, handelSig(z), v && [v.weg, v.reisetage], v && v.bekannt ? spaeherSig(z, v) : '',
+    v ? gunstSig(z, v) : '', rivaleSig(z)]);
   if (sig === tafelSig) return;
   tafelSig = sig;
   tafel.textContent = '';
@@ -382,12 +394,14 @@ function baueTafel(z, info, u) {
   if (!v) return;
 
   tafel.append(el('div', 'welt-titel', v.name), zeile('leise', v.region || ''));
+  const rivale = rivaleTeil(z, v);                 // der Rivale: Bild, Reich, Plan (ui/diplomatie.js)
+  if (rivale) tafel.appendChild(rivale);
   if (!v.bekannt) {
     tafel.append(zeile('', TW('karte.nebel')), zeile('leise', wegText(v)));
     return;
   }
   const herrName = v.herr && v.herr !== SPIELER.id ? volkDef(v.herr)?.name : null;
-  const haltung = el('span', 'welt-marke h-' + (v.haltung || 'neutral'), v.herr === SPIELER.id ? TW('haltung.tribut') : TW('haltung.' + (v.haltung || 'neutral')));
+  const haltung = el('span', 'welt-marke h-' + (v.haltung || 'neutral'), haltungText(z, v) || (v.herr === SPIELER.id ? TW('haltung.tribut') : TW('haltung.' + (v.haltung || 'neutral'))));
   const marken = el('div', 'welt-marken');
   marken.appendChild(haltung);
   if (herrName) marken.appendChild(el('span', 'welt-marke', TW('karte.untertan', { herr: herrName })));
@@ -425,6 +439,8 @@ function baueTafel(z, info, u) {
     tafel.appendChild(spaeher);
     if (spaeher.tagName === 'BUTTON') tafel.appendChild(zeile('leise', text('planer.spaeher.wozu', { tage: WELT.spaeher.sichtTage + ' Tage' })));
   }
+  const gunst = gunstTeil(z, v, () => { tafelSig = ''; takt(); });   // Gunst, Geschenk, Bündnis (ui/diplomatie.js)
+  if (gunst) tafel.appendChild(gunst);
   const handel = handelTeil(z, v);
   if (handel) tafel.appendChild(handel);
 }
