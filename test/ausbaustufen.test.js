@@ -25,7 +25,7 @@ REGELN_WEG.wegPflicht = false;
 const WERKSTAETTEN = ['holzfaeller', 'steinbruch', 'lehmgrube', 'mine', 'muehle', 'baeckerei', 'saegewerk', 'steinmetz',
   'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner',
   /* Dorf-Ausbau (KONZEPT 13.1): die neuen Betriebe bekommen dieselben zwei Stufen */
-  'weide', 'gerberei', 'weberei', 'kaeserei', 'muenzpraegerei', 'garumsiederei', 'salbenkueche'];
+  'weide', 'gerberei', 'weberei', 'kaeserei', 'muenzpraegerei', 'garumsiederei', 'salbenkueche', 'hafen'];
 /* Dorf-Ausbau: die Steinmauer bekommt Stufe 2 „verstärkt“ ab Forum 7, das Haus Stufe 3 ab Forum 7 (KONZEPT 13.1) */
 const SPAETE_STUFEN = { haus: 7, steinmauer: 7 };
 const MIT_STUFEN = ['haus', 'lager', 'taverne', 'kaserne', 'wachturm', 'steinmauer', ...WERKSTAETTEN];

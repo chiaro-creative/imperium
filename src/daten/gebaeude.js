@@ -165,6 +165,15 @@ export const GEBAEUDE = {
     ],
     stufen: werkStufen()
   },
+  /* Hafen (KONZEPT 13.7, dorf/hafen.js): einmalig, steht immer am festen Platz am Nordufer des Flusses
+     (festerPlatz = linke obere Kachel, außerhalb des Baufelds). Mit ihm entsteht die Straße nach Norden bis zum Feld.
+     Zwei Fischer: etwa 30 Fisch je Tag, Stufe 2 (ab Forum 6) die Hälfte mehr. Öffnet die Seewege (hatHafen). */
+  hafen: {
+    name: 'Hafen', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 4, kosten: { bretter: 60, quader: 40, muenzen: 30 }, bauzeit: 1500,
+    einmalig: true, festerPlatz: { x: 24, y: 48 },
+    arbeitsplaetze: 2, rezepte: [{ rein: {}, raus: { fisch: 3 }, takte: 200 }],
+    stufen: [{ kosten: { bretter: 40, quader: 40, muenzen: 40 }, bauzeit: 1200, abForum: 6, tempo: 1.5 }]
+  },
 
   /* ---------- Handwerk ---------- */
   muehle: {

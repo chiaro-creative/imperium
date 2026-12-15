@@ -14,7 +14,7 @@ export const STAERKEN = {
   bauer: {
     id: 'bauer', name: 'Bauer', symbol: 'weizen', gewicht: 3,
     satz: 'Kennt Saat und Boden: Felder wachsen schneller.',
-    typen: ['weizenfeld', 'weinberg', 'olivenhain', 'weide']
+    typen: ['weizenfeld', 'weinberg', 'olivenhain', 'weide', 'hafen']
   },
   holzarbeiter: {
     id: 'holzarbeiter', name: 'Holzarbeiter', symbol: 'holz', gewicht: 3,

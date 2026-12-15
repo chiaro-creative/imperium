@@ -8,6 +8,7 @@
 import { KACHEL, KARTE } from '../../kern/konstanten.js';
 import { feldGroesse } from '../../daten/forum.js';
 import { hash, rausch } from './pixelbild.js';
+import { amFluss, inHafenLichtung } from './fluss.js';
 
 export const WELT = KARTE * KACHEL;      // Kantenlänge der Karte in Weltpixeln
 const ZELLE = 16;                        // Abstand der möglichen Plätze
@@ -63,8 +64,10 @@ const KRONE_HALB = 28, KRONE_HOCH = 66;
 /** Alle Natur-Dinge für eine Forum-Stufe.
     nah:  werden je Bild gezeichnet und mit Figuren nach Tiefe sortiert (nach y geordnet)
     fern: dichter Wald weit draußen, wird einmal in den Boden gemalt
-    Jedes Ding: { x, y, typ, v } – x, y = Fußpunkt in Weltpixeln, v = Spielart des Bildes. */
-export function naturPlan(stufe) {
+    Jedes Ding: { x, y, typ, v } – x, y = Fußpunkt in Weltpixeln, v = Spielart des Bildes.
+    Am Fluss weicht die Natur (fluss.js: amFluss); lichtung = true (ein Hafen steht oder wird gebaut): auch um den
+    Hafen und seine Straße steht nichts. */
+export function naturPlan(stufe, lichtung = false) {
   const f = feldPixel(stufe);
   const nah = [], fern = [];
   const n = WELT / ZELLE;
@@ -74,6 +77,7 @@ export function naturPlan(stufe) {
     if (x < 6 || y < 10 || x > WELT - 6 || y > WELT - 2) continue;
     const abstand = abstandZumFeld(f, x, y);
     if (!abstand) continue;
+    if (amFluss(x, y) || (lichtung && inHafenLichtung(x, y))) continue;
     const d = abstand / KACHEL;
     const u = hash(zx, zy, 101), art = hash(zx, zy, 104), wahl = hash(zx, zy, 107);
     const wy = feldwegY(x), wx = feldwegX(y);
@@ -109,6 +113,7 @@ export function naturPlan(stufe) {
   const stein = (x, y, typ) => {
     const sy = feldwegY(x), sx = feldwegX(y);
     if ((sy !== null && Math.abs(y - sy) < 16) || (sx !== null && Math.abs(x - sx) < 16)) return;
+    if (lichtung && inHafenLichtung(x, y)) return;
     nah.push({ x, y, typ, v: 0 });
   };
   const schritt = 4 * KACHEL;
@@ -121,7 +126,7 @@ export function naturPlan(stufe) {
 
   const ordne = (a, b) => a.y - b.y || a.x - b.x;
   nah.sort(ordne); fern.sort(ordne);
-  return { stufe, feld: f, nah, fern };
+  return { stufe, lichtung, feld: f, nah, fern };
 }
 
 /** Ist das ein Baum (wirft einen langen Schatten, wiegt sich im Wind)? */

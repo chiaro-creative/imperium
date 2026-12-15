@@ -13,6 +13,7 @@ import { bus } from '../kern/bus.js';
 import { erzeugeGebaeude, geaendert, gebaeudeNachId } from '../kern/zustand.js';
 import { imBaufeld, gebaeudeAuf, hatWeg } from '../kern/raster.js';
 import { fehlt, nimm, gib } from './lager.js';
+import { pruefeFestenPlatz, legeFesteStrasse, raeumeFesteStrasse, istFesteStrasse } from './hafen.js';
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 
@@ -114,7 +115,8 @@ export function kannBauen(z, typ, x, y) {
   if (def.nichtBaubar) return nein('nicht-moeglich');
   if (def.abForum > z.forum.stufe) return nein('forum-stufe', { abForum: def.abForum });
   if (def.einmalig && z.gebaeude.some(g => g.typ === typ)) return nein('einmalig');
-  const platz = pruefeFlaeche(z, def, x, y);
+  /* fester Platz (Hafen, dorf/hafen.js): nur dort, auch außerhalb des Baufelds */
+  const platz = def.festerPlatz ? pruefeFestenPlatz(z, typ, x, y) : pruefeFlaeche(z, def, x, y);
   if (platz) return nein(platz);
   return pruefeKosten(z, def.kosten) || { ok: true, kosten: def.kosten };
 }
@@ -127,6 +129,7 @@ export function baue(z, typ, x, y) {
   nimm(z, def.kosten);
   raeumeWege(z, def, x, y);
   const g = erzeugeGebaeude(z, typ, x, y, def.bauzeit > 0 ? 'bau' : 'aktiv');
+  if (def.festerPlatz) legeFesteStrasse(z, typ);    // Hafen: Straße bis zum Feld entsteht mit ihm
   const s = zaehler(z);
   s.gebaut[typ] = (s.gebaut[typ] || 0) + 1;
   bus.melde('gebaeude-gebaut', { gebaeude: g });
@@ -142,6 +145,7 @@ export function kannVersetzen(z, id, x, y) {
   if (!g) return nein('unbekannt');
   if (g.status !== 'aktiv') return nein('im-bau');
   const def = GEBAEUDE[g.typ];
+  if (def.festerPlatz) return nein('fester-platz');            // Hafen: bleibt an seinem Platz
   const platz = pruefeFlaeche(z, def, x, y, g);
   if (platz) return nein(platz);
   if (g.x === x && g.y === y) return nein('nicht-moeglich');     // steht schon dort
@@ -196,6 +200,7 @@ export function reisseAb(z, id) {
   const zutaten = g.prod && def.rezepte?.[g.prod.rezept]?.rein;
   for (const ware in zutaten || {}) gib(z, ware, zutaten[ware]);
   z.gebaeude.splice(z.gebaeude.indexOf(g), 1);
+  if (def.festerPlatz) raeumeFesteStrasse(z, g.typ);
   geaendert(z);                                  // erst jetzt: fällt ein Lager weg, gilt für die Rückgabe schon der kleinere Platz
   const zurueck = {};
   for (const ware in p.zurueck) {
@@ -230,6 +235,7 @@ export function legeWeg(z, x, y) {
 
 /** Liegt auf Kachel x, y eine Straße, die man entfernen kann? */
 export function kannWegEntfernen(z, x, y) {
+  if (istFesteStrasse(z, x, y)) return nein('fester-weg');      // Straße des Hafens außerhalb des Felds
   return hatWeg(z, x, y) ? { ok: true } : nein('kein-weg');
 }
 

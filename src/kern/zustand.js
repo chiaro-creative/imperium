@@ -9,6 +9,7 @@ import { TAKTE_PRO_TAG } from './zeit.js';
 import { FORUM_MAX } from '../daten/forum.js';
 import { neueWelt, richteWeltEin } from '../welt/welt.js';
 import { neueAufstellungen, richteAufstellungenEin } from '../dorf/aufstellung.js';
+import { richteHafenEin } from '../dorf/hafen.js';
 import { festerZufall } from './zufall.js';
 import { waehleName } from '../daten/namen.js';
 import { STAERKEN, STAERKEN_IDS, istStaerke } from '../daten/staerken.js';
@@ -157,6 +158,8 @@ export function migriere(z) {
   richteWeltEin(z);
   /* Aufstellungen (dorf/aufstellung.js): alte Spielstände bekommen drei leere Plätze */
   richteAufstellungenEin(z);
+  /* Hafen (seit 15.12.2026): steht an seinem festen Platz und hat seine Straße; alte Stände haben keinen – der Fluss ist einfach da */
+  richteHafenEin(z);
   /* Namen, Stärken und feste Einteilung (seit 14.12.2026): alte Stände bekommen Namen und Stärke nachgerüstet,
      eine feste Einteilung gilt nur für ein Gebäude, das es noch gibt */
   for (const e of alleLeute(z)) {
