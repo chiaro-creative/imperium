@@ -38,6 +38,7 @@ import { betriebZustand, feldZustand } from './produktion.js';
 import { menge } from './lager.js';
 import { pflegeFeste } from './zuweisung.js';
 import { passt } from '../daten/staerken.js';
+import { istAbwesend } from '../kern/abwesenheit.js';   // Während du weg warst (KONZEPT 14.7)
 
 const K = KACHEL, H = KACHEL / 2, TPT = TAKTE_PRO_TAG;
 
@@ -536,6 +537,7 @@ function zieheZu(z, d, takt) {
 
 /* Einer zieht weg: zuerst ein Freier, sonst der Arbeiter mit der unwichtigsten Arbeit. Soldaten bleiben. */
 function schickeFort(z, d, takt) {
+  if (istAbwesend(z)) return;                       // abwesend: niemand zieht weg (KONZEPT 14.7)
   const R = VOLK.arbeit;
   let wer = null, wie = -Infinity;
   for (const e of z.einwohner) {
