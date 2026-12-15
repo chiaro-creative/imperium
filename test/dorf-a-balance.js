@@ -121,7 +121,13 @@ export function wohnplaetze(z) {
 /** Wohin die Zufriedenheit will: { essen, sicherheit, vergnuegen, wert } je 0 … 100 (wie dorf/zufriedenheit.js). */
 export function stimmung(z) {
   const n = z.einwohner.length;
-  const essen = menge(z, 'brot') >= 1 ? 100 : menge(z, 'weizen') >= V.weizenJeMahlzeit ? 50 : 0;
+  /* Seit dem Dorf-Ausbau: Brot allein 80, Wein und Öl je +10 – wie dorf/zufriedenheit.js zählen sie auch, solange es
+     sie auf dieser Forum-Stufe noch nicht geben kann (Wein ab 2, Öl ab 3) */
+  let essen = menge(z, 'brot') >= 1 ? (VOLK.essen?.brotWert ?? 100) : menge(z, 'weizen') >= V.weizenJeMahlzeit ? (VOLK.essen?.getreideWert ?? 50) : 0;
+  const brot = menge(z, 'brot') >= 1;
+  if (menge(z, 'wein') > 0 || (brot && z.forum.stufe < 2)) essen += VOLK.essen?.weinBonus ?? 0;
+  if (menge(z, 'oel') > 0 || (brot && z.forum.stufe < 3)) essen += VOLK.essen?.oelBonus ?? 0;
+  essen = Math.min(100, essen);
   let punkte = V.sicherGrund, deko = 0;
   const haeuser = [], orte = [];
   for (const g of z.gebaeude) {

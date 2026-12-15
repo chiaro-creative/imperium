@@ -8,7 +8,7 @@ import { EINHEITEN } from './einheiten.js';
 import { FORUM } from './forum.js';
 
 /* Was das Volk selbst verbraucht (dorf/zufriedenheit.js) */
-const VOLK_WARE = { brot: 'essen', wein: 'genuss', oel: 'genuss' };
+const VOLK_WARE = { brot: 'essen', wein: 'genuss', oel: 'genuss', fisch: 'essen', kaese: 'luxus', garum: 'luxus', duftoel: 'luxus' };
 
 const merker = new Map();
 
@@ -33,11 +33,13 @@ export function hersteller(ware) { return Object.keys(GEBAEUDE).filter(t => kett
 /** Betriebe, die diese Ware verarbeiten. */
 export function abnehmer(ware) { return Object.keys(GEBAEUDE).filter(t => kette(t).rein.includes(ware)); }
 
-/** Wofür eine Ware gut ist: { betriebe: [typ…], einheiten: [id…], bau: true|false, volk: 'essen'|'genuss'|null }. */
+/** Wofür eine Ware gut ist: { betriebe: [typ…], einheiten: [id…], bau: true|false, volk: 'essen'|'genuss'|'luxus'|null,
+    heizt: [typ…] } – heizt: Vergnügungsbauten, die die Ware verbrauchen (Badehaus Holz, Theater Stoff; Dorf-Ausbau). */
 export function verwendung(ware) {
   const inKosten = k => !!k && k[ware] > 0;
   return {
     betriebe: abnehmer(ware),
+    heizt: Object.keys(GEBAEUDE).filter(t => GEBAEUDE[t].verbraucht && GEBAEUDE[t].verbraucht.ware === ware),
     einheiten: Object.keys(EINHEITEN).filter(id => inKosten(EINHEITEN[id].kosten)),
     bau: Object.values(GEBAEUDE).some(d => inKosten(d.kosten)) || FORUM.some(f => inKosten(f && f.kosten)),
     volk: VOLK_WARE[ware] || null
@@ -52,12 +54,13 @@ export function hauptketten() {
   for (const typ in GEBAEUDE) {
     const k = kette(typ);
     if (!k.rein.length || !k.raus.length) continue;
-    if (k.raus.some(w => abnehmer(w).length)) continue;          // kein letzter Betrieb
+    /* kein letzter Betrieb – außer sein Gut ist auch Baustoff (Bretter: Baustoff und Zutat der Gerberei) */
+    if (k.raus.some(w => abnehmer(w).length) && !k.raus.some(w => verwendung(w).bau)) continue;
     const glieder = [];
     let t = typ;
     for (let i = 0; t && i < 8; i++) {
-      const kt = kette(t), haupt = kt.rein[0];
-      glieder.unshift({ typ: t, dazu: kt.rein.slice(1) });
+      const kt = kette(t), wahl = GEBAEUDE[t].hauptZutat, haupt = kt.rein.includes(wahl) ? wahl : kt.rein[0];
+      glieder.unshift({ typ: t, dazu: kt.rein.filter(w => w !== haupt) });
       t = haupt ? hersteller(haupt)[0] : null;
     }
     aus.push({ glieder, ware: k.raus[0] });

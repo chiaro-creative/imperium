@@ -19,7 +19,17 @@
    - Ist eine Zutat knapp, die mehrere Betriebe brauchen (Holz!), kommen zuerst die mit kleinem def.vorrang dran
      (Bäckerei vor Ziegelei, Schmelze, Schmied – und alle vor Sägewerk und Bogner). So bleibt das Brot gesichert.
    - Felder wachsen nur mit Arbeiter (Tag und Nacht gleich, Straße und Stimmung zählen nicht). Im Winter geht
-     alles verloren, was noch auf dem Feld steht. */
+     alles verloren, was noch auf dem Feld steht.
+
+   Dorf-Ausbau (KONZEPT 13.2, 15.12.2026):
+   - Wahl (def.wahl: Weide, Mine, Schmied): Es läuft nur das Rezept g.rezept (Vorgabe 0, alte Spielstände ohne das
+     Feld also wie bisher). Gewählt wird über dorf/ausbau.js (setzeRezept).
+   - Rezepte mit abForum gibt es erst ab dieser Forum-Stufe (Gold in Mine und Schmelze ab 5).
+   - Rezepte mit behalte { ware: n } beginnen nur, wenn danach noch n übrig bleiben – und nur, solange ein Gebäude
+     diese Ware verbraucht (def.verbraucht: Weberei lässt dem Theater Stoff).
+   - Werkzeug: Beginnt ein Betrieb einen Durchgang und hat kein Werkzeug mehr, nimmt er 1 aus dem Lager (falls da).
+     g.werkzeug = restliche Arbeitstakte (REGELN.werkzeugTakte), so lange arbeitet er × (1 + REGELN.werkzeugBonus).
+     Gezählt wird nur, solange er wirklich arbeitet. */
 
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { REGELN } from '../daten/regeln.js';
@@ -113,13 +123,64 @@ function passtHinein(z, raus, kap) {
   return true;
 }
 
-/** Nummer des ersten Rezepts, das jetzt begonnen werden kann, sonst -1. */
-function waehleRezept(z, def, kap) {
+/** Gibt es das Rezept auf der jetzigen Forum-Stufe schon? */
+const rezeptFrei = (z, r) => !(r.abForum > z.forum.stufe);
+
+/** Nummer des gewählten Rezepts eines Betriebs mit Wahl (g.rezept, Vorgabe 0; unbekannte oder noch gesperrte
+    Nummern zählen als 0). Bei Betrieben ohne Wahl -1. */
+export function gewaehltesRezept(z, g) {
+  const def = g && GEBAEUDE[g.typ];
+  if (!def || !def.wahl || !def.rezepte) return -1;
+  const nr = Number.isInteger(g.rezept) ? g.rezept : 0;
+  const r = def.rezepte[nr];
+  return r && rezeptFrei(z, r) ? nr : 0;
+}
+
+/** Darf das Rezept wegen „behalte“ beginnen? (nur wenn ein Gebäude die Ware verbraucht) */
+function behaltOk(z, r) {
+  if (!r.behalte) return true;
+  const verbraucht = verbrauchteWaren(z);
+  for (const ware in r.behalte) {
+    if (verbraucht.has(ware) && menge(z, ware) - (r.rein[ware] || 0) < r.behalte[ware]) return false;
+  }
+  return true;
+}
+
+/** Nummer des ersten Rezepts, das jetzt begonnen werden kann, sonst -1. Mit Wahl nur das gewählte. */
+function waehleRezept(z, def, kap, g) {
   const r = def.rezepte;
+  if (def.wahl && g) {
+    const i = gewaehltesRezept(z, g);
+    return hat(z, r[i].rein) && passtHinein(z, r[i].raus, kap) ? i : -1;
+  }
   for (let i = 0; i < r.length; i++) {
-    if (hat(z, r[i].rein) && passtHinein(z, r[i].raus, kap)) return i;
+    if (rezeptFrei(z, r[i]) && behaltOk(z, r[i]) && hat(z, r[i].rein) && passtHinein(z, r[i].raus, kap)) return i;
   }
   return -1;
+}
+
+/** Mit welchem Rezept fängt der Betrieb an, wenn nichts da ist? (für „es fehlt …“ und die Anzeige)
+    Wahl: das gewählte. Sonst das erste freie Rezept, dessen Zutaten nicht im selben Haus entstehen (Anfang der Kette:
+    Kelterei Trauben → Most; Schmelze Eisenerz → Eisen). */
+function anfangsRezept(z, def, g) {
+  const r = def.rezepte;
+  if (def.wahl) return gewaehltesRezept(z, g);
+  const innen = new Set();
+  for (const x of r) for (const w in x.raus) innen.add(w);
+  for (let i = 0; i < r.length; i++) {
+    if (rezeptFrei(z, r[i]) && !Object.keys(r[i].rein).some(w => innen.has(w))) return i;
+  }
+  return r.length - 1;
+}
+
+/** Nimmt ein Werkzeug, wenn der Betrieb keins mehr hat und eins im Lager liegt. */
+function nimmWerkzeug(z, g) {
+  if (g.werkzeug > 0 || !(REGELN.werkzeugTakte > 0)) return;
+  if (nimm(z, { werkzeug: 1 })) {
+    g.werkzeug = REGELN.werkzeugTakte;
+    const s = zaehler(z);
+    s.werkzeug = (s.werkzeug || 0) + 1;
+  }
 }
 
 function frischesFeld() { return { gesaet: false, wuchs: 0, rest: 0 }; }
@@ -139,11 +200,15 @@ function betriebe(z) {
       if (def && (def.rezepte || def.feld)) liste.push(g);
     }
     liste.sort((a, b) => (GEBAEUDE[a.typ].vorrang || VORRANG_SONST) - (GEBAEUDE[b.typ].vorrang || VORRANG_SONST));   // stabil
-    m = { rev: z.rev, anzahl: z.gebaeude.length, quelle: z.gebaeude, liste };
+    /* Waren, die ein Gebäude im Dorf verbraucht (Badehaus Holz, Theater Stoff) – für „behalte“ in den Rezepten */
+    const verbraucht = new Set();
+    for (const g of z.gebaeude) { const def = GEBAEUDE[g.typ]; if (def && def.verbraucht && g.status !== 'bau') verbraucht.add(def.verbraucht.ware); }
+    m = { rev: z.rev, anzahl: z.gebaeude.length, quelle: z.gebaeude, liste, verbraucht };
     betriebMerker.set(z, m);
   }
   return m.liste;
 }
+function verbrauchteWaren(z) { betriebe(z); return betriebMerker.get(z).verbraucht; }
 
 /* ------------------------------------------------------------------ Takt */
 
@@ -170,15 +235,19 @@ function taktBetrieb(z, g, def, l, kap) {
   if (!p || typeof p !== 'object') p = g.prod = { rezept: -1, fort: 0 };
   let rezept = def.rezepte[p.rezept];
   if (!rezept) {
-    const nr = waehleRezept(z, def, kap);
+    const nr = waehleRezept(z, def, kap, g);
     if (nr < 0) { p.rezept = -1; p.fort = 0; return; }
     rezept = def.rezepte[nr];
     nimm(z, rezept.rein);
     p.rezept = nr;
     if (!(p.fort >= 0)) p.fort = 0;
+    nimmWerkzeug(z, g);
   }
+  const werkzeug = g.werkzeug > 0;
+  if (werkzeug) g.werkzeug--;
   p.fort += (leute / plaetze) * l.nachtFaktor * l.laune * (hatWegAnschluss(z, g) ? 1 + REGELN.wegBonus : 1) * staerkeFaktor(z, g, plaetze)
-    * stufenWert(def, g.stufe, 'tempo', 1);                          // Ausbaustufe (daten/gebaeude.js: werkStufen)
+    * stufenWert(def, g.stufe, 'tempo', 1)                           // Ausbaustufe (daten/gebaeude.js: werkStufen)
+    * (werkzeug ? 1 + (REGELN.werkzeugBonus || 0) : 1);              // Werkzeug (KONZEPT 13.2)
   if (p.fort < rezept.takte) return;
 
   /* Durchgang fertig: einlagern – oder warten, bis Platz ist */
@@ -189,8 +258,8 @@ function taktBetrieb(z, g, def, l, kap) {
     s.erzeugt[ware] = (s.erzeugt[ware] || 0) + rezept.raus[ware];
   }
   const ueber = Math.min(p.fort - rezept.takte, rezept.takte);    // angebrochene Arbeit zählt für den nächsten Durchgang
-  const nr = waehleRezept(z, def, kap);
-  if (nr >= 0) { nimm(z, def.rezepte[nr].rein); p.rezept = nr; p.fort = ueber; }
+  const nr = waehleRezept(z, def, kap, g);
+  if (nr >= 0) { nimm(z, def.rezepte[nr].rein); p.rezept = nr; p.fort = ueber; nimmWerkzeug(z, g); }
   else { p.rezept = -1; p.fort = 0; }
 }
 
@@ -352,11 +421,19 @@ export function setzeBetrieb(z, id, an) {
     leistung Tempo, bei 1 gedeckelt; tempo ist der wahre Faktor (mit Straße bis 1 + REGELN.wegBonus)
     rezept   der laufende Durchgang, sonst das Rezept, das als Nächstes drankommt; null bei Gebäuden ohne Rezept
     weg      Straße führt bis zum Lager oder Forum (ohne sie steht der Betrieb: grund 'ohne-strasse')
-    staerke  Arbeiter mit passender Stärke: bonus = REGELN.staerkeBonus × passend ÷ plaetze (steckt schon in tempo) */
+    staerke  Arbeiter mit passender Stärke: bonus = REGELN.staerkeBonus × passend ÷ plaetze (steckt schon in tempo)
+    werkzeug { hat, rest, bonus } – hat der Betrieb Werkzeug (rest = Arbeitstakte, bonus steckt schon in tempo);
+             null bei Gebäuden ohne Rezept
+    wahl     Nummer des gewählten Rezepts (Weide, Mine, Schmied), sonst -1 */
 export function betriebZustand(z, g) {
-  const aus = { laeuft: false, grund: null, fehlt: [], fortschritt: 0, leistung: 0, rezept: null, tempo: 0, besetzt: 0, plaetze: 0, weg: false, staerke: { passend: 0, plaetze: 0, bonus: 0 } };
+  const aus = { laeuft: false, grund: null, fehlt: [], fortschritt: 0, leistung: 0, rezept: null, tempo: 0, besetzt: 0, plaetze: 0, weg: false, staerke: { passend: 0, plaetze: 0, bonus: 0 }, werkzeug: null, wahl: -1 };
   const def = g ? GEBAEUDE[g.typ] : null;
   if (!def) return aus;
+  if (def.rezepte) {
+    const hatW = g.werkzeug > 0;
+    aus.werkzeug = { hat: hatW, rest: hatW ? g.werkzeug : 0, bonus: hatW ? REGELN.werkzeugBonus || 0 : 0 };
+    aus.wahl = gewaehltesRezept(z, g);
+  }
   const plaetze = def.arbeitsplaetze || 0;
   const rezepte = def.rezepte || null;
   aus.plaetze = plaetze;
@@ -374,8 +451,8 @@ export function betriebZustand(z, g) {
       aus.rezept = laufend;
       aus.fortschritt = Math.max(0, Math.min(1, p.fort / laufend.takte));
     } else {
-      naechstes = waehleRezept(z, def, kapazitaet(z));
-      aus.rezept = rezepte[naechstes >= 0 ? naechstes : rezepte.length - 1];
+      naechstes = waehleRezept(z, def, kapazitaet(z), g);
+      aus.rezept = rezepte[naechstes >= 0 ? naechstes : anfangsRezept(z, def, g)];
     }
   } else if (def.feld && g.feld && g.feld.gesaet) {
     aus.fortschritt = Math.max(0, Math.min(1, g.feld.wuchs / def.feld.reifNach));
@@ -389,7 +466,7 @@ export function betriebZustand(z, g) {
 
   const l = lage(z);
   let tempo = plaetze ? aus.besetzt / plaetze : 1;
-  if (rezepte) tempo *= l.nachtFaktor * l.laune * (aus.weg ? 1 + REGELN.wegBonus : 1) * stufenWert(def, g.stufe, 'tempo', 1);
+  if (rezepte) tempo *= l.nachtFaktor * l.laune * (aus.weg ? 1 + REGELN.wegBonus : 1) * stufenWert(def, g.stufe, 'tempo', 1) * (1 + aus.werkzeug.bonus);
   if (rezepte || def.feld) tempo *= 1 + aus.staerke.bonus;
   aus.tempo = tempo;
   aus.leistung = Math.min(1, tempo);
@@ -399,8 +476,9 @@ export function betriebZustand(z, g) {
       if (p.fort >= laufend.takte && !passtHinein(z, laufend.raus, kapazitaet(z))) { aus.grund = 'lager-voll'; return aus; }
     } else if (naechstes < 0) {
       /* Nichts möglich: Liegen für ein Rezept die Zutaten bereit, ist das Lager für das Erzeugnis voll. */
-      if (rezepte.some(r => hat(z, r.rein))) aus.grund = 'lager-voll';
-      else { aus.grund = 'fehlt-ware'; aus.fehlt = Object.keys(fehlt(z, rezepte[rezepte.length - 1].rein)); }
+      const moeglich = def.wahl ? [rezepte[aus.wahl]] : rezepte.filter(r => rezeptFrei(z, r) && behaltOk(z, r));
+      if (moeglich.some(r => hat(z, r.rein))) aus.grund = 'lager-voll';
+      else { aus.grund = 'fehlt-ware'; aus.fehlt = Object.keys(fehlt(z, rezepte[anfangsRezept(z, def, g)].rein)); }
       return aus;
     }
     if (tempo <= 0) { aus.grund = l.nacht ? 'nacht' : null; return aus; }

@@ -11,9 +11,18 @@
                (sonst trügen Sicherheit und Vergnügen ein hungerndes Dorf immer über die Wegzug-Grenze).
    Grund „taverne-ohne-wirt“: Ein fertiger Vergnügungsbau mit Arbeitsplatz hat niemanden und zählt deshalb nicht.
 
+   Dorf-Ausbau (KONZEPT 13.2, 15.12.2026):
+   Fisch       ohne Brot wird zuerst Fisch gegessen (zählt wie Getreide, halb erfüllt; Grund „nur-fisch“).
+   Luxus       Käse, Garum, Duftöl: Jede Ware, von der VOLK.luxus.genug im Lager liegt, hebt den Gesamtwert um
+               VOLK.luxus.punkte (zusammen höchstens VOLK.luxus.hoechstens) und wird dabei gegessen. Gründe „luxus“
+               (je Ware, mit werte { name, punkte }) und ab Forum 4 „luxus-fehlt“. zufriedenheitInfo(z).luxus.
+   Verbrauch   Vergnügungsbauten mit def.verbraucht (Badehaus Holz, Theater Stoff) nehmen ihre Ware je Tag aus dem
+               Lager; liegt keine da, wirken sie nicht (Grund „ohne-ware“ mit werte { name, ware }).
+
    Gerechnet wird einmal je Sekunde. Die drei Werte und der Gesamtwert nähern sich ihrem Sollwert langsam (kein Springen).
    Eigene Felder in z.zufriedenheit: hunger, durstWein, durstOel (angesammelter Bedarf), kost (letzte Mahlzeit:
-   1 Brot, 0.5 Getreide, 0 nichts), lage (−1 unzufrieden, 0, 1 zufrieden – nur für die Meldungen),
+   1 Brot, 0.5 Getreide oder Fisch, 0 nichts), kostFisch (die letzte halbe Mahlzeit war Fisch), luxusBedarf { ware: n },
+   verbrauchBedarf { gebaeudeId: n } (angesammelter Bedarf an Luxus und an der Ware der Vergnügungsbauten), lage (−1 unzufrieden, 0, 1 zufrieden – nur für die Meldungen),
    gemeldet (Takt, ab dem dieselbe Meldung zum Essen wieder kommen darf), meldStufe (wie ernst die letzte war).
 
    Meldungen (Texte in texte.js unter meldung.<code>): brot-knapp, brot-aus, essen-aus, volk-zufrieden, volk-unzufrieden. */
@@ -23,6 +32,7 @@ import { TAKTE_PRO_TAG, zeitInfo } from '../kern/zeit.js';
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { EINHEITEN } from '../daten/einheiten.js';
 import { VOLK } from '../daten/volk.js';
+import { WAREN } from '../daten/waren.js';
 import { gebaeudeMitte } from '../kern/raster.js';
 import { bus } from '../kern/bus.js';
 import { menge, nimm } from './lager.js';
@@ -39,8 +49,25 @@ function einwohnerZahl(z) {
 
 /* Welche Kost gäbe es jetzt? (für den allerersten Takt und für Spielstände ohne das Feld) */
 function kostJetzt(z) {
-  return menge(z, 'brot') >= 1 ? 1 : menge(z, 'weizen') >= VOLK.essen.weizenJeMahlzeit ? 0.5 : 0;
+  return menge(z, 'brot') >= 1 ? 1 : menge(z, 'fisch') >= (VOLK.essen.fischJeMahlzeit || 1) || menge(z, 'weizen') >= VOLK.essen.weizenJeMahlzeit ? 0.5 : 0;
 }
+
+/* Luxus (KONZEPT 13.2): Welche Luxuswaren wirken gerade? → { punkte, waren: [{ ware, da, punkte }] } */
+function luxusLage(z) {
+  const L = VOLK.luxus;
+  if (!L) return { punkte: 0, waren: [] };
+  let punkte = 0;
+  const waren = L.waren.map(ware => {
+    const da = menge(z, ware) >= L.genug;
+    const p = da ? Math.max(0, Math.min(L.punkte, L.hoechstens - punkte)) : 0;
+    punkte += p;
+    return { ware, da, punkte: p };
+  });
+  return { punkte, waren };
+}
+
+/* Vergnügungsbau mit Verbrauch (def.verbraucht): wirkt nur, solange seine Ware im Lager liegt. */
+function hatVerbrauchsware(z, def) { return !def.verbraucht || menge(z, def.verbraucht.ware) >= 1; }
 
 /* Legt die eigenen Felder an, falls sie fehlen (neues Spiel, alter Spielstand). Die drei Bedürfnisse beginnen
    dabei gleich dort, wo sie nach der Lage des Dorfes hingehören – sonst sackte der Balken in der ersten Minute
@@ -71,9 +98,31 @@ function iss(z, s, n) {
   s.hunger += essensBedarfJeTag(z, n) * anteil;
   while (s.hunger >= 1) {
     s.hunger -= 1;
+    s.kostFisch = false;
     if (nimm(z, { brot: 1 })) s.kost = 1;
+    else if (nimm(z, { fisch: E.fischJeMahlzeit || 1 })) { s.kost = 0.5; s.kostFisch = true; }
     else if (nimm(z, { weizen: E.weizenJeMahlzeit })) s.kost = 0.5;
     else s.kost = 0;
+  }
+  /* Luxus: wird nur gegessen, solange er wirkt (genug im Lager) */
+  const L = VOLK.luxus;
+  if (L) {
+    const bedarf = s.luxusBedarf || (s.luxusBedarf = {});
+    for (const w of luxusLage(z).waren) {
+      if (!w.da || !w.punkte) continue;
+      bedarf[w.ware] = (bedarf[w.ware] || 0) + n * L.proTag * anteil;
+      while (bedarf[w.ware] >= 1 && nimm(z, { [w.ware]: 1 })) bedarf[w.ware] -= 1;
+    }
+  }
+  /* Badehaus und Theater verbrauchen ihre Ware, solange sie offen sind */
+  for (const g of z.gebaeude) {
+    const def = GEBAEUDE[g.typ];
+    if (!def || !def.verbraucht || !inBetrieb(g) || g.an === false) continue;
+    if (def.arbeitsplaetze && !(g.arbeiter && g.arbeiter.length > 0)) continue;
+    const vb = s.verbrauchBedarf || (s.verbrauchBedarf = {});
+    vb[g.id] = (vb[g.id] || 0) + def.verbraucht.proTag * anteil;
+    while (vb[g.id] >= 1 && nimm(z, { [def.verbraucht.ware]: 1 })) vb[g.id] -= 1;
+    if (vb[g.id] > 2) vb[g.id] = 2;              // ohne Ware sammelt sich keine Schuld an
   }
   if (menge(z, 'wein') > 0) {
     s.durstWein += n * E.weinProTag * anteil;
@@ -101,8 +150,8 @@ function iss(z, s, n) {
 
 /* Gesamtwert aus den drei Bedürfnissen (je ein Drittel). Hunger: Ist das Bedürfnis Essen (der angezeigte, langsam
    folgende Wert essenJetzt) unter VOLK.essen.hungerAb gefallen, ist der Gesamtwert auf hungerDeckel begrenzt. */
-function gesamt(essen, sicherheit, vergnuegen, essenJetzt, n) {
-  const E = VOLK.essen, wert = (essen + sicherheit + vergnuegen) / 3;
+function gesamt(essen, sicherheit, vergnuegen, essenJetzt, n, luxus = 0) {
+  const E = VOLK.essen, wert = Math.min(100, (essen + sicherheit + vergnuegen) / 3 + luxus);
   return n > 0 && essenJetzt < E.hungerAb ? Math.min(wert, E.hungerDeckel) : wert;
 }
 
@@ -121,15 +170,19 @@ function lage(z) {
   let essen = kost >= 1 ? E.brotWert : kost > 0 ? E.getreideWert : 0;
   if (kost >= 1) {
     if (brotTage < E.knappTage) grund('essen-knapp', false); else grund('essen-gut', true);
-  } else if (kost > 0) grund('nur-getreide', false);
+  } else if (kost > 0) grund(s.kostFisch ? 'nur-fisch' : 'nur-getreide', false);
   else grund('essen-fehlt', false);
-  if (menge(z, 'wein') > 0) { essen += E.weinBonus; grund('wein', true); }
-  if (menge(z, 'oel') > 0) { essen += E.oelBonus; grund('oel', true); }
+  /* Was es auf dieser Forum-Stufe noch gar nicht geben kann (Wein vor Forum 2, Öl vor Forum 3), vermisst niemand:
+     dann zählt die Zugabe zum Brot, ohne dass etwas verbraucht wird – so bleibt der Anfang wie vor dem Dorf-Ausbau. */
+  const nochNicht = w => kost >= 1 && (WAREN[w]?.ab || 1) > (z.forum ? z.forum.stufe : 1);
+  if (menge(z, 'wein') > 0) { essen += E.weinBonus; grund('wein', true); } else if (nochNicht('wein')) essen += E.weinBonus;
+  if (menge(z, 'oel') > 0) { essen += E.oelBonus; grund('oel', true); } else if (nochNicht('oel')) essen += E.oelBonus;
   if (winter) grund('winter', false);
   essen = Math.min(100, essen);
 
   /* Sicherheit und Vergnügen: einmal durch alle Gebäude */
   let punkte = 0, mauern = 0, deko = 0, ohneWirt = 0;
+  const ohneWare = [];
   const haeuser = [], orte = [];
   for (const g of z.gebaeude) {
     const def = GEBAEUDE[g.typ];
@@ -139,7 +192,10 @@ function lage(z) {
     if (def.mauer) mauern++;
     if (def.deko) deko += def.deko.zufriedenheit || 0;
     /* Ein Vergnügungsbau zählt nur, wenn er geöffnet ist: nicht pausiert und – falls er Arbeitsplätze hat – besetzt. */
-    if (def.vergnuegen && g.an !== false && (!def.arbeitsplaetze || (g.arbeiter && g.arbeiter.length > 0))) orte.push(g);
+    if (def.vergnuegen && g.an !== false && (!def.arbeitsplaetze || (g.arbeiter && g.arbeiter.length > 0))) {
+      if (hatVerbrauchsware(z, def)) orte.push(g);
+      else if (!ohneWare.includes(g.typ)) ohneWare.push(g.typ);         // Badehaus ohne Holz, Theater ohne Stoff
+    }
     else if (def.vergnuegen && g.an !== false && g.status === 'aktiv') ohneWirt++;      // steht, aber niemand schenkt aus
   }
   let soldaten = 0;
@@ -182,11 +238,18 @@ function lage(z) {
   else if (vergnuegen >= V.gutAb) grund('vergnuegen-gut', true);
   if (ohneWirt) grund('taverne-ohne-wirt', false, { zahl: ohneWirt });
   if (deko > 0) grund('deko', true);
+  for (const typ of ohneWare) grund('ohne-ware', false, { name: GEBAEUDE[typ].name, ware: GEBAEUDE[typ].verbraucht.ware });
 
-  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n);
+  /* Luxus: hebt den Gesamtwert */
+  const luxus = luxusLage(z);
+  for (const w of luxus.waren) if (w.punkte > 0) grund('luxus', true, { ware: w.ware, punkte: w.punkte });
+  if (!luxus.punkte && z.forum && z.forum.stufe >= 4 && VOLK.luxus) grund('luxus-fehlt', false, { punkte: VOLK.luxus.hoechstens });
+
+  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte);
 
   return {
     soll: { essen, sicherheit, vergnuegen, wert },
+    luxus,
     gruende,
     zahlen: {
       einwohner: n, brotTage: brotTage === Infinity ? null : runde(brotTage),
@@ -210,11 +273,11 @@ export function taktZufriedenheit(z) {
   if (z.zeit.takt % Z.rechneAlle !== 0) return;
   const s = stand(z);
   iss(z, s, einwohnerZahl(z));
-  const { soll } = lage(z);
+  const { soll, luxus } = lage(z);
   s.essen = naehere(s.essen, soll.essen, Z.steigt, Z.faellt);
   s.sicherheit = naehere(s.sicherheit, soll.sicherheit, Z.steigt, Z.faellt);
   s.vergnuegen = naehere(s.vergnuegen, soll.vergnuegen, Z.steigt, Z.faellt);
-  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z)), Z.wertTempo, Z.wertTempo);
+  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte), Z.wertTempo, Z.wertTempo);
 
   /* Meldung, wenn das Volk unzufrieden oder zufrieden wird (mit etwas Abstand, damit es an der Grenze nicht flackert) */
   const unter = VOLK.wegzug.unter, ueber = VOLK.zuzug.ab;
@@ -244,6 +307,8 @@ export function zufriedenheitInfo(z) {
       wert: Math.round(l.soll.wert), essen: Math.round(l.soll.essen),
       sicherheit: Math.round(l.soll.sicherheit), vergnuegen: Math.round(l.soll.vergnuegen)
     },
-    zahlen: l.zahlen
+    zahlen: l.zahlen,
+    /* Dorf-Ausbau: Luxus hebt den Gesamtwert – punkte (0 … VOLK.luxus.hoechstens), je Ware { ware, da, punkte } */
+    luxus: l.luxus
   };
 }

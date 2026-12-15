@@ -20,5 +20,10 @@ export const REGELN = {
   unzufriedenAb: 30,         // Zufriedenheit darunter: Betriebe arbeiten langsamer …
   unzufriedenTempo: 0.75,    // … nämlich mit diesem Anteil
   staerkeBonus: 0.25,        // Arbeiter mit passender Stärke (daten/staerken.js): Betrieb so viel schneller, anteilig je Arbeitsplatz
+  /* Werkzeug (KONZEPT 13.2): Jeder Betrieb mit Rezept nimmt sich 1 Werkzeug aus dem Lager, sobald er einen Durchgang
+     beginnt und keins mehr hat. Es hält werkzeugTakte Arbeitstakte (2 Spieltage, gezählt nur, solange er arbeitet),
+     so lange ist er werkzeugBonus schneller. Ein Schmied auf Werkzeug (7 je Tag) versorgt also 14 Betriebe. */
+  werkzeugTakte: 4800,
+  werkzeugBonus: 0.25,
   tempoStufen: [1, 2]        // wählbare Spielgeschwindigkeiten
 };

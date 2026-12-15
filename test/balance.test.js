@@ -88,12 +88,15 @@ test('Daten: die Startaufstellung ist gültig (im Baufeld, nichts überlappt, La
 test('Keine Sackgasse in den Ketten: Alles, was ein Bau kostet, lässt sich auf seiner Forum-Stufe schon herstellen', () => {
   /* ab welcher Forum-Stufe gibt es eine Ware? (kleinste Stufe, auf der ein Hersteller samt seinen Zutaten baubar ist) */
   const ab = { muenzen: 1 };   // Münzen gibt es von Anfang an über Senat und Händler (Aufträge), nicht aus Betrieben
+  /* Fisch liefert der Hafen (KONZEPT 13.7, Auftrag „Fluss“ – ein anderer Zweig). Solange er hier noch fehlt, zählt
+     Fisch ab Forum 4 (ab dann gibt es den Hafen); ist der Hafen da, rechnet der Test ihn selbst. */
+  if (!GEBAEUDE.hafen) ab.fisch = 4;
   for (let runde = 0; runde < 10; runde++) {
     for (const typ in GEBAEUDE) {
       const def = GEBAEUDE[typ];
       const quellen = [...(def.rezepte || []), ...(def.feld ? [{ rein: {}, raus: { [def.feld.ware]: 1 } }] : [])];
       for (const r of quellen) {
-        let stufe = def.abForum;
+        let stufe = Math.max(def.abForum, r.abForum || 1);      // Gold in Mine und Schmelze erst ab Forum 5
         for (const ware in { ...def.kosten, ...r.rein }) stufe = Math.max(stufe, ab[ware] ?? Infinity);
         for (const ware in r.raus) if (stufe < (ab[ware] ?? Infinity)) ab[ware] = stufe;
       }
@@ -109,9 +112,15 @@ test('Keine Sackgasse in den Ketten: Alles, was ein Bau kostet, lässt sich auf 
   for (const f of FORUM.slice(1, FORUM_MAX)) for (const ware in f.kosten) assert.ok(ab[ware] <= f.stufe - 1, 'Forum ' + f.stufe + ' kostet ' + ware);
   for (const id in EINHEITEN) for (const ware in EINHEITEN[id].kosten) assert.ok(ab[ware] <= EINHEITEN[id].abForum, id + ' kostet ' + ware);
   for (const ware in REGELN.wegKosten) assert.equal(ab[ware], 1);
-  /* Lagerplatz: Die teuerste Rechnung muss mit Forum und einem Lager zu bezahlen sein. */
-  const platz = GEBAEUDE.forum.lager + GEBAEUDE.lager.lager;
-  for (const f of FORUM.slice(1, FORUM_MAX)) for (const ware in f.kosten) assert.ok(f.kosten[ware] <= platz, 'Forum ' + f.stufe + ': ' + ware + ' passt nicht ins Lager');
+  /* Lagerplatz: Die teuerste Rechnung muss mit Forum und einem Lager zu bezahlen sein – mit einem Lager auf der
+     höchsten Stufe, die es auf der Forum-Stufe davor schon gibt (Forum 8 kostet 400 Quader: Lager Stufe 3). */
+  const lagerPlatz = stufe => {
+    let p = GEBAEUDE.lager.lager;
+    for (const st of GEBAEUDE.lager.stufen || []) if ((st.abForum || 1) <= stufe) p = st.lager;
+    return GEBAEUDE.forum.lager + p;
+  };
+  for (const f of FORUM.slice(1, FORUM_MAX)) for (const ware in f.kosten) assert.ok(ware === 'muenzen' || f.kosten[ware] <= lagerPlatz(f.stufe - 1), 'Forum ' + f.stufe + ': ' + ware + ' passt nicht ins Lager');
+  for (const typ in GEBAEUDE) for (const ware in GEBAEUDE[typ].kosten) assert.ok(ware === 'muenzen' || GEBAEUDE[typ].kosten[ware] <= lagerPlatz(GEBAEUDE[typ].abForum), typ + ': ' + ware + ' passt nicht ins Lager');
 });
 
 /* ------------------------------------------------------------------ Start */

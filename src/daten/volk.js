@@ -110,10 +110,13 @@ export const VOLK = {
     proTag: 1,                 // Mahlzeiten je Einwohner und Spieltag (1 Mahlzeit = 1 Brot)
     winterFaktor: 1.5,         // im Winter so viel mehr
     weizenJeMahlzeit: 2,       // ohne Brot: so viel Weizen ersetzt eine Mahlzeit …
-    brotWert: 100,             // Bedürfnis Essen, wenn es Brot gibt
-    getreideWert: 50,          // … und wenn es nur Getreide gibt (halb erfüllt)
-    weinBonus: 15,             // Zugabe, solange Wein ausgeschenkt wird (zählt, wenn Brot knapp ist oder fehlt; Höchstwert bleibt 100)
-    oelBonus: 15,
+    /* Seit dem Dorf-Ausbau (15.12.2026) reicht Brot allein nicht mehr für 100: Vorher brachten Wein und Öl nichts,
+       sobald Brot da war, wurden aber trotzdem verbraucht. Jetzt: Brot 80, mit Wein 90, mit Wein und Öl 100. */
+    brotWert: 80,              // Bedürfnis Essen, wenn es Brot gibt
+    getreideWert: 50,          // … und wenn es nur Getreide oder Fisch gibt (halb erfüllt)
+    fischJeMahlzeit: 1,        // ohne Brot: so viel Fisch ersetzt eine Mahlzeit (wird vor dem Weizen gegessen, zählt wie Getreide)
+    weinBonus: 10,             // Zugabe, solange Wein ausgeschenkt wird (Höchstwert bleibt 100)
+    oelBonus: 10,
     weinProTag: 0.2,           // Verbrauch je Einwohner und Spieltag, solange vorhanden
     oelProTag: 0.15,
     knappTage: 1,              // reicht das Brot für weniger Tage, gilt es als knapp (nur Hinweis)
@@ -122,6 +125,18 @@ export const VOLK = {
        So führt anhaltender Hunger (rund zwei Tage ohne jedes Essen) zu langsamerer Arbeit und Wegzug. 100 = aus. */
     hungerAb: 20,
     hungerDeckel: 25
+  },
+
+  /* ---------- Luxus (KONZEPT 13.2) ----------
+     Jede Luxusware, von der mindestens „genug“ im Lager liegt, hebt die Zufriedenheit (den Gesamtwert, nicht ein
+     einzelnes Bedürfnis) um „punkte“, zusammen höchstens „hoechstens“. Solange sie wirkt, wird sie gegessen:
+     proTag je Einwohner und Spieltag (60 Einwohner: 3 je Tag – eine halbe Käserei). */
+  luxus: {
+    waren: ['kaese', 'garum', 'duftoel'],
+    punkte: 4,
+    hoechstens: 12,
+    genug: 1,
+    proTag: 0.05
   },
 
   /* ---------- Bedürfnis Sicherheit ---------- */

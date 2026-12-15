@@ -6,11 +6,14 @@ import { zufriedenheitInfo } from '../dorf/zufriedenheit.js';
 import { einwohnerZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
 import { text } from '../texte.js';
 import { el, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, balken } from './dom.js';
+import { warenName } from './format.js';
 
 const BEDUERFNISSE = [
-  { id: 'essen', codes: ['essen-gut', 'essen-knapp', 'essen-fehlt', 'nur-getreide', 'wein', 'oel', 'winter'] },
+  { id: 'essen', codes: ['essen-gut', 'essen-knapp', 'essen-fehlt', 'nur-getreide', 'nur-fisch', 'wein', 'oel', 'winter'] },
   { id: 'sicherheit', codes: ['sicher', 'unsicher', 'keine-mauer'] },
-  { id: 'vergnuegen', codes: ['vergnuegen-gut', 'vergnuegen-fehlt', 'haeuser-ohne-vergnuegen', 'deko'] }
+  { id: 'vergnuegen', codes: ['vergnuegen-gut', 'vergnuegen-fehlt', 'haeuser-ohne-vergnuegen', 'deko', 'ohne-ware'] },
+  /* Dorf-Ausbau: Luxus (Käse, Garum, Duftöl) kommt obendrauf – Zahl „+8“, Balken bis VOLK.luxus.hoechstens */
+  { id: 'luxus', symbol: 'kaese', codes: ['luxus', 'luxus-fehlt'] }
 ];
 
 export const VOLK_FENSTER = {
@@ -43,13 +46,13 @@ export const VOLK_FENSTER = {
       const block = el('section', 'beduerfnis');
       const kopf = el('div', 'volk-zeile');
       const n = el('span', 'zahl');
-      kopf.append(symbolBild(bd.id, 32), el('span', 'zeile-name', text('fenster.volk-' + bd.id)), n);
+      kopf.append(symbolBild(bd.symbol || bd.id, 32), el('span', 'zeile-name', text('fenster.volk-' + bd.id)), n);
       const bk = balken('balken-beduerfnis');
       const gruende = el('ul', 'gruende');
       const zahlen = el('p', 'volk-zahlen');
       block.append(kopf, bk.el, gruende, zahlen);
       inhalt.appendChild(block);
-      return { bd, n, bk, gruende, zahlen, sig: null };
+      return { bd, n, bk, gruende, zahlen, sig: null, block };
     });
 
     function aktualisiere(z) {
@@ -67,11 +70,20 @@ export const VOLK_FENSTER = {
       setzeText(leute, t);
 
       for (const bl of bloecke) {
-        const wert = info[bl.bd.id];
-        setzeText(bl.n, wert);
-        bl.bk.setze(wert / 100);
-        setzeKlasse(bl.bk.el, 'gut', wert >= 70);
-        setzeKlasse(bl.bk.el, 'schlecht', wert < 40);
+        if (bl.bd.id === 'luxus') {
+          const lx = info.luxus || { punkte: 0 }, hoechstens = VOLK.luxus ? VOLK.luxus.hoechstens : 0;
+          setzeVerborgen(bl.block, !hoechstens || (z.forum.stufe < 4 && !lx.punkte));
+          setzeText(bl.n, '+' + lx.punkte);
+          bl.bk.setze(hoechstens ? lx.punkte / hoechstens : 0);
+          setzeKlasse(bl.bk.el, 'gut', lx.punkte >= hoechstens);
+          setzeKlasse(bl.bk.el, 'schlecht', !lx.punkte);
+        } else {
+          const wert = info[bl.bd.id];
+          setzeText(bl.n, wert);
+          bl.bk.setze(wert / 100);
+          setzeKlasse(bl.bk.el, 'gut', wert >= 70);
+          setzeKlasse(bl.bk.el, 'schlecht', wert < 40);
+        }
         const gr = info.gruende.filter(g => bl.bd.codes.includes(g.code));
         const sig = JSON.stringify(gr);
         if (sig !== bl.sig) {
@@ -80,7 +92,9 @@ export const VOLK_FENSTER = {
           for (const g of gr) {
             const li = el('li', 'grund ' + (g.gut ? 'gut' : 'schlecht'));
             li.appendChild(el('span', 'grund-marke'));
-            li.appendChild(el('span', '', text('zgrund.' + g.code, g.werte || {})));
+            const werte = { ...(g.werte || {}) };
+            if (werte.ware) werte.ware = warenName(werte.ware);
+            li.appendChild(el('span', '', text('zgrund.' + g.code, werte)));
             bl.gruende.appendChild(li);
           }
         }

@@ -483,7 +483,7 @@ test('kannAusbauen: unbekannt, nicht-moeglich, im-bau, forum-stufe, zu-teuer, ho
   const lagerMuenzen = z.lager.muenzen || 0, sollFehlt = { ...GEBAEUDE.haus.stufen[0].kosten };
   sollFehlt.muenzen -= lagerMuenzen; if (sollFehlt.muenzen <= 0) delete sollFehlt.muenzen;
   assert.deepEqual(q.fehlt, sollFehlt);
-  haus.stufe = 2;
+  haus.stufe = GEBAEUDE.haus.stufen.length + 1;                // seit dem Dorf-Ausbau hat das Haus drei Stufen
   assert.equal(kannAusbauen(z, haus.id).grund, 'hoechste-stufe');
   const vorher = kopie(z);
   assert.equal(baueAus(z, haus.id).ok, false);
@@ -553,18 +553,23 @@ test('baueAus mit der ID des Forums baut das Forum aus', () => {
 
 test('Forum: über FORUM_MAX hinaus → spaeter; ganz oben → hoechste-stufe', () => {
   const z = dorf(), forum = forumVon(z);
-  for (const ware of ['bretter', 'quader', 'ziegel', 'stein', 'wein', 'waffen', 'toga', 'muenzen']) z.lager[ware] = 100000;
+  for (const f of FORUM) for (const ware in f.kosten || {}) z.lager[ware] = 100000;
   for (let stufe = 2; stufe <= FORUM_MAX; stufe++) {
     assert.equal(baueForumAus(z).ok, true, 'Ausbau auf Stufe ' + stufe);
     arbeite(z, FORUM[stufe - 1].bauzeit);
     assert.equal(z.forum.stufe, stufe);
     assert.equal(baufeld(z).groesse, FORUM[stufe - 1].feld);
   }
-  assert.equal(kannForumAusbauen(z).grund, 'spaeter');
-  assert.equal(baueForumAus(z).grund, 'spaeter');
+  /* Seit dem Dorf-Ausbau ist FORUM_MAX die letzte Stufe: dann heißt es „höchste Stufe“. Gäbe es später wieder
+     Stufen über FORUM_MAX hinaus (Daten schon da, Spiel noch nicht so weit), hieße es „kommt später“. */
+  const erwartet = FORUM_MAX < FORUM.length ? 'spaeter' : 'hoechste-stufe';
+  assert.equal(kannForumAusbauen(z).grund, erwartet);
+  assert.equal(baueForumAus(z).grund, erwartet);
   assert.equal(z.forum.stufe, FORUM_MAX);
   z.forum.stufe = forum.stufe = FORUM.length;
   assert.equal(kannForumAusbauen(z).grund, 'hoechste-stufe');
+  /* Feldgröße wie in KONZEPT 4.6: 20, 24, 28, 32, 36, 40, 44, 44 */
+  assert.deepEqual(FORUM.map(f => f.feld), [20, 24, 28, 32, 36, 40, 44, 44]);
 });
 
 test('Forum im Umzug kann nicht ausgebaut werden → im-bau', () => {

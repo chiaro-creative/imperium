@@ -299,14 +299,14 @@ function ringInfo(z) {
   const m = ringMerker.get(z);
   if (m && m.rev === z.rev && m.quelle === z.gebaeude) return m.info;
   const N = KARTE, mauer = new Uint8Array(N * N);
-  let forum = null, stuecke = 0, stein = 0;
+  let forum = null, stuecke = 0, stein = 0, verstaerkt = 0;
   for (const g of z.gebaeude) {
     const def = GEBAEUDE[g.typ];
     if (!def) continue;
     if (g.typ === 'forum') forum = g;
     if (!def.mauer || !inBetrieb(g)) continue;
     stuecke++;
-    if (g.typ === 'steinmauer') stein++;
+    if (g.typ === 'steinmauer') { stein++; if ((g.stufe || 1) >= 2) verstaerkt++; }     // Dorf-Ausbau: verstärkte Steinmauer
     for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
       const x = g.x + dx, y = g.y + dy;
       if (x >= 0 && y >= 0 && x < N && y < N) mauer[y * N + x] = 1;
@@ -327,7 +327,7 @@ function ringInfo(z) {
     }
     if (geschlossen) innen = besucht;
   }
-  const info = { geschlossen, innen, stuecke, stein, forum };
+  const info = { geschlossen, innen, stuecke, stein, verstaerkt, forum };
   ringMerker.set(z, { rev: z.rev, quelle: z.gebaeude, info });
   return info;
 }
@@ -347,22 +347,25 @@ function verteidigung(z) {
   const s = soldaten(z);
   let soldatenWert = 0, soldatenZahl = 0;
   for (const id in s) { soldatenZahl += s[id]; soldatenWert += s[id] * (EINHEITEN[id]?.verteidigung || 0); }
-  let tuerme = 0, turmWert = 0, graeben = 0;
+  let tuerme = 0, turmWert = 0, graeben = 0, ballisten = 0, fallen = 0;
   for (const g of z.gebaeude) {
     if (!inBetrieb(g)) continue;
     if (g.typ === 'wachturm') { tuerme++; turmWert += stufenWert(GEBAEUDE.wachturm, g.stufe, 'turm', 1); }   // Stufe 2 zählt 1,5
+    if (g.typ === 'balliste') { tuerme++; ballisten++; turmWert += GEBAEUDE.balliste.turm || 1; }         // Dorf-Ausbau: wie zwei Türme
     if (g.typ === 'graben') graeben++;
+    if (g.typ === 'fallen') fallen++;
   }
   const ring = ringInfo(z);
   const steinRing = ring.geschlossen && ring.stein * 2 >= ring.stuecke;
-  const faktor = ring.geschlossen ? (steinRing ? V.steinRingFaktor : V.ringFaktor) : 1;
+  const verstaerkt = steinRing && ring.verstaerkt * 2 >= ring.stuecke;     // Dorf-Ausbau: Ring überwiegend verstärkt
+  const faktor = ring.geschlossen ? (verstaerkt ? V.verstaerktRingFaktor : steinRing ? V.steinRingFaktor : V.ringFaktor) : 1;
   const miliz = V.milizGrund + V.milizJeEinwohner * einwohnerZahl(z);
-  const mauerWert = ring.geschlossen ? (steinRing ? V.steinRingGrund : V.ringGrund) : Math.min(V.mauerOffenHoechstens, ring.stuecke * V.mauerOffen);
-  const bauten = turmWert * V.turm + mauerWert + Math.min(V.grabenHoechstens, graeben * V.graben);
+  const mauerWert = ring.geschlossen ? (verstaerkt ? V.verstaerktRingGrund : steinRing ? V.steinRingGrund : V.ringGrund) : Math.min(V.mauerOffenHoechstens, ring.stuecke * V.mauerOffen);
+  const bauten = turmWert * V.turm + mauerWert + Math.min(V.grabenHoechstens, graeben * V.graben) + Math.min(V.fallenHoechstens, fallen * V.falle);
   const wert = miliz + soldatenWert * faktor + bauten;
   return {
     wert: zwei(wert), miliz: zwei(miliz), soldatenWert: zwei(soldatenWert * faktor), bauten: zwei(bauten),
-    soldaten: s, soldatenZahl, tuerme, graeben, ring
+    soldaten: s, soldatenZahl, tuerme, graeben, ring, ballisten, fallen, verstaerkt
   };
 }
 
@@ -391,14 +394,14 @@ export function getroffeneGebaeude(z, richtung, verhaeltnis) {
   for (const g of z.gebaeude) {
     if (!inBetrieb(g)) continue;
     const m = gebaeudeMitte(g);
-    if (g.typ === 'wachturm') schutz.push({ x: m.x, y: m.y, r: V.turmSchutz * stufenWert(GEBAEUDE.wachturm, g.stufe, 'turm', 1), wert: V.turmSchutzWert });
+    if (g.typ === 'wachturm' || g.typ === 'balliste') schutz.push({ x: m.x, y: m.y, r: V.turmSchutz * stufenWert(GEBAEUDE[g.typ], g.stufe, 'turm', 1), wert: V.turmSchutzWert });
     if (g.typ === 'kaserne') schutz.push({ x: m.x, y: m.y, r: V.kaserneSchutz, wert: V.kaserneSchutzWert });
   }
   const aussen = [], innen = [];
   let forum = null;
   for (const g of z.gebaeude) {
     const def = GEBAEUDE[g.typ];
-    if (!def || def.mauer || def.deko || g.typ === 'graben' || g.status === 'bau' || g.schaden > 0) continue;
+    if (!def || def.mauer || def.deko || g.typ === 'graben' || g.typ === 'fallen' || g.status === 'bau' || g.schaden > 0) continue;
     if (g.typ === 'forum') { forum = g; continue; }
     const wert = aussenWert(z, g, richtung, ring, schutz);
     const drin = ring.geschlossen ? liegtInnen(ring, g) : wert < 0;
@@ -1194,7 +1197,8 @@ export function verteidigungInfo(z) {
   return {
     wert: v.wert, soldaten: v.soldatenZahl, soldatenWert: v.soldatenWert, bauten: v.bauten, miliz: v.miliz,
     tuerme: v.tuerme, ringGeschlossen: v.ring.geschlossen, steinRing: v.ring.geschlossen && v.ring.stein * 2 >= v.ring.stuecke,
-    einheiten: v.soldaten, tipps
+    einheiten: v.soldaten, tipps,
+    ballisten: v.ballisten, fallen: v.fallen, verstaerkt: v.verstaerkt         // Dorf-Ausbau (tuerme zählt Ballisten mit)
   };
 }
 

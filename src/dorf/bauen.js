@@ -451,6 +451,11 @@ function schliesseAb(z, g) {
   geaendert(z);
   bus.melde('gebaeude-fertig', { gebaeude: g, art });
   if (art === 'ausbau' && g.typ === 'forum') bus.melde('forum-ausgebaut', { stufe: z.forum.stufe });
+  /* Dorf-Ausbau: Das Ziel im Dorf ist erreicht – einmal je Spielstand (auch wenn er abgerissen und neu gebaut wird) */
+  if (art === 'bau' && g.typ === 'triumphbogen' && !zaehler(z).triumphbogen) {
+    zaehler(z).triumphbogen = z.zeit.takt;
+    bus.melde('triumphbogen-fertig', { gebaeude: g });
+  }
 }
 
 /** Ein Takt: zählt bei Baustellen, Umzügen und Ausbauten die Restzeit herunter. */

@@ -75,6 +75,10 @@ export const WELT = {
     ringFaktor: 1.4,           // … und Soldaten verteidigen so viel stärker
     steinRingGrund: 8,         // dasselbe, wenn der Ring überwiegend aus Steinmauer besteht
     steinRingFaktor: 1.7,
+    verstaerktRingGrund: 12,   // Dorf-Ausbau: Ring überwiegend aus verstärkter Steinmauer (ab Forum 7)
+    verstaerktRingFaktor: 2,
+    falle: 0.3,                // je Stück Fallen (ab Forum 4) …
+    fallenHoechstens: 6,       // … höchstens so viel; eine Balliste zählt wie zwei Türme (daten/gebaeude.js: turm)
     turmSchutz: 5,             // Gebäude bis zu so vielen Kacheln um einen Wachturm gelten als geschützt …
     turmSchutzWert: 6,         // … und rücken in der Reihenfolge der Treffer so weit nach innen
     kaserneSchutz: 4,          // dasselbe um die Kaserne

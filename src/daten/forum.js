@@ -1,13 +1,22 @@
 /* Forum-Stufen: Feldgröße, Ausbaukosten und Bauzeit (Takte). Index 0 = Stufe 1.
    Was eine Stufe freischaltet, steht bei jedem Gebäude in gebaeude.js (abForum).
    Stufe 2 und 3 sind durchgerechnet (test/balance.test.js): Stufe 2 steht nach etwa 15–25 Minuten Spielzeit,
-   Stufe 3 nach etwa 45–70. Ab Stufe 4 sind es noch die Startwerte aus KONZEPT.md (kommt mit Meilenstein 2). */
+   Stufe 3 nach etwa 45–70.
+   Stufe 4–8 (Dorf-Ausbau, 15.12.2026) sind mit dem Probedorf aus test/dorf-ausbau-balance.js durchgespielt
+   (test/ausbau-balance.test.js; Stufe für Stufe kommt dazu, was der Plan dort nennt):
+     Forum 3→4  29 min  Engpass Quader und Bretter (dazu Neubauten); 20 Waffen statt 40 Wein, weil der Wein im
+                        Winter ausgeht und das Volk ihn trinkt – die Waffen schafft der Schmied der Stufe 3 in drei Tagen
+     Forum 4→5  28 min  Togen aus der ersten Weide (Schafe) und Weberei; Waffen 50
+     Forum 5→6  32 min  100 Münzen und das Theater (50): Gold-Mine, zweite Schmelze und Münzprägerei
+     Forum 6→7  31 min  250 Münzen, 300 Quader – dritter Steinmetz, die Prägerei läuft
+     Forum 7→8  37 min  400 Münzen, 400 Quader (dazu Stadthäuser mit Togen); dafür braucht es ein Lager auf Stufe 3
+   Zusammen gut zweieinhalb Stunden. Wer Werkzeug macht, Aufträge erfüllt und Tribut eintreibt, ist schneller. */
 
 export const FORUM = [
   { stufe: 1, feld: 20, kosten: null },
   { stufe: 2, feld: 24, kosten: { bretter: 120, stein: 80 }, bauzeit: 1200 },
   { stufe: 3, feld: 28, kosten: { bretter: 120, quader: 100, ziegel: 60, muenzen: 50 }, bauzeit: 1800 },
-  { stufe: 4, feld: 32, kosten: { quader: 150, ziegel: 120, wein: 40 }, bauzeit: 2400 },
+  { stufe: 4, feld: 32, kosten: { quader: 150, ziegel: 120, waffen: 20 }, bauzeit: 2400 },
   { stufe: 5, feld: 36, kosten: { quader: 200, waffen: 50, toga: 40 }, bauzeit: 2400 },
   { stufe: 6, feld: 40, kosten: { quader: 250, muenzen: 100 }, bauzeit: 3600 },
   { stufe: 7, feld: 44, kosten: { quader: 300, muenzen: 200 }, bauzeit: 3600 },

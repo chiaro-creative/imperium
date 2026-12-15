@@ -23,12 +23,16 @@ import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
 REGELN_WEG.wegPflicht = false;
 
 const WERKSTAETTEN = ['holzfaeller', 'steinbruch', 'lehmgrube', 'mine', 'muehle', 'baeckerei', 'saegewerk', 'steinmetz',
-  'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner'];
-const MIT_STUFEN = ['haus', 'lager', 'taverne', 'kaserne', 'wachturm', ...WERKSTAETTEN];
+  'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner',
+  /* Dorf-Ausbau (KONZEPT 13.1): die neuen Betriebe bekommen dieselben zwei Stufen */
+  'weide', 'gerberei', 'weberei', 'kaeserei', 'muenzpraegerei', 'garumsiederei', 'salbenkueche'];
+/* Dorf-Ausbau: die Steinmauer bekommt Stufe 2 „verstärkt“ ab Forum 7, das Haus Stufe 3 ab Forum 7 (KONZEPT 13.1) */
+const SPAETE_STUFEN = { haus: 7, steinmauer: 7 };
+const MIT_STUFEN = ['haus', 'lager', 'taverne', 'kaserne', 'wachturm', 'steinmauer', ...WERKSTAETTEN];
 
 /** Volles Lager für jeden Ausbau (direkt gesetzt, die Grenze des Lagers zählt beim Bezahlen nicht). */
 function vollesLager(z) {
-  for (const ware of ['holz', 'stein', 'bretter', 'ziegel', 'quader', 'muenzen']) z.lager[ware] = 500;
+  for (const ware of ['holz', 'stein', 'bretter', 'ziegel', 'quader', 'muenzen', 'toga']) z.lager[ware] = 500;
 }
 
 /** Baut ein Gebäude bis zur Stufe aus (Forum wird passend gestellt, Bauzeit läuft ab). */
@@ -51,12 +55,13 @@ test('Stufen gibt es genau dort, wo es Sinn ergibt: Wohnen, Lager, Taverne, Kase
   for (const typ in GEBAEUDE) {
     const def = GEBAEUDE[typ];
     if (def.rezepte) assert.ok(def.stufen, typ + ': jeder Betrieb mit Rezept lässt sich ausbauen');
-    if (def.feld || def.deko || def.mauer && typ !== 'wachturm' || def.ziehbar) assert.ok(!def.stufen, typ + ': keine Stufen (man baut einfach mehr davon)');
+    if ((def.feld || def.deko || def.mauer && typ !== 'wachturm' || def.ziehbar) && !SPAETE_STUFEN[typ]) assert.ok(!def.stufen, typ + ': keine Stufen (man baut einfach mehr davon)');
   }
   for (const typ of MIT_STUFEN) {
     const st = GEBAEUDE[typ].stufen;
     assert.ok(st[0].abForum >= 2, typ + ': Stufe 2 frühestens ab Forum 2');
-    if (st[1]) assert.equal(st[1].abForum, 3, typ + ': Stufe 3 ab Forum 3');
+    if (SPAETE_STUFEN[typ]) assert.equal(st[st.length - 1].abForum, SPAETE_STUFEN[typ], typ + ': höchste Stufe ab Forum ' + SPAETE_STUFEN[typ]);
+    else if (st[1]) assert.equal(st[1].abForum, 3, typ + ': Stufe 3 ab Forum 3');
     if (st[1]) assert.ok(st[1].kosten.quader || st[1].kosten.muenzen, typ + ': Stufe 3 kostet Quader oder Münzen');
     for (const s of st) assert.ok(s.bauzeit > 0 && Object.keys(s.kosten).length > 0, typ + ': Ausbau kostet etwas und dauert');
   }
@@ -150,7 +155,7 @@ for (const typ of MIT_STUFEN) {
     assert.equal(h.stufe, 2);
     assert.equal(h.status, 'aktiv');
     if (GEBAEUDE[typ].stufen[1]) {
-      vollesLager(geladen); geladen.forum.stufe = 3;
+      vollesLager(geladen); geladen.forum.stufe = Math.max(3, GEBAEUDE[typ].stufen[1].abForum);
       assert.equal(baueAus(geladen, h.id).ok, true);
       arbeite(geladen, 10);
       const wieder = migriere(kopie(geladen));
