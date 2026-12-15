@@ -114,9 +114,9 @@ const BINNENVOELKER = ['germanen', 'daker', 'armenier', 'skythen', 'perser', 'na
 const HANDELSWAREN = {
   etrusker:   { bietet: ['weizen', 'ton', 'wein'],             sucht: ['bretter', 'eisen', 'oel'] },
   roemer:     { bietet: ['brot', 'bretter', 'ziegel'],         sucht: ['weizen', 'waffen', 'toga'] },
-  illyrer:    { bietet: ['holz', 'fisch', 'schafe'],           sucht: ['wein', 'waffen', 'brot'] },
+  illyrer:    { bietet: ['holz', 'fisch', 'schafe', 'kaese'],         sucht: ['wein', 'waffen', 'brot'] },
   gallier:    { bietet: ['weizen', 'holz', 'eisenerz', 'schafe'], sucht: ['wein', 'oel', 'ton'] },
-  iberer:     { bietet: ['eisenerz', 'eisen', 'oliven'],       sucht: ['stoff', 'wein', 'rinder'] },
+  iberer:     { bietet: ['eisenerz', 'eisen', 'oliven', 'schilde'],      sucht: ['stoff', 'wein', 'rinder'] },
   britannier: { bietet: ['stein', 'eisenerz', 'wolle'],        sucht: ['wein', 'oel', 'toga'] },
   numider:    { bietet: ['pferde', 'weizen', 'oliven'],        sucht: ['waffen', 'stoff', 'holz'] },
   thraker:    { bietet: ['wein', 'pferde', 'holz'],            sucht: ['schilde', 'eisen', 'toga'] },
