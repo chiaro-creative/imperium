@@ -24,7 +24,16 @@ const DORF = { ort: 'dorf', auswahl: null };
 const LANGE = { seitStart: Infinity, seitLetztem: Infinity };
 
 /* Ein Dorf, in dem alle Zustands-Hinweise dran wären */
+/* Jahreszeiten (KONZEPT 14.8): dasselbe Dorf im ersten Winter (Hafen, Soldat) oder im Herbst mit Brot und Wein */
+function jahreszeitDorf(z, id) {
+  const k = JSON.parse(JSON.stringify(z));
+  k.zeit.takt = (id === 'winter' ? 18 : 12) * 2400 + 600;
+  Object.assign(k.lager, { brot: 500, wein: 200 });
+  return k;
+}
+
 function vollesDorf() {
+
   const z = neuerZustand(7);
   richteWeltEin(z);
   z.forum.stufe = 8;
@@ -79,7 +88,8 @@ test('Hinweise: jeder hat ein bis drei Blasen, alle Texte da, keine Platzhalter 
       continue;
     }
     const l = lagen[h.id] || DORF;
-    const zz = h.id === 'hafen-baubar' ? Object.assign(neuerZustand(8), { forum: { stufe: GEBAEUDE.hafen.abForum } }) : z;
+    const zz = h.id === 'hafen-baubar' ? Object.assign(neuerZustand(8), { forum: { stufe: GEBAEUDE.hafen.abForum } })
+      : h.id === 'winter' || h.id === 'erntefest' ? jahreszeitDorf(z, h.id) : z;      // Jahreszeiten (KONZEPT 14.8)
     assert.ok(h.wann(zz, l), h.id + ' ist in diesem Dorf dran');
     pruefeZeilen(h.id, h.zeilen(zz, l));
   }

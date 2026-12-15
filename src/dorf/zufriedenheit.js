@@ -37,6 +37,7 @@ import { gebaeudeMitte } from '../kern/raster.js';
 import { bus } from '../kern/bus.js';
 import { menge, nimm } from './lager.js';
 import { staerkeVon } from './zuweisung.js';
+import { festBonus } from './erntefest.js';              // Erntefest (KONZEPT 14.8): +15 für drei Tage
 
 const runde = w => Math.round(w * 100) / 100;
 const inBetrieb = g => g.status === 'aktiv' || g.status === 'ausbau';
@@ -244,12 +245,15 @@ function lage(z) {
   const luxus = luxusLage(z);
   for (const w of luxus.waren) if (w.punkte > 0) grund('luxus', true, { ware: w.ware, punkte: w.punkte });
   if (!luxus.punkte && z.forum && z.forum.stufe >= 4 && VOLK.luxus) grund('luxus-fehlt', false, { punkte: VOLK.luxus.hoechstens });
+  /* Erntefest: hebt den Gesamtwert wie Luxus, solange es läuft */
+  const fest = festBonus(z);
+  if (fest > 0) grund('erntefest', true, { punkte: fest });
 
-  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte);
+  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte + fest);
 
   return {
     soll: { essen, sicherheit, vergnuegen, wert },
-    luxus,
+    luxus, fest,
     gruende,
     zahlen: {
       einwohner: n, brotTage: brotTage === Infinity ? null : runde(brotTage),
@@ -273,11 +277,12 @@ export function taktZufriedenheit(z) {
   if (z.zeit.takt % Z.rechneAlle !== 0) return;
   const s = stand(z);
   iss(z, s, einwohnerZahl(z));
-  const { soll, luxus } = lage(z);
+  const { soll, luxus, fest } = lage(z);
   s.essen = naehere(s.essen, soll.essen, Z.steigt, Z.faellt);
   s.sicherheit = naehere(s.sicherheit, soll.sicherheit, Z.steigt, Z.faellt);
   s.vergnuegen = naehere(s.vergnuegen, soll.vergnuegen, Z.steigt, Z.faellt);
-  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte), Z.wertTempo, Z.wertTempo);
+  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte + fest), Z.wertTempo, Z.wertTempo);
+
 
   /* Meldung, wenn das Volk unzufrieden oder zufrieden wird (mit etwas Abstand, damit es an der Grenze nicht flackert) */
   const unter = VOLK.wegzug.unter, ueber = VOLK.zuzug.ab;

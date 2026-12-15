@@ -25,6 +25,8 @@ import { warenName, warenText, warenNamenText, grundText, dauerText, gruppeName,
 import { melde } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
 import { wahlZeile, werkzeugText, verbrauchText } from './wahl.js';
+import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';        // Erntefest (KONZEPT 14.8)
+import { kannFeiern, feiere, festInfo } from '../dorf/erntefest.js';
 
 export function baueKarte(eltern) {
   const blatt = el('section', 'karte');
@@ -90,6 +92,7 @@ export function baueKarte(eltern) {
     else if (def.feld) baueFeld(zustand, grundEl, knoepfe, def);
     else if (def.rezepte) baueBetrieb(zustand, knoepfe, def);
     else baueSonstiges(zustand, grundEl, knoepfe, def);
+    if (g.typ === 'forum' && g.status !== 'bau') festTeil(zustand, knoepfe);   // Erntefest, auch während des Ausbaus
 
     /* Für alle: Abreißen (außer Forum). Versetzt wird durch Ziehen des gewählten Gebäudes (eingabe.js). */
     if (g.typ !== 'forum' && !def.nichtAbreissbar) {
@@ -271,7 +274,30 @@ export function baueKarte(eltern) {
     teile.push((z, g) => { const p = kannAusbauen(z, g.id); setzeText(grundEl, p.ok ? '' : grundText(p)); });
   }
 
+  /* ---------------- Erntefest am Forum (KONZEPT 14.8): ab Forum 2, einmal im Jahr im Herbst ---------------- */
+  function festTeil(zustand, knoepfe) {
+    const FEST = JAHRESZEITEN_REGELN.fest;
+    if ((spiel.z.forum.stufe || 1) < FEST.abForum) return;
+    const zeile = el('div', 'karte-zeile karte-fest');
+    const t = el('span', 'zeile-text');
+    zeile.append(symbolBild('wein', 16), t);
+    zustand.appendChild(zeile);
+    knoepfe.appendChild(aktionsKnopf('wein', text('fest.knopf'), z => kannFeiern(z), z => {
+      const r = feiere(z);
+      if (r.ok) melde(text('meldung.erntefest', { tage: FEST.tage }), 'gut', { symbol: 'wein' });
+      else melde(grundText(r), 'info');
+    }, 'knopf-fest'));
+    teile.push(z => {
+      const i = festInfo(z), g = i.moeglich.grund;
+      setzeText(t, i.laeuft ? text('fest.laeuft', { dauer: dauerText(i.restTakte) })
+        : g === 'kein-herbst' ? text('fest.knopf') + ': ' + text('fest.nur-herbst')
+        : g === 'schon-gefeiert' ? text('fest.knopf') + ': ' + text('fest.vorbei')
+        : text('fest.zeile', { bonus: i.bonus, tage: i.tage }) + ' · ' + warenText(i.preis));
+    });
+  }
+
   /* ---------------- Haus, Lager, Tafel, Vergnügen, Kaserne, Verteidigung, Deko ---------------- */
+
   function baueSonstiges(zustand, grundEl, knoepfe, def) {
     const g0 = gebaeudeNachId(spiel.z, id);
     if (def.wohnplaetze) {

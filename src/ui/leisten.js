@@ -24,6 +24,7 @@ import { text, hatText } from '../texte.js';
 import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, balken } from './dom.js';
 import { warenName, ganz, grundText } from './format.js';
 import { melde, sammleMeldungen, zeigeGesammelte } from './meldungen.js';
+import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';   // Jahreszeiten (KONZEPT 14.8)
 
 const JZ_SYMBOL = ['fruehling', 'sommer', 'herbst', 'winter'];
 const BEWEGUNG_AUS = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,6 +46,13 @@ export function baueLeisten(eltern) {
   zeitZeile2.append(tagBild, uhr);
   zeitText.append(zeitZeile1, zeitZeile2);
   zeit.append(jzBild, zeitText);
+  /* Jahreszeiten (KONZEPT 14.8): ein Wort, was die Jahreszeit bedeutet; Antippen zeigt einen Satz (ui/jahreszeiten.css) */
+  const jzWort = el('span', 'jz-wort');
+  zeitZeile2.appendChild(jzWort);
+  zeit.classList.add('chip-jz');
+  zeit.setAttribute('role', 'button');
+  zeit.tabIndex = 0;
+  zeit.addEventListener('click', e => { e.stopPropagation(); melde(jahreszeitSatz(spiel.z), 'info', { symbol: JZ_SYMBOL[zeitInfo(spiel.z).jahreszeit] }); });
 
   const volk = knopf('chip chip-volk', '', 'neutral', () => oeffne('volk'));
   volk.setAttribute('aria-label', text('fenster.volk-zufriedenheit'));
@@ -175,6 +183,9 @@ export function baueLeisten(eltern) {
     const zi = zeitInfo(z);
     setzeSymbol(jzBild, JZ_SYMBOL[zi.jahreszeit]);
     setzeText(zeitZeile1, zi.jahreszeitName + ' · ' + text('leiste.tag', { tag: zi.tag }));
+    setzeText(jzWort, '· ' + text('jz.wort-' + zi.jahreszeit));
+    zeit.setAttribute('aria-label', zi.jahreszeitName + ': ' + jahreszeitSatz(z));
+
     setzeSymbol(tagBild, zi.nacht ? 'mond' : 'sonne');
     setzeText(uhr, uhrzeitText(z) + (ui.pause ? ' · ' + text('leiste.pausiert') : ''));
     setzeKlasse(zeit, 'nacht', zi.nacht);
@@ -271,3 +282,9 @@ function weltHinweis(z) {
   try { return !!(weltHaken.hinweis && weltHaken.hinweis(z)); } catch { return false; }
 }
 
+/* Jahreszeiten (KONZEPT 14.8): der Satz zur Zeitanzeige. Im Herbst erwähnt er das Erntefest erst ab Forum 2. */
+function jahreszeitSatz(z) {
+  const jz = zeitInfo(z).jahreszeit;
+  if (jz === 2 && (z.forum?.stufe || 1) < JAHRESZEITEN_REGELN.fest.abForum) return text('jz.satz-2-ohne-fest');
+  return text('jz.satz-' + jz);
+}

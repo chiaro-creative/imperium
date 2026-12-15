@@ -285,7 +285,8 @@ export function spaeherLage(z, volk) {
   }
   const p = kannSpaehen(z, volk);
   if (p.ok) return { art: 'bereit', text: T('planer.spaeher.knopf'), preis: T('planer.spaeher.preis', { brot: p.brot, dauer: tageText(Math.round(p.rueckkehrTakte / TAKTE_PRO_TAG * 2) / 2) }) };
-  if (p.grund === 'nicht-angreifbar' || p.grund === 'unbekannt' || p.grund === 'forum-stufe') return { art: null, text: '' };   // steht schon auf der Tafel
+  if (p.grund === 'nicht-angreifbar' || p.grund === 'unbekannt' || p.grund === 'forum-stufe' || p.grund === 'zugefroren') return { art: null, text: '' };   // steht schon auf der Tafel
+
   const text = p.grund === 'zu-teuer' ? T('grund.zu-teuer', { fehlt: warenText(p.fehlt || {}) })
     : p.grund === 'keine-einwohner' ? T('planer.spaeher.keine-einwohner') : T('grund.' + p.grund);
   return { art: 'nein', text: T('planer.spaeher.knopf') + ': ' + text, grund: p.grund };

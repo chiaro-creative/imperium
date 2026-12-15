@@ -25,6 +25,8 @@ const GRUND = {
   pausiert: 'pausiert',
   beschaedigt: 'beschädigt',
   'arbeit-ruht': 'Arbeit ruht nach dem Überfall',
+  zugefroren: 'Fluss zugefroren',                 // Hafen im Winter (KONZEPT 14.8)
+
   'im-bau': 'im Bau'
 };
 

@@ -21,6 +21,7 @@ import { leinwand } from './pixel.js';
 import { helligkeit } from '../kern/zeit.js';
 import { festerZufall } from '../kern/zufall.js';
 import { rodungObjekte, zeichneRodungHilfe } from './rodung.js';
+import { festObjekte } from './erntefest.js';                      // Erntefest am Forum (KONZEPT 14.8)
 
 /** c = Kontext der Welt-Leinwand, t = Sekunden seit Start, anteil = 0…1 zwischen zwei Takten,
     vorher = Map(Einwohner-ID → {x, y}) mit den Orten vor dem letzten Takt (für weiche Bewegung). */
@@ -71,6 +72,8 @@ export function zeichneDorf(c, z, t, anteil = 1, vorher = null) {
   sicher(() => { for (const n of naturObjekte(z, si)) liste.push(n); }, 'Natur');
   sicher(() => { for (const n of lebenObjekte(z, si)) liste.push(n); }, 'Leben');
   sicher(() => { for (const n of rodungObjekte(z, si, anteil)) liste.push(n); }, 'Rodung');   // Land roden: Bäume fallen
+  sicher(() => { for (const n of festObjekte(z, si)) liste.push(n); }, 'Erntefest');          // Tische und Feiernde am Forum
+
   liste.sort((a, b) => a.y - b.y);
 
   for (const n of liste) {

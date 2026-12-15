@@ -54,8 +54,10 @@ export function tageText(tage) {
 /** Weg und Reisezeit eines Volks aus weltInfo: „über See, 2 Tage“ · „2 Tage Marsch“ · Satz, wenn nur über See. */
 export function wegText(v) {
   if (v.weg === 'see') return text('see.weg-see', { tage: tageText(v.reisetage) });
-  if (v.weg === 'land') return text('see.weg-land', { tage: tageText(v.reisetage) });
+  if (v.weg === 'land') return text('see.weg-land', { tage: tageText(v.reisetage) }) + (v.winter ? text('winter.weg-zusatz') : '');   // KONZEPT 14.8
+  if (v.erreichbarGrund === 'zugefroren') return text('winter.see-zu');
   if (v.erreichbarGrund === 'braucht-hafen') return text('see.braucht-hafen');
+
   if (v.erreichbarGrund === 'nicht-erreichbar') return text('see.kein-weg');
   return text('see.weg-land', { tage: tageText(v.reisetage) });
 }
@@ -65,6 +67,8 @@ export function handelTeil(z, v) {
   const i = handelInfo(z, v.id);
   if (i.ok) return knopf('welt-breit handel-oeffnen', text('handel.knopf'), 'muenzen', () => oeffneHandel(v.id));
   if (i.grund === 'kein-markt') return el('p', 'welt-zeile leise', text('handel.grund.kein-markt'));
+
+
   return null;                       // feindlich, nicht erreichbar: steht schon auf der Tafel
 }
 

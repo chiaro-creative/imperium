@@ -1169,7 +1169,9 @@ export function zeichneWeltkarte(c, lage, t = 0) {
     }
   }
   /* Hafen-Zeichen bei Rom */
-  if (lage.hafen && nachId.has('rom')) zeichneHafenZeichen(c, ortVon(nachId.get('rom')));
+  if (lage.hafen && nachId.has('rom')) zeichneHafenZeichen(c, ortVon(nachId.get('rom')), !!lage.winter);
+  /* Winter (KONZEPT 14.8): der Seeweg zum gewählten Küstenvolk ist zu – blasse Route mit Eisschollen */
+  if (lage.seeZu && nachId.has('rom') && nachId.has(lage.seeZu)) zeichneSeewegZu(c, ortVon(nachId.get('rom')), ortVon(nachId.get(lage.seeZu)));
   /* Marsch: zurückgelegter Weg dicht gepunktet, Trupp an der Stelle 'anteil'. Über See: Schiff auf der Seeroute. */
   const m = lage.marsch;
   if (m && m.weg === 'see' && nachId.has(m.von) && nachId.has(m.nach)) {
@@ -1392,10 +1394,66 @@ function holeSeeMarken() {
   return seeMarken;
 }
 
-function zeichneHafenZeichen(c, rom) {
+function zeichneHafenZeichen(c, rom, winter = false) {
   const w = naechstesWasserGemerkt(rom);
+  if (winter) c.drawImage(holeEisMarken().feld, w.x - 9, w.y - 7);      // im Winter liegt der Hafen im Eis (KONZEPT 14.8)
   c.drawImage(holeSeeMarken().hafen, w.x - 4, w.y - 4);
 }
+
+/* Eis im Winter (KONZEPT 14.8): Eisfeld um das Hafen-Zeichen und kleine Schollen auf gesperrten Seewegen.
+   Nur Palettenfarben, flach, ohne Glanz: Raureif (0), Stein hell (q), Metall (I) als Schatten, Umriss k. */
+let eisMarken = null;
+function holeEisMarken() {
+  if (eisMarken) return eisMarken;
+  const feld = [
+    '.....kkkkkk.......',
+    '...kk000q00kkk....',
+    '..k00q0000000qk...',
+    '.k0000000q00000k..',
+    'k00q00000000q000k.',
+    'k00000000000000qk.',
+    'k0q00000000000000k',
+    '.k00000q0000000q0k',
+    '.k0I00000000q000k.',
+    '..kI000q0000000Ik.',
+    '...kII00000000Ik..',
+    '....kkkII0IIIkk...',
+    '.......kkkkk......'
+  ];
+  const scholle = [
+    '.kkkk..',
+    'k00q0k.',
+    'k0000qk',
+    'kI0000k',
+    '.kIIIk.',
+    '..kkk..'
+  ];
+  eisMarken = { feld: inNeueLeinwand(bildAusKarte(feld)), scholle: inNeueLeinwand(bildAusKarte(scholle)) };
+  return eisMarken;
+}
+
+/* Gesperrter Seeweg: die ganze Route blass gepunktet (Raureif auf Stein), dazu Eisschollen am Anfang, in der Mitte und
+   vor dem Ziel – kein Schiff fährt. */
+function zeichneSeewegZu(c, a, b) {
+  const route = seeRoute(a, b);
+  let zaehler = 0;
+  for (let i = 0; i < route.length - 1; i++) {
+    const p = route[i], q = route[i + 1], n = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y));
+    for (let k = 0; k < n; k++) {
+      const x = Math.round(p.x + (q.x - p.x) * k / n), y = Math.round(p.y + (q.y - p.y) * k / n);
+      if (Math.hypot(x - a.x, y - a.y) < 10 || Math.hypot(x - b.x, y - b.y) < 8) continue;
+      if (zaehler++ % 4) continue;
+      c.fillStyle = PAL.I; c.fillRect(x, y + 1, 1, 1);
+      c.fillStyle = PAL['0']; c.fillRect(x, y, 1, 1);
+    }
+  }
+  const s = holeEisMarken().scholle;
+  for (const f of [0.12, 0.5, 0.88]) {
+    const p = punktAuf(route, f);
+    c.drawImage(s, Math.round(p.x) - 3, Math.round(p.y) - 3);
+  }
+}
+
 
 let romWasser = null;
 function naechstesWasserGemerkt(p) {

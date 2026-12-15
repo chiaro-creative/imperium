@@ -37,6 +37,7 @@ import { spieleVorgeschichte } from '../intro/intro.js';
 import { tonStand, setzeTon } from '../ton/ton.js';
 import { schalteEntwickler } from './entwickler.js';
 import { VETERANEN } from '../dorf/veteranen.js';
+import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';   // Hilfe „Jahreszeiten“ (KONZEPT 14.8)
 
 /* ------------------------------------------------------------------ Menü */
 
@@ -211,7 +212,9 @@ const HILFE = [
     { id: 'auftraege', sym: 'auftraege' },
     { id: 'krieg', sym: 'armee' },
     { id: 'zeit', sym: 'zeit', werte: () => ({ minuten: Math.round(ZEIT.tagSekunden / 6) / 10, tage: ZEIT.tageProJahreszeit }) },
+    { id: 'jahreszeiten', sym: 'herbst', werte: () => ({ stufe: JAHRESZEITEN_REGELN.fest.abForum, tage: JAHRESZEITEN_REGELN.fest.tage, punkte: JAHRESZEITEN_REGELN.fest.zufriedenheit }) },   // KONZEPT 14.8
     { id: 'schlafen', sym: 'schlafen' },
+
     { id: 'kamera', sym: 'versetzen' }
   ] },
   { gruppe: 'spaeter', themen: [

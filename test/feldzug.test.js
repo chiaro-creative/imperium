@@ -193,7 +193,9 @@ test('Tribut: was nicht ins Lager passt, verfällt; Loyalität sinkt ohne Armee,
   assert.equal(ev.filter(x => x.name === 'volk-abgefallen').length, 1);
   assert.equal(e.haltung, 'feindlich');
   assert.equal(e.loyalitaet, null);
-  assert.equal(berichte(z)[0].art, 'abfall');
+  /* Abfall an Tag 47 (Winter); danach darf das feindliche Volk im Frühling überfallen (KONZEPT 14.8) */
+  assert.ok(berichte(z).some(b => b.art === 'abfall'));
+
 });
 
 test('Niederlage: Verluste, Überlebende kehren heim, das Volk bleibt feindlich', () => {

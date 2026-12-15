@@ -127,7 +127,7 @@ function grundlage(z, id) {
   if (v.haltung === 'tribut') return nein(istVerbuendet(z, id) ? 'verbuendet' : 'schon-tribut');
   if (rivaleId(w) === id) return nein('rivale');
   if (v.herr) return nein('untertan', { herr: v.herr });
-  if (!erreichbar(z, id).ok) return nein('nicht-erreichbar');
+  if (!erreichbar(z, id).ok) return nein(erreichbar(z, id).grund === 'zugefroren' ? 'zugefroren' : 'nicht-erreichbar');   // Winter: Seeweg zu (KONZEPT 14.8)
   if (stand(z).geschenk[id] === tagVon(z)) return nein('schon-heute');
   if (gunst(z, id) >= D.hoechstens) return nein('gunst-voll');
   return { ok: true };
@@ -196,7 +196,7 @@ export function kannBuendnis(z, id) {
   if (rivaleId(w) === id) return nein('rivale');
   if (v.herr) return nein('untertan', { herr: v.herr });
   if (v.haltung === 'feindlich') return nein('feindlich', { friedenAb: D.friedenAb });
-  if (!erreichbar(z, id).ok) return nein('nicht-erreichbar');
+  if (!erreichbar(z, id).ok) return nein(erreichbar(z, id).grund === 'zugefroren' ? 'zugefroren' : 'nicht-erreichbar');   // Winter (KONZEPT 14.8)
   const n = nachbarLage(z, id);
   if (n.haben < n.noetig) return nein('nachbarn', { fehlen: n.fehlen, noetig: n.noetig, haben: n.haben });
   const s = schwelle(z, id), g = gunst(z, id);
@@ -233,7 +233,9 @@ export function diplomatieInfo(z, id) {
   if (!def) return null;
   const w = welt(z), v = w.voelker[id];
   const schenken = grundlage(z, id), buendnis = kannBuendnis(z, id);
-  const zeigen = (z.forum?.stufe || 1) >= D.abForum && v.haltung !== 'tribut' && !v.herr && rivaleId(w) !== id && erreichbar(z, id).ok;
+  const er = erreichbar(z, id);
+  const zeigen = (z.forum?.stufe || 1) >= D.abForum && v.haltung !== 'tribut' && !v.herr && rivaleId(w) !== id && (er.ok || er.grund === 'zugefroren');
+
   return {
     volk: id, gunst: gunst(z, id), schwelle: schwelle(z, id), feindlich: v.haltung === 'feindlich', friedenAb: D.friedenAb,
     verbuendet: istVerbuendet(z, id), schenken, buendnis, nachbarn: nachbarLage(z, id), preis: preisJePunkt(z, id),
