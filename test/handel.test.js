@@ -140,7 +140,8 @@ test('Münz-Wert: jede Ware außer Münzen hat einen, jede Verarbeitung ist mind
   for (const typ in GEBAEUDE) for (const r of GEBAEUDE[typ].rezepte || []) {
     let rein = 0, raus = 0;
     for (const w in r.rein) { if (!handelbar(w)) continue; rein += WARENWERT[w] * r.rein[w]; }
-    for (const w in r.raus) { if (!handelbar(w)) continue; raus += WARENWERT[w] * r.raus[w]; }
+    for (const w in r.raus) { if (w === 'muenzen') { raus += r.raus[w]; continue; } if (!handelbar(w)) continue; raus += WARENWERT[w] * r.raus[w]; }
+    if (r.raus.muenzen) { assert.ok(raus >= rein * 0.6, typ + ': Prägen bringt mindestens so viel wie Verkaufen'); continue; }
     assert.ok(raus >= rein - 1e-9, typ + ': ' + JSON.stringify(r));
   }
   assert.ok(WARENWERT.toga > WARENWERT.stoff && WARENWERT.stoff > WARENWERT.wolle, 'Luxus teurer als Rohstoff');

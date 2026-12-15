@@ -36,9 +36,9 @@ export const WARENWERT = {
   /* Armee und Werkzeug */
   eisenerz: 1.5, eisen: 5, waffen: 8, bogen: 4, werkzeug: 7, schilde: 9, pferde: 10,
   /* Tiere und Stoffe */
-  rinder: 3, leder: 3.5, schafe: 2.5, wolle: 1.5, stoff: 3.5,
+  rinder: 3, leder: 3.5, schafe: 1.5, wolle: 1.5, stoff: 3.5,
   /* Gold und Luxus */
-  golderz: 4, gold: 10, toga: 10, kaese: 6, garum: 8, duftoel: 10
+  golderz: 3, gold: 8, toga: 10, kaese: 6, garum: 8, duftoel: 10
 };
 
 /** Seewege (KONZEPT 13.7) */
