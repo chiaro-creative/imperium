@@ -52,6 +52,7 @@ import { zaehleUeberlebt, meldeBefoerderte, erfahrungVon, erfahrungImDorf, erfah
 import { DIPLOMATIE, RIVALE } from '../daten/diplomatie.js';          // KONZEPT 14.1/14.2
 import { taeglichDiplomatie } from './diplomatie.js';
 import { taeglichRivale, rivaleFaellt } from './rivale.js';
+import { istAbwesend } from '../kern/abwesenheit.js';   // Während du weg warst (KONZEPT 14.7): nichts Schlimmes, Fristen verschieben sich
 import {
   kaempfe, armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis,
   gruppenWerte, GRUPPEN, SEITEN
@@ -500,6 +501,7 @@ function neuerBericht(w, bericht) {
     Heimkehr bei Erreichen ihres Takts; Reparaturen alle 10 Takte; alles Übrige einmal je Spieltag. */
 export function taktWelt(z) {
   const w = welt(z), takt = z.zeit.takt;
+  if (istAbwesend(z)) verschiebeFristen(w);         // abwesend: Überfälle (auch der erste) kommen um so viel später
   if (w.schaeden > 0 && takt % 10 === 0) repariere(z, w, 10);
   if (w.erster.stand === 'offen' && takt >= w.erster.ankunft - WELT.ueberfall.vorwarnung) kuendigeErstenAn(z, w);
   if (w.ueberfall && w.ueberfall.phase !== 'gefecht' && takt >= w.ueberfall.ankunft) kommeUeberfall(z, w);
@@ -508,12 +510,19 @@ export function taktWelt(z) {
   }
   const f = w.feldzug;
   if (f) {
-    if (f.phase === 'hin' && takt >= f.ankunft) kommeAn(z, w);
+    if (f.phase === 'hin' && takt >= f.ankunft) { if (!istAbwesend(z)) kommeAn(z, w); }   // abwesend: die Armee wartet vor dem Ziel
     else if (f.phase === 'zurueck' && takt >= f.heimkehr) heimkehr(z, w);
   }
   if (w.spaeher && w.spaeher.length) for (const s of w.spaeher) if (takt >= s.rueckkehr) { spaeherZurueck(z, w, s); break; }
   const tag = Math.floor(takt / TPT);
   if (tag !== w.tag) { w.tag = tag; taeglich(z, w, tag); }
+}
+
+/* Während du weg warst (KONZEPT 14.7): je nachgeholtem Takt rückt die Ankunft eines angekündigten Überfalls und die
+   Ankündigung des ersten Überfalls um einen Takt nach hinten – der Abstand zum Spieler bleibt, wie er bei der Abreise war. */
+function verschiebeFristen(w) {
+  if (w.ueberfall && w.ueberfall.phase !== 'gefecht') w.ueberfall.ankunft++;
+  if (w.erster.stand === 'offen') w.erster.ankunft++;
 }
 
 function repariere(z, w, schritt) {
@@ -545,6 +554,7 @@ function reichtum(z) {
 }
 
 function planeUeberfall(z, w, tag) {
+  if (istAbwesend(z)) return;                       // abwesend: kein neuer Überfall (KONZEPT 14.7)
   const U = WELT.ueberfall;
   if (w.ueberfall || w.erster.stand !== 'vorbei' || tag < U.abTag || z.zeit.takt < w.ruheBis) return;
   if (reichtum(z) < U.reichAb) return;
@@ -1168,6 +1178,7 @@ function armeeGesamt(z, w) {
 }
 
 function loyalitaet(z, w) {
+  if (istAbwesend(z)) return;                       // abwesend: Loyalität bleibt stehen, niemand fällt ab (KONZEPT 14.7)
   const T = WELT.tribut, armee = armeeGesamt(z, w);
   for (const id of VOLK_IDS) {
     const v = w.voelker[id];
@@ -1188,6 +1199,7 @@ function loyalitaet(z, w) {
 
 /* Selten unterwirft ein starkes KI-Volk einen schwächeren Nachbarn. So entstehen mit der Zeit 2–3 große Reiche. */
 function unterwerfung(z, w) {
+  if (istAbwesend(z)) return;                       // abwesend: KI-Reiche unterwerfen niemanden (KONZEPT 14.7)
   const K = WELT.ki;
   if (rnd(w) >= K.unterwerfungChance) return;
   const frei = VOLK_IDS.filter(id => w.voelker[id].herr === null && w.voelker[id].haltung !== 'tribut');
@@ -1224,6 +1236,7 @@ function unterwerfung(z, w) {
    Ereignis 'tribut-bedroht'), nach WELT.ki.tributDrohTage der Angriff: Mit der Chance Loyalität/100 hält das Volk zu dir
    ('tribut-gehalten'), sonst gehört es zum Reich ('tribut-verloren', Bericht 'unterwerfung' mit warDein). */
 function bedroheTribut(z, w) {
+  if (istAbwesend(z)) { for (const id of VOLK_IDS) if (obj(w.voelker[id].droht)) w.voelker[id].droht.tag++; return; }   // abwesend: Drohungen verschieben sich um den Tag, keine neue
   const K = WELT.ki;
   for (const id of VOLK_IDS) {
     const v = w.voelker[id];
@@ -1255,6 +1268,7 @@ function bedroheTribut(z, w) {
 }
 
 function werdenFeindlich(z, w) {
+  if (istAbwesend(z)) return;                       // abwesend: niemand wird feindlich (KONZEPT 14.7)
   const K = WELT.ki, vert = verteidigung(z).wert;
   for (const id of grenzVoelker(z)) {
     const v = w.voelker[id];

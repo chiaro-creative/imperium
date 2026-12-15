@@ -8,6 +8,7 @@
      &menue=bau        Menü öffnen · &auswahl=haus  erstes Gebäude dieses Typs wählen
      &modus=bauen&bauTyp=haus   Baumodus
      &steh             Spielzeit anhalten (für Standbilder)
+     &weg=45           so tun, als käme man nach 45 Minuten zurück (Während du weg warst, ui/abwesenheit.js)
      &intro            Vorgeschichte zeigen (&introSzene=3&introZeit=2.5: Szene eingefroren)
    ?dev                Entwicklerwerkzeug an (bleibt gemerkt, ?dev=0 aus) – siehe src/ui/entwickler.js */
 
@@ -33,6 +34,8 @@ import { starteEntwickler } from './ui/entwickler.js';
 import { starteTon } from './ton/ton.js';
 import { schliesseAlleAn } from './dorf/bauen.js';
 import { starteChronik } from './dorf/chronik.js';
+import { merkeAbreise } from './kern/abwesenheit.js';                       // Während du weg warst (KONZEPT 14.7)
+import { starteAbwesenheit, abwesenheitHaeltAn } from './ui/abwesenheit.js';
 
 const param = new URLSearchParams(location.search);
 const PRUEF = param.has('pruef');
@@ -71,12 +74,13 @@ async function start() {
   if (param.get('auswahl')) aenderung.auswahl = spiel.z.gebaeude.find(g => g.typ === param.get('auswahl'))?.id ?? null;
   if (param.has('steh')) aenderung.pause = true;
   if (Object.keys(aenderung).length) setzeUi(aenderung);
+  starteAbwesenheit(uiEl, { pruef: PRUEF, wegMinuten: param.get('weg') });
 
   /* Speichern: alle 30 Sekunden und beim Verlassen */
   if (!PRUEF) {
     setInterval(() => speichere(spiel.z), 30000);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) speichere(spiel.z); });
-    addEventListener('pagehide', () => speichere(spiel.z));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { merkeAbreise(spiel.z); speichere(spiel.z); } });
+    addEventListener('pagehide', () => { merkeAbreise(spiel.z); speichere(spiel.z); });
     bus.an('speichern', () => speichere(spiel.z));
   }
   addEventListener('resize', () => passeAn(leinwandEl));
@@ -98,7 +102,7 @@ function bild(jetzt) {
   zeit += dt;
   const z = spiel.z;
 
-  if (!ui.pause) {
+  if (!ui.pause && !abwesenheitHaeltAn()) {
     rest += dt * TAKTE_PRO_SEKUNDE * ui.tempo;
     let n = 0;
     while (rest >= 1 && n < 30) {

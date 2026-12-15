@@ -37,6 +37,7 @@ import { gebaeudeMitte } from '../kern/raster.js';
 import { bus } from '../kern/bus.js';
 import { menge, nimm } from './lager.js';
 import { staerkeVon } from './zuweisung.js';
+import { istAbwesend, abreiseZufriedenheit } from '../kern/abwesenheit.js';   // Während du weg warst (KONZEPT 14.7)
 
 const runde = w => Math.round(w * 100) / 100;
 const inBetrieb = g => g.status === 'aktiv' || g.status === 'ausbau';
@@ -281,6 +282,7 @@ export function taktZufriedenheit(z) {
   s.vergnuegen = naehere(s.vergnuegen, soll.vergnuegen, Z.steigt, Z.faellt);
   if (Array.isArray(s.aufZeit)) s.aufZeit = s.aufZeit.filter(a => a && a.bis > z.zeit.takt);   // Abgelaufenes fällt weg
   s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte + zufriedenheitAufZeit(z)), Z.wertTempo, Z.wertTempo);
+  if (istAbwesend(z)) s.wert = Math.max(s.wert, abreiseZufriedenheit(z));   // abwesend: nicht unter den Wert bei der Abreise
 
   /* Meldung, wenn das Volk unzufrieden oder zufrieden wird (mit etwas Abstand, damit es an der Grenze nicht flackert) */
   const unter = VOLK.wegzug.unter, ueber = VOLK.zuzug.ab;

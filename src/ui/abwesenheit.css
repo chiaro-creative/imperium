@@ -1,0 +1,34 @@
+/* Während du weg warst (ui/abwesenheit.js): ein Blatt über allem, wie die Rückfrage (stil.css .frage).
+   Pergament, dunkler Rand, harter Schatten, keine Verläufe. Passt auf 667 × 375 (sechs Zeilen und der Knopf).
+   Tippflächen mindestens 44 × 44, Schrift mindestens 13 px. */
+
+.hud .abw-ebene {
+  pointer-events: auto;
+  position: absolute; inset: 0; z-index: 41;
+  background: rgba(42, 26, 28, .45);
+  display: flex; align-items: center; justify-content: center;
+  padding: max(8px, env(safe-area-inset-top, 0px)) var(--voll-rechts, 8px) max(8px, env(safe-area-inset-bottom, 0px)) var(--voll-links, 8px);
+}
+.hud .abw-ebene[hidden] { display: none; }
+.hud .abw-kasten {
+  width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto;
+  background: var(--perg);
+  border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
+  padding: 10px 14px 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.hud .abw-kasten.abw-moment { max-width: 320px; text-align: center; padding: 14px; }
+.hud .abw-kopf { display: flex; align-items: center; gap: 8px; }
+.hud .abw-titel { font-size: 18px; font-weight: 400; margin: 0; }
+.hud .abw-klein { font-size: 14px; color: var(--text-leise); margin: 0; }
+.hud .abw-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hud .abw-zeile { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 1.25; }
+.hud .abw-zeile .sym { flex: none; margin-top: -2px; image-rendering: pixelated; }
+.hud .abw-dauer { color: var(--text-leise); font-size: 14px; padding-bottom: 4px; border-bottom: 2px solid var(--perg-schatten); }
+.hud .abw-weiter { align-self: flex-end; min-width: 120px; min-height: 44px; }
+
+@media (max-height: 400px) {
+  .hud .abw-kasten { padding: 8px 12px 10px; gap: 6px; }
+  .hud .abw-zeile { font-size: 14px; }
+  .hud .abw-liste { gap: 3px; }
+}

@@ -18,6 +18,7 @@ import { ueberfallInfo } from '../welt/welt.js';
 import { komponiere } from './komponist.js';
 import { spieleNote, hall, wind, ton as kurzTon } from './klang.js';
 import { EFFEKTE, ABSTAND, EREIGNIS_EFFEKT } from './effekte.js';
+import { wirdNachgeholt } from '../kern/abwesenheit.js';
 
 /* Was die Oberfläche beisteuert (hud.js füllt das): Ist die Weltkarte offen? Läuft die Vorgeschichte? */
 export const tonHaken = { welt: () => false, geschichte: () => false };
@@ -100,6 +101,7 @@ let jeAufgabe = 0;
 /** Spielt einen Effekt aus effekte.js (Name), wenn Geräusche an sind und der Ton schon geweckt ist. */
 export function spiele(name) {
   if (!name || !EFFEKTE[name] || !c || c.state !== 'running' || !tonStand.effekte) return;
+  if (wirdNachgeholt()) return;                       // Während du weg warst: beim Nachholen kein Ton (KONZEPT 14.7)
   const jetzt = c.currentTime;
   if (zuletzt[name] != null && jetzt - zuletzt[name] < (ABSTAND[name] ?? 0.2)) return;
   /* Beim Schlafen und Vorspulen kommen viele Ereignisse in einem Rutsch: höchstens zwei Klänge davon */

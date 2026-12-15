@@ -38,6 +38,7 @@ import { tonStand, setzeTon } from '../ton/ton.js';
 import { schalteEntwickler } from './entwickler.js';
 import { VETERANEN } from '../dorf/veteranen.js';
 import { EREIGNIS_REGELN } from '../daten/ereignisse.js';
+import { ABWESENHEIT } from '../kern/abwesenheit.js';
 
 /* ------------------------------------------------------------------ Menü */
 
@@ -214,6 +215,8 @@ const HILFE = [
     { id: 'krieg', sym: 'armee' },
     { id: 'zeit', sym: 'zeit', werte: () => ({ minuten: Math.round(ZEIT.tagSekunden / 6) / 10, tage: ZEIT.tageProJahreszeit }) },
     { id: 'schlafen', sym: 'schlafen' },
+    { id: 'abwesenheit', sym: 'zeit', werte: () => ({ ab: ABWESENHEIT.abSekunden / 60, hoechst: ABWESENHEIT.hoechstSekunden / 3600,
+      spiel: Math.round(ABWESENHEIT.hoechstSekunden * ABWESENHEIT.anteil / 60) }) },     // Während du weg warst (KONZEPT 14.7)
     { id: 'kamera', sym: 'versetzen' }
   ] },
   { gruppe: 'spaeter', themen: [
