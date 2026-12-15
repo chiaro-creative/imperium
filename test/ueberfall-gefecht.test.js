@@ -32,15 +32,16 @@ const { betriebZustand } = await import('../src/dorf/produktion.js');
 const { bus } = await import('../src/kern/bus.js');
 const { text, hatText } = await import('../src/texte.js');
 
-/* Prüfsummen aus dem Stand vor dem Umbau (Saat 1 … 6, + = gehalten, - = verloren) */
+/* Prüfsummen (Saat 1 … 6, + = gehalten, - = verloren). Beim Umbau zum Gefecht in Runden waren sie mit dem Stand davor gleich;
+   nach dem Zusammenführen mit den neuen Startzahlen (Tempo) neu aufgenommen – Sieg und Niederlage je Fall sind dieselben geblieben. */
 const VORHER = {
-  leer: ['cc844fab7ea8-', 'e4e179079e9f-', '5d5a89d8216a-', '61b98a9645f8-', '2cf9c0cd59bc-', '040672fdddc8-'],
-  wachen: ['512bc321edc1+', '36cacb74434e+', '810bbd973b78+', 'db8948c2dba7+', 'f15eff8bbca7+', 'ca80dcc7bd5d+'],
-  turm: ['74dd94ccb748+', '3449503674c9+', '10562528cae3+', 'bf7394e8502b+', 'acaf576a2036+', 'fe97ef5e433a+'],
-  ring: ['b7549a021e53+', 'd22020e2b094+', '3ac321b68cc4+', 'de766795993c+', '147ddf80ea39+', 'd6b3b7c47ae9+'],
-  offen: ['aeb843e541d8+', '40f71eb60a45+', '8a6602141d81+', '547cc0c4f747+', 'db62c69caa62+', 'e243b3911981+'],
+  leer: ['586f303f9d77-', '3fc1d1818bf9-', '75e8d458cfbf-', 'f5f168fee570-', '4994957b4729-', '9a39af7eb15b-'],
+  wachen: ['1b64ec8f0fcd+', 'b4d62382b6db+', '8cd22532ca9b+', '88bde06db179+', '36823ff0f236+', 'dbb717185554+'],
+  turm: ['9824f4f7cd09+', '599b4a046b0d+', '24d620463f89+', 'ee51a3f094a8+', '8d140f7a318a+', '194f724f1f67+'],
+  ring: ['cf762839b6f0+', '62de6877e23e+', 'f57359c8392e+', 'ad79be86dd83+', '4e632ad9580f+', '95b4e51680c6+'],
+  offen: ['8feef5048daf+', 'd3322ad20c7e+', '3c6006c7aa11+', '7a7d1f16a254+', '5a1e15b93d49+', '2f03cffe810e+'],
   stark: ['7e1094b006b7+', 'b7e5ad25dda8+', '4d35519a7bf5+', 'f2fa6306bbab+', '67bc658641d5+', '9149c45000a4+'],
-  knapp: ['9d39a2e8692b-', 'c08333854d70-', 'd35bbe6572f6-', 'fe048a2bbd71-', '9fa5502ab3c6-', '37ec514ca881-'],
+  knapp: ['efc34faa4a7b-', '0382389fa178-', 'dfd8246690e9-', '833fce677c94-', 'f3a92809001e-', '4d68a85a418c-'],
   spaet: ['87b044798404-', '96fe0a2ca498-', '7e555fdded16-', 'a4e4cd170e82-', '560193d79ac3-', '4031270d56ec-']
 };
 

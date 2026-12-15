@@ -41,7 +41,7 @@ export const TEXTE_FUEHRUNG = {
 
   'hinweis.ueberfall-1': 'Statthalter, die {name} ziehen gegen unser Dorf. Bis sie da sind, bleibt Zeit zum Rüsten.',
   'hinweis.ueberfall-2': 'Uns schützen Soldaten, die zu Hause sind, dazu Mauern und Türme. Ist deine Armee fort, fehlt sie hier.',
-  'hinweis.ueberfall-3': 'Verlieren wir, plündern sie das Lager, und was außen steht, wird beschädigt. Abgerissen wird nichts.',
+  'hinweis.ueberfall-3': 'Im Kampf hast du zwei Befehle: „Alle an die Mauer“ holt das ganze Dorf zur Hilfe, „In die Häuser“ gibt das Lager preis und rettet die Leute.',
 
   'hinweis.bogen-1': 'Jetzt darfst du den Triumphbogen bauen. Er ist dein zweites Ziel, neben dem Tribut aller Völker.',
   'hinweis.bogen-2': 'Er braucht {waren}. Auf der Karte siehst du oben, wie weit du mit beiden Zielen bist.',

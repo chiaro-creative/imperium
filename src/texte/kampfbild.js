@@ -8,7 +8,7 @@ export const TEXTE_KAMPFBILD = {
   'kampfbild.leute': '{zahl} Mann',
   'kampfbild.leute-1': '1 Mann',
   'kampfbild.einheiten-leute': '{einheiten} ({leute})',
-  'kampfbild.hilfe-kurz': 'Helfer nachschicken: Die Reserve stürmt los, am besten in Runde 1 oder 2. Rückzug: verloren, aber die meisten kommen heim. Jeden Befehl gibt es nur einmal.',
+  'kampfbild.hilfe-kurz': 'Helfer nachschicken: Die Reserve stürmt los, am besten in Runde 1 oder 2 – sonst kommt sie später von selbst. Rückzug: verloren, aber die meisten kommen heim. Jeden Befehl gibt es nur einmal.',
   'kampfbild.hilfe-ziehen': 'Zieh das Bild mit dem Finger, um die andere Front zu sehen.',
 
   /* ---------- Marken der Gruppen ---------- */
