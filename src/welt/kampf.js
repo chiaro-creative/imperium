@@ -8,10 +8,26 @@
    2. Bis zu WELT.kampf.runden Runden: Jede Seite verliert hieb × Stärke des Gegners (± rundenStreuung).
       Fällt eine Seite unter abbruchUnter ihrer Anfangsstärke, ist der Kampf früher vorbei.
    3. Gewonnen hat, wem anteilig mehr bleibt.
-   Der Verlauf hat 4–6 Schritte { eigene, gegner, ereignis } zum Abspielen in der Oberfläche. */
+   Der Verlauf hat 4–6 Schritte { eigene, gegner, ereignis } zum Abspielen in der Oberfläche.
+
+   Seit KONZEPT 13.4 greift die eigene Armee in bis zu drei Gruppen an (gruppenWerte, neuesGefecht mit `gruppen`):
+   Vorhut und Hauptheer kämpfen von Anfang an, jede an ihrer Seite (n, o, s, w) mit ihrer Formation; die Reserve
+   wartet. Die Rechnung bleibt dieselbe – eine eigene Stärke gegen eine gegnerische –, nur wird die eigene Stärke aus
+   den Gruppen zusammengesetzt und die Verluste werden auf die Gruppen verteilt:
+   - Verschiedene Seiten (zwei Fronten): die Verteidiger teilen sich nach der Stärke der Gruppen auf, beide Gruppen
+     +15 % (WELT.gruppen.zweiFronten). Hat eine der beiden weniger als 5 Mann, gibt es keine zwei Fronten: Sie wird
+     aufgerieben (−25 %), die andere kämpft ohne Zuschlag.
+   - Gleiche Seite: Verluste treffen zuerst die Vorhut, erst was sie nicht mehr tragen kann, das Hauptheer.
+   - Seite: Die Verteidigung der Seite (× 0,8 / 1 / 1,2) teilt den Angriff der Gruppe (schwache Seite = × 1,25).
+   Ohne Vorhut, mit Reserve in gleicher Formation an derselben Seite und Seitenfaktor 1 ergibt das genau den
+   Kampf von früher. Docs: doku/militaer.md */
 
 import { WELT, MERKMALE, FORMATIONEN } from '../daten/welt.js';
-import { EINHEITEN } from '../daten/einheiten.js';
+import { EINHEITEN, leuteJe } from '../daten/einheiten.js';
+
+/** Die drei Gruppen eines Angriffs und die vier Seiten einer Siedlung. */
+export const GRUPPEN = ['vorhut', 'haupt', 'reserve'];
+export const SEITEN = ['n', 'o', 's', 'w'];
 
 const begrenze = (w, [a, b]) => Math.max(a, Math.min(b, w));
 const eins = w => Math.round(w * 10) / 10;
@@ -39,12 +55,36 @@ export function soldatenIn(trupps) {
   return n;
 }
 
-/** Angriffswert einer Armee.
-    → { grund (Summe der Angriffswerte), wert (mit Formation, Merkmalen und Proviant), bonus (mittlerer Zuschlag), soldaten }
-    optionen: { merkmale = [], formation = 'linie', proviant = 1 (Faktor) } */
-export function armeeWert(trupps, { merkmale = [], formation = 'linie', proviant = 1 } = {}) {
+/** Zahl der Einwohner in trupps (Einheiten × leute, Rammbock 4, Katapult 3). Für Proviant und „unter 5 Mann“. */
+export function leuteIn(trupps) {
+  let n = 0;
+  for (const id in trupps || {}) if (EINHEITEN[id] && trupps[id] > 0) n += Math.floor(trupps[id]) * leuteJe(id);
+  return n;
+}
+
+/** Wie viel vom Mauer-Vorteil des Gegners die Rammböcke einer Gruppe aufheben (0 … 1): Jeder Rammbock öffnet das Tor
+    für EINHEITEN.rammbock.mauerBrecher (20) Mann seiner Gruppe; die Mannschaft der Rammböcke selbst zählt nicht mit. */
+export function mauerAufgehoben(trupps) {
+  let brecher = 0, leute = 0;
+  for (const id in trupps || {}) {
+    const def = EINHEITEN[id], n = Math.floor(trupps[id]);
+    if (!def || !(n > 0)) continue;
+    if (def.mauerBrecher) brecher += n * def.mauerBrecher;
+    else leute += n * leuteJe(id);
+  }
+  if (!brecher) return 0;
+  return leute > 0 ? Math.min(1, brecher / leute) : 1;
+}
+
+/** Angriffswert einer Armee (oder einer Gruppe).
+    → { grund (Summe der Angriffswerte), wert (mit Formation, Merkmalen, Proviant, Rammböcken, Seite, Front),
+        bonus (mittlerer Zuschlag), soldaten (Einheiten), leute (Einwohner), mauerAuf (0 … 1, siehe mauerAufgehoben) }
+    optionen: { merkmale = [], formation = 'linie', proviant = 1 (Faktor), seite = 1 (Verteidigungsfaktor der Seite,
+                teilt den Wert), front = 1 (Faktor aus zwei Fronten), zangeSoldaten (Zahl für die Zangen-Regel, sonst
+                die eigenen) } */
+export function armeeWert(trupps, { merkmale = [], formation = 'linie', proviant = 1, seite = 1, front = 1, zangeSoldaten } = {}) {
   const soldaten = soldatenIn(trupps);
-  const fb = formationsBonus(formation, merkmale, soldaten);
+  const fb = formationsBonus(formation, merkmale, zangeSoldaten ?? soldaten);
   let grund = 0, wert = 0;
   for (const id in trupps || {}) {
     const def = EINHEITEN[id], n = Math.floor(trupps[id]);
@@ -53,8 +93,74 @@ export function armeeWert(trupps, { merkmale = [], formation = 'linie', proviant
     grund += roh;
     wert += roh * (1 + begrenze(fb + bonusGegen(def.gegen, merkmale), WELT.feldzug.bonusSpanne));
   }
+  const mauerAuf = (merkmale || []).includes('mauern') ? mauerAufgehoben(trupps) : 0;
+  if (mauerAuf > 0) wert *= 1 + ((MERKMALE.mauern.verteidigung || 1) - 1) * mauerAuf;
   wert *= proviant;
-  return { grund: eins(grund), wert: eins(wert), bonus: grund > 0 ? Math.round((wert / grund / proviant - 1) * 100) / 100 : 0, soldaten };
+  if (seite !== 1 && seite > 0) wert /= seite;
+  if (front !== 1) wert *= front;
+  return { grund: eins(grund), wert: eins(wert), bonus: grund > 0 ? Math.round((wert / grund / proviant - 1) * 100) / 100 : 0, soldaten,
+    leute: leuteIn(trupps), mauerAuf: Math.round(mauerAuf * 100) / 100 };
+}
+
+/** Die Werte der Gruppen eines Angriffs (reine Rechnung, auch für die Vorschau).
+    plan = { gruppen: { vorhut?, haupt, reserve? } mit je { trupps, formation, seite }, merkmale, proviant (Faktor),
+             seiten: { n, o, s, w } (Verteidigungsfaktor je Seite; fehlt oder null je Seite = 1) }
+    → { gruppen: { name: { wert, grund, soldaten, leute, formation, seite, seitenFaktor, front: 'zwei' | 'aufgerieben' | null,
+                           bonus, mauerAuf, trupps } }, zweiFronten (bool), eigene (Vorhut + Hauptheer), reserve, gesamt }
+    Ohne Vorhut und mit der Reserve in gleicher Formation an gleicher Seite wird wie früher die ganze Armee auf einmal
+    gerechnet und nach Angriffswerten geteilt (gleiche Zahlen wie vor den Gruppen). */
+export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten = null } = {}) {
+  const G = WELT.gruppen;
+  const faktor = s => { const f = seiten ? seiten[s] : null; return typeof f === 'number' && f > 0 ? f : 1; };
+  const aus = { gruppen: {}, zweiFronten: false, eigene: 0, reserve: 0, gesamt: 0 };
+  const da = n => gruppen[n] && soldatenIn(gruppen[n].trupps) > 0;
+  const v = da('vorhut') ? gruppen.vorhut : null, h = da('haupt') ? gruppen.haupt : null, r = da('reserve') ? gruppen.reserve : null;
+  /* zwei Fronten? */
+  const front = { vorhut: 1, haupt: 1 }, frontArt = { vorhut: null, haupt: null };
+  if (v && h && v.seite !== h.seite) {
+    const kleinV = leuteIn(v.trupps) < G.frontMindestLeute, kleinH = leuteIn(h.trupps) < G.frontMindestLeute;
+    if (!kleinV && !kleinH) {
+      aus.zweiFronten = true;
+      front.vorhut = front.haupt = 1 + G.zweiFronten; frontArt.vorhut = frontArt.haupt = 'zwei';
+    } else {
+      if (kleinV) { front.vorhut = 1 + G.aufgerieben; frontArt.vorhut = 'aufgerieben'; }
+      if (kleinH) { front.haupt = 1 + G.aufgerieben; frontArt.haupt = 'aufgerieben'; }
+    }
+  }
+  const eintrag = (name, g, a) => {
+    aus.gruppen[name] = { wert: a.wert, grund: a.grund, soldaten: a.soldaten, leute: a.leute, formation: FORMATIONEN[g.formation] ? g.formation : 'linie',
+      seite: SEITEN.includes(g.seite) ? g.seite : null, seitenFaktor: faktor(g.seite), front: frontArt[name] ?? null, bonus: a.bonus,
+      mauerAuf: a.mauerAuf, trupps: sauber(g.trupps) };
+  };
+  if (!v && h && (!r || (r.formation === h.formation && r.seite === h.seite))) {
+    /* wie früher: alles auf einmal, die Reserve ist der Anteil ihrer Angriffswerte */
+    const alle = r ? summe(h.trupps, r.trupps) : sauber(h.trupps);
+    const ganz = armeeWert(alle, { merkmale, formation: h.formation, proviant, seite: faktor(h.seite) });
+    const anteil = r && ganz.grund > 0 ? armeeWert(r.trupps).grund / ganz.grund : 0;
+    eintrag('haupt', h, { ...armeeWert(h.trupps, { merkmale, formation: h.formation, proviant, seite: faktor(h.seite), zangeSoldaten: ganz.soldaten }), wert: ganz.wert * (1 - anteil) });
+    if (r) eintrag('reserve', r, { ...armeeWert(r.trupps, { merkmale, formation: r.formation, proviant, seite: faktor(r.seite), zangeSoldaten: ganz.soldaten }), wert: ganz.wert * anteil });
+  } else {
+    if (v) eintrag('vorhut', v, armeeWert(v.trupps, { merkmale, formation: v.formation, proviant, seite: faktor(v.seite), front: front.vorhut }));
+    if (h) eintrag('haupt', h, armeeWert(h.trupps, { merkmale, formation: h.formation, proviant, seite: faktor(h.seite), front: front.haupt }));
+    if (r) eintrag('reserve', r, armeeWert(r.trupps, { merkmale, formation: r.formation, proviant, seite: faktor(r.seite) }));
+  }
+  for (const n in aus.gruppen) {
+    if (n === 'reserve') aus.reserve += aus.gruppen[n].wert; else aus.eigene += aus.gruppen[n].wert;
+  }
+  aus.gesamt = aus.eigene + aus.reserve;
+  return aus;
+}
+
+function sauber(trupps) {
+  const t = {};
+  for (const id in trupps || {}) { const n = Math.floor(trupps[id]); if (EINHEITEN[id] && n > 0) t[id] = n; }
+  return t;
+}
+
+function summe(a, b) {
+  const t = sauber(a);
+  for (const id in sauber(b)) t[id] = (t[id] || 0) + Math.floor(b[id]);
+  return t;
 }
 
 /** Verteidigungswert einer Siedlung aus Stärke und Merkmalen (Mauern, Berge …). */
@@ -65,7 +171,7 @@ export function siedlungsWert(staerke, merkmale) {
 }
 
 /* Ereignis-Codes für die Runden – je nach Lage. Texte in welt/texte-welt.js (TEXTE_WELT.ereignis). */
-function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring = false }) {
+function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring = false, zweiFronten = false, rammbock = false, katapult = false }) {
   const c = [];
   const hat = m => merkmale.includes(m);
   if (art === 'ueberfall') {
@@ -73,8 +179,10 @@ function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring
     c.push(ring ? 'mauer-haelt' : 'durchbruch');
     return c;
   }
+  if (zweiFronten) c.push('zwei-fronten');
   if (hat('bogen')) c.push(formation === 'schildkroete' ? 'schildkroete-haelt' : 'pfeilhagel');
-  if (hat('mauern')) c.push(formation === 'keil' ? 'tor-durchbrochen' : 'mauer-haelt');
+  if (hat('mauern')) c.push(rammbock ? 'rammbock-tor' : formation === 'keil' ? 'tor-durchbrochen' : 'mauer-haelt');
+  if (katapult && (hat('mauern') || hat('berge'))) c.push('katapult-turm');
   if (hat('berge')) c.push('bergpfad');
   if (hat('wald')) c.push('hinterhalt');
   if (hat('reiter')) c.push('reiterangriff');
@@ -133,23 +241,92 @@ export function reserveVorschlag(trupps) {
      (die Verluste dieser Runde zählen nur so weit). Der Kampf ist verloren, aber es sterben weniger.
    Ohne Reserve und ohne Eingriff ergibt das genau den alten Kampf (kaempfe unten). */
 
-/** Beginnt ein Gefecht. eingabe wie kaempfe, dazu reserve (Stärke, die wartet; 0 = keine). */
+/** Beginnt ein Gefecht. eingabe wie kaempfe, dazu reserve (Stärke, die wartet; 0 = keine) – oder statt eigene und
+    reserve die Gruppen: gruppen = { vorhut?, haupt?, reserve? } mit je { wert (Stärke), seite?, formation?, … }
+    (alles außer wert wird nur mitgeführt, z. B. aus gruppenWerte). zweiFronten, rammbock, katapult: für die Ereignisse.
+    Im Gefecht G steht je Gruppe G.gruppen[name] = { e (jetzt), e0 (Start; Reserve: ab ihrer Ankunft, vorher 0),
+    wartet (Stärke der wartenden Reserve), stand: 'kaempft' | 'aufgerieben' | 'wartet' | 'unterwegs' | 'da', …mitgeführt }.
+    Mit gruppen trägt jeder Schritt im Verlauf zusätzlich gruppen { name: Stärke }. */
 export function neuesGefecht(eingabe) {
   const K = WELT.kampf, rnd = eingabe.rnd;
   const streu = s => 1 + (rnd() * 2 - 1) * s;
   const form = streu(K.glueck);                                  // Tagesform der eigenen Seite, gilt auch für die Reserve
-  const e0 = Math.max(0.1, (eingabe.eigene || 0) * form);
+  const mitGruppen = !!eingabe.gruppen;
+  const ein = mitGruppen ? eingabe.gruppen : { haupt: { wert: eingabe.eigene || 0 }, reserve: { wert: eingabe.reserve || 0 } };
+  const gruppen = {};
+  let summeVorn = 0;
+  for (const name of GRUPPEN) {
+    const g = ein[name];
+    if (!g) continue;
+    const wert = Math.max(0, (g.wert || 0) * form);
+    if (name === 'reserve') { if (wert > 0) gruppen.reserve = { ...g, e: 0, e0: 0, wartet: wert, stand: 'wartet' }; continue; }
+    if (wert <= 0 && !(name === 'haupt' && !ein.vorhut)) continue;
+    gruppen[name] = { ...g, e: wert, e0: wert, stand: 'kaempft' };
+    summeVorn += wert;
+  }
+  if (!gruppen.haupt && !gruppen.vorhut) gruppen.haupt = { e: 0, e0: 0, stand: 'kaempft' };
+  const e0 = Math.max(0.1, summeVorn);
+  if (summeVorn < e0) { const g = gruppen.haupt || gruppen.vorhut; g.e = g.e0 = g.e + e0 - summeVorn; }
   const g0 = Math.max(0.1, (eingabe.gegner || 0) * streu(K.glueck));
   const ueberfall = eingabe.art === 'ueberfall';
-  const reserve = Math.max(0, (eingabe.reserve || 0) * form);
-  return {
-    streu, ueberfall, codes: rundenCodes(eingabe),
+  const reserve = gruppen.reserve ? gruppen.reserve.wartet : 0;
+  const G = {
+    streu, ueberfall, codes: rundenCodes(eingabe), mitGruppen, gruppen,
     runde: 0, rundenMax: K.runden, e: e0, g: g0, e0, g0, vor: { e: e0, g: g0 },
     reserve, reserveStand: reserve > 0 ? 'wartet' : 'keine', reservePlus: 0, reserveRunde: null, reserveSelbst: false,
-    eigeneBricht: false,
+    eigeneBricht: false, vorhutAufgerieben: false,
     endeFaellig: false, fertig: false, rueckzug: false, sieg: null,
     verlauf: [{ eigene: eins(e0), gegner: eins(g0), ereignis: ueberfall ? 'angreifer-kommen' : 'aufmarsch' }]
   };
+  if (mitGruppen) G.verlauf[0].gruppen = gruppenStand(G);
+  return G;
+}
+
+/* Stand der Gruppen für einen Schritt im Verlauf: { name: Stärke } (die wartende Reserve mit ihrer wartenden Stärke). */
+function gruppenStand(G) {
+  const aus = {};
+  for (const name in G.gruppen) {
+    const g = G.gruppen[name];
+    aus[name] = eins(name === 'reserve' && g.stand !== 'da' ? g.wartet : g.e);
+  }
+  return aus;
+}
+
+/* Verteilt die Verluste einer Runde auf die kämpfenden Gruppen. Fronten = Seiten; jede Front trägt nach ihrer Stärke;
+   in einer Front fängt die Vorhut zuerst ab, der Rest geht nach Stärke an die anderen. */
+function verteile(G, verlust) {
+  const aktiv = [];
+  for (const name of GRUPPEN) {
+    const g = G.gruppen[name];
+    if (g && g.e > 0 && (name !== 'reserve' || g.stand === 'da')) aktiv.push(name);
+  }
+  let summe = 0;
+  for (const n of aktiv) summe += G.gruppen[n].e;
+  if (summe <= 0) return;
+  if (verlust >= summe) { for (const n of aktiv) G.gruppen[n].e = 0; return; }
+  const fronten = new Map();
+  for (const n of aktiv) {
+    const s = G.gruppen[n].seite || '-';
+    if (!fronten.has(s)) fronten.set(s, []);
+    fronten.get(s).push(n);
+  }
+  for (const namen of fronten.values()) {
+    let fe = 0;
+    for (const n of namen) fe += G.gruppen[n].e;
+    let anteil = verlust * fe / summe;
+    if (namen.includes('vorhut') && namen.length > 1) {
+      const v = G.gruppen.vorhut, weg = Math.min(v.e, anteil);
+      v.e -= weg; anteil -= weg;
+    }
+    let rest = 0;
+    for (const n of namen) if (!(n === 'vorhut' && namen.length > 1)) rest += G.gruppen[n].e;
+    if (rest <= 0 || anteil <= 0) continue;
+    for (const n of namen) {
+      if (n === 'vorhut' && namen.length > 1) continue;
+      const g = G.gruppen[n];
+      g.e = Math.max(0, g.e - anteil * g.e / rest);
+    }
+  }
 }
 
 function schliesse(G) {
@@ -165,8 +342,9 @@ function schliesse(G) {
 export function gefechtRunde(G) {
   if (G.fertig) return null;
   const K = WELT.kampf, F = WELT.feldzug;
-  if (G.reserveStand === 'wartet' && (G.eigeneBricht || (!G.endeFaellig && G.runde === G.rundenMax - 1))) {
+  if (G.reserveStand === 'wartet' && (G.eigeneBricht || (!G.endeFaellig && G.runde === Math.min(F.reserveSelbstNach, G.rundenMax - 1)))) {
     G.reserveStand = 'unterwegs'; G.reserveSelbst = true;        // niemand hat sie gerufen: sie kommt von selbst
+    if (G.gruppen.reserve) G.gruppen.reserve.stand = 'unterwegs';
   }
   if (G.endeFaellig) {
     if (G.reserveStand !== 'unterwegs') { schliesse(G); return null; }
@@ -178,16 +356,25 @@ export function gefechtRunde(G) {
     G.reservePlus = G.reserve * frisch;
     G.e += G.reservePlus; G.e0 += G.reservePlus;
     G.reserveStand = 'da'; G.reserveRunde = G.runde;
+    const rg = G.gruppen.reserve;
+    if (rg) { rg.e = rg.e0 = G.reservePlus; rg.stand = 'da'; rg.runde = G.runde; }
     ereignis = 'reserve-greift-an';
   }
   const r = G.runde;
-  G.vor = { e: G.e, g: G.g };
+  G.vor = { e: G.e, g: G.g, gruppen: Object.fromEntries(Object.entries(G.gruppen).map(([n, g]) => [n, g.e])) };
   const verlustE = G.g * K.hieb * G.streu(K.rundenStreuung);
   const verlustG = G.e * K.hieb * G.streu(K.rundenStreuung);
+  verteile(G, Math.min(verlustE, G.e));
   G.e = Math.max(0, G.e - verlustE);
   G.g = Math.max(0, G.g - verlustG);
   G.runde++;
+  const v = G.gruppen.vorhut;
+  if (v && v.stand === 'kaempft' && G.gruppen.haupt && v.e < v.e0 * K.abbruchUnter) {
+    v.stand = 'aufgerieben';
+    if (!G.vorhutAufgerieben) { G.vorhutAufgerieben = true; ereignis = ereignis || 'vorhut-aufgerieben'; }
+  }
   const schritt = { eigene: eins(G.e), gegner: eins(G.g), ereignis: ereignis || G.codes[r] || 'nahkampf' };
+  if (G.mitGruppen) schritt.gruppen = gruppenStand(G);
   G.verlauf.push(schritt);
   const gegnerBricht = r >= 1 && G.g < G.g0 * K.abbruchUnter;
   G.eigeneBricht = r >= 1 && G.e < G.e0 * K.abbruchUnter && !gegnerBricht;
@@ -199,6 +386,7 @@ export function gefechtRunde(G) {
 export function sendeReserve(G) {
   if (G.fertig || G.reserveStand !== 'wartet') return false;
   G.reserveStand = 'unterwegs';
+  if (G.gruppen.reserve) G.gruppen.reserve.stand = 'unterwegs';
   return true;
 }
 
@@ -209,24 +397,34 @@ export function zieheZurueck(G, anteil = 1) {
   if (G.runde > 0 && a < 1) {
     G.e = G.vor.e + (G.e - G.vor.e) * a;
     G.g = G.vor.g + (G.g - G.vor.g) * a;
+    for (const n in G.gruppen) if (G.vor.gruppen && n in G.vor.gruppen) G.gruppen[n].e = G.vor.gruppen[n] + (G.gruppen[n].e - G.vor.gruppen[n]) * a;
     const letzter = G.verlauf[G.verlauf.length - 1];
     letzter.eigene = eins(G.e); letzter.gegner = eins(G.g);
+    if (letzter.gruppen) letzter.gruppen = gruppenStand(G);
   }
   G.rueckzug = true;
   schliesse(G);
   return true;
 }
 
-/** Ergebnis eines beendeten Gefechts – wie kaempfe, dazu rueckzug, reserve ('keine' | 'wartet' | 'da') und
-    reserveRunde (in welcher Runde sie kam). */
+/** Ergebnis eines beendeten Gefechts – wie kaempfe, dazu rueckzug, reserve ('keine' | 'wartet' | 'da'),
+    reserveRunde (in welcher Runde sie kam), reserveSelbst und gruppen { name: { start, rest, anteil (Rest ÷ Start, 1 wenn
+    sie nicht gekämpft hat), stand ('kaempft' | 'aufgerieben' | 'wartet' | 'da') } }. */
 export function gefechtErgebnis(G) {
   const eigeneAnteil = G.e / G.e0, gegnerAnteil = G.g / G.g0;
+  const gruppen = {};
+  for (const n in G.gruppen || {}) {
+    const g = G.gruppen[n];
+    const gekaempft = g.e0 > 0;
+    gruppen[n] = { start: eins(gekaempft ? g.e0 : g.wartet || 0), rest: eins(gekaempft ? g.e : g.wartet || 0),
+      anteil: gekaempft ? Math.round(g.e / g.e0 * 1000) / 1000 : 1, stand: g.stand === 'unterwegs' ? 'wartet' : g.stand };
+  }
   return {
     sieg: !!G.sieg, eigeneStart: eins(G.e0), gegnerStart: eins(G.g0), eigeneRest: eins(G.e), gegnerRest: eins(G.g),
     eigeneAnteil: Math.round(eigeneAnteil * 1000) / 1000, gegnerAnteil: Math.round(gegnerAnteil * 1000) / 1000,
     verhaeltnis: Math.round((G.e0 / G.g0) * 1000) / 1000, verlauf: G.verlauf,
     rueckzug: G.rueckzug, reserve: G.reserveStand === 'unterwegs' ? 'wartet' : G.reserveStand, reserveRunde: G.reserveRunde,
-    reserveSelbst: G.reserveSelbst
+    reserveSelbst: G.reserveSelbst, gruppen
   };
 }
 

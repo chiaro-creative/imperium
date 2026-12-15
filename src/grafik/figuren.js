@@ -230,6 +230,11 @@ const SOLDAT = {
   wache: { kopf: 'kappe', f: { h: 'a', H: 'A', t: '8', T: 'b', g: 'B', b: 'B' } },                    // Bronzehelm, Lederwams, Saum in eigener Farbe
   bogenschuetze: { kopf: 'kappe', f: { h: '7', H: 'J', t: '7', T: 'J', u: '7', U: 'J', g: 'b', b: 'B' } }, // grüne Kappe und Tunika
   speertraeger: { kopf: 'helm', f: { b: 'B' } },                                                        // Legionär
+  /* Einheiten ab Forum 4 und 5 (KONZEPT 13.3) – vorläufig zu Fuß; Pferd, Rammbock und Katapult zeichnet das Kampfbild */
+  legionaer: { kopf: 'helm', f: { b: 'B' } },                                                           // großer Schild, hoher Busch, Kurzschwert
+  reiter: { kopf: 'kappe', f: { h: 'a', H: 'A', t: 'r', T: 'R', u: 'r', U: 'R', g: '8', b: 'B' } },     // Bronzehelm, rote Tunika, Umhang, Lanze
+  rammbock: { kopf: 'kappe', f: { h: '8', H: 'b', t: 't', T: 'T', u: 't', U: 'T', g: 'B', b: 'B' } },   // Lederkappe, Lederschurz, Hammer
+  katapult: { kopf: 'kappe', f: { h: 's', H: 'S', t: 'L', T: 'O', u: 'L', U: 'O', g: 'B', b: 'B' } },   // graue Filzkappe, olivgrün, Lederschurz
   /* Gegner in der Kampfszene (grafik/kampfszene.js): Eisenkappe und blaues Wams, damit man die Seiten sofort unterscheidet */
   krieger: { kopf: 'kappe', f: { h: 'I', H: 'E', t: 'u', T: 'U', u: 'u', U: 'U', g: 'z', b: 'N' } },
   schuetze: { kopf: 'kappe', f: { h: 'S', H: 'z', t: '6', T: 'u', u: '6', U: 'u', g: 'N', b: 'N' } }
@@ -414,8 +419,41 @@ const SCHILD = {
   rotInnen: ['kkkkkk', 'kBbbbk', 'kBbbbk', 'kBzzbk', 'kBbbbk', 'kBbbbk', 'kBbbbk', 'kkkkkk'],
   holz: ['.kkkk.', 'kbeebk', 'kbiibk', 'kbIIbk', 'kBbbbk', '.kkkk.'],                           // Wache
   holzInnen: ['.kkkk.', 'kBbbbk', 'kBzzbk', 'kBbbbk', 'kBBBBk', '.kkkk.'],
-  blau: ['.kkkk.', 'kuqquk', 'kuiiuk', 'kUIIUk', 'kUqqUk', '.kkkk.']                            // Krieger der Gegner
+  blau: ['.kkkk.', 'kuqquk', 'kuiiuk', 'kUIIUk', 'kUqqUk', '.kkkk.'],                           // Krieger der Gegner
+  /* großer Langschild des Legionärs (scutum): 10 hoch, Buckel in der Mitte */
+  scutum: ['kkkkkk', 'kmmmmk', 'kmaamk', 'kmmmmk', 'kMaaMk', 'kMaaMk', 'kmmmmk', 'kmaamk', 'kMMMMk', 'kkkkkk'],
+  scutumInnen: ['kkkkkk', 'kBbbbk', 'kBbbbk', 'kBbbbk', 'kBzzbk', 'kBbbbk', 'kBbbbk', 'kBbbbk', 'kBBBBk', 'kkkkkk']
 };
+
+/** Kurzschwert: senkrecht, Griff oben auf Höhe der Hand. */
+function schwert(r, x, y, hinter) {
+  setze(r, x, y + 11, 'A', hinter);
+  for (let yy = y + 12; yy <= y + 15; yy++) setze(r, x, yy, yy === y + 15 ? 'I' : 'i', hinter);
+}
+
+/** Hammer der Rammbock-Mannschaft: Stiel mit Eisenkopf. */
+function hammer(r, x, y, geht, hinter) {
+  const unten = geht ? 15 : 16;
+  for (let yy = y + 2; yy <= unten; yy++) setze(r, x, yy, 'b', hinter);
+  for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) setze(r, x + dx, y + dy, dy ? 'E' : 'I', hinter);
+}
+
+/** Umhang des Reiters: fällt hinter den Schultern herab (je nach Blickrichtung). */
+function umhang(r, richtung, y) {
+  if (richtung === 0) { for (let yy = y + 9; yy <= y + 14; yy++) { setze(r, 0, yy, 'M'); setze(r, 11, yy, 'M'); } }
+  else if (richtung === 3) { for (let yy = y + 9; yy <= y + 15; yy++) for (let x = 1; x <= 10; x++) setze(r, x, yy, x === 1 || x === 10 ? 'k' : x < 4 ? 'M' : 'm'); }
+  else {
+    const hx = richtung === 2 ? 1 : 10, aussen = richtung === 2 ? 0 : 11;
+    for (let yy = y + 9; yy <= y + 15; yy++) { setze(r, hx, yy, 'm'); setze(r, aussen, yy, yy === y + 15 ? 'k' : 'M'); }
+  }
+}
+
+/** Lederschurz der Belagerungsmannschaft: vorn über der Tunika, von der Seite ein Streifen vorn. */
+function schurz(r, richtung, y) {
+  if (richtung === 0) karte(r, ['k8888k', 'k8bb8k', '.k88k.'], 3, y + 12, null);
+  else if (richtung === 1) karte(r, ['k8', 'kb', 'k8'], 2, y + 12, null);
+  else if (richtung === 2) karte(r, ['8k', 'bk', '8k'], 8, y + 12, null);
+}
 
 /** Speer: senkrecht, Spitze über dem Kopf. geht = wird beim Gehen leicht angehoben. */
 function speer(r, x, y, geht, hinter) {
@@ -443,6 +481,26 @@ function ausruestung(r, typ, richtung, y, geht) {
     }
     return;
   }
+  if (typ === 'legionaer') {
+    /* hoher Busch über dem Helm, großer Langschild, Kurzschwert */
+    for (let x = 4; x <= 7; x++) setze(r, x, y - 1, x === 4 ? 'M' : 'm');
+    const sy = y + 7;
+    if (richtung === 0) { schwert(r, 1, y); karte(r, SCHILD.scutum, 6, sy, null); }
+    else if (richtung === 3) { schwert(r, 10, y); karte(r, SCHILD.scutumInnen, 0, sy, null); }
+    else if (richtung === 1) { schwert(r, 0, y, true); karte(r, SCHILD.scutum, 2, sy, null); }
+    else { karte(r, SCHILD.scutumInnen, 4, sy, null, true); schwert(r, 11, y); }
+    return;
+  }
+  if (typ === 'reiter') {
+    umhang(r, richtung, y);
+    speer(r, richtung === 1 ? 0 : 11, y, geht, richtung === 1);
+    return;
+  }
+  if (typ === 'rammbock' || typ === 'katapult') {
+    schurz(r, richtung, y);
+    if (typ === 'rammbock') hammer(r, richtung === 1 || richtung === 0 ? 0 : 11, y + 3, geht, richtung === 1);
+    return;
+  }
   const legio = typ === 'speertraeger';
   const vorn = legio ? SCHILD.rot : typ === 'krieger' ? SCHILD.blau : SCHILD.holz, innen = legio ? SCHILD.rotInnen : SCHILD.holzInnen;
   const sy = y + (legio ? 8 : 9);
@@ -455,7 +513,8 @@ function ausruestung(r, typ, richtung, y, geht) {
 /* ------------------------------------------------------------------ Zusammenbau */
 
 /** Baut das Raster einer Figur.
-    bau = { typ: 'volk' | 'wache' | 'bogenschuetze' | 'speertraeger', aussehen 0…7, richtung 0…3,
+    bau = { typ: 'volk' | 'wache' | 'bogenschuetze' | 'speertraeger' | 'legionaer' | 'reiter' | 'rammbock' | 'katapult'
+                 | 'krieger' | 'schuetze', aussehen 0…7, richtung 0…3,
             pose: 'steht' | 'geht' | 'arbeitet' | 'plaudert', bild: Nummer des Bewegungsbilds,
             last: Waren-ID oder null, buendel: true/false, werkzeug: 'hammer' | 'hacke' | 'axt' | 'spitzhacke' | 'saege',
             gesenkt: true/false, augenZu: true/false } */
@@ -492,7 +551,7 @@ function baue(bau) {
 
   /* Körper */
   const y = tief;
-  if (bau.typ === 'speertraeger') karte(r, RUMPF_LEGIO[seite ? 'seite' : 'vorn'], 0, y + 9, f);
+  if (bau.typ === 'speertraeger' || bau.typ === 'legionaer') karte(r, RUMPF_LEGIO[seite ? 'seite' : 'vorn'], 0, y + 9, f);
   else {
     karte(r, (seite ? RUMPF_SEITE : RUMPF)[arme], 0, y + 9, f);
     if (gewand === 'kleid') karte(r, [ROCK], 0, y + 14, f);
@@ -587,7 +646,7 @@ export function figurBau(e, t, z, ziel) {
 }
 
 /* Jedes Bild bekommt eine Kennzahl aus allem, was sein Aussehen bestimmt. */
-const TYP_NR = { volk: 0, wache: 1, bogenschuetze: 2, speertraeger: 3, krieger: 4, schuetze: 5 };
+const TYP_NR = { volk: 0, wache: 1, bogenschuetze: 2, speertraeger: 3, krieger: 4, schuetze: 5, legionaer: 6, reiter: 7, rammbock: 8, katapult: 9 };
 const POSE_NR = { steht: 0, geht: 1, arbeitet: 2, plaudert: 3 };
 const WERKZEUG_NR = { hammer: 1, hacke: 2, axt: 3, spitzhacke: 4, saege: 5 };
 const LAST_NR = {};

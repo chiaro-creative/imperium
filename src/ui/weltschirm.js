@@ -541,6 +541,9 @@ export function fuelleBericht(ziel, b, ablauf) {
   if (b.ernteVerloren?.length) fakten.push(TW('bericht.ernte-verloren', { zahl: b.ernteVerloren.length }));
   if (b.art === 'tribut' && b.waren && Object.keys(b.waren).length) fakten.push(warenText(b.waren));
   if (b.verfallen && Object.keys(b.verfallen).length) fakten.push(TW('bericht.verfallen', { waren: warenText(b.verfallen) }));
+  const gruppen = Object.entries(b.gruppen || {});      /* Verluste je Gruppe (Auftrag Militär), nur wenn es mehrere gab */
+  if (gruppen.length > 1) for (const [n, g] of gruppen) fakten.push(TW('bericht.gruppe', { gruppe: TW('gruppe.' + n), seite: TW('seite.' + g.seite), zahl: Object.values(g.verluste || {}).reduce((s, x) => s + x, 0) }));
+  if (b.feindlich) fakten.push(TW('bericht.feindlich', { volk: volkName(b.volk) }));
   for (const f of fakten) danach.appendChild(zeile('', f));
 
   const schritte = Array.isArray(b.verlauf) ? b.verlauf : [];

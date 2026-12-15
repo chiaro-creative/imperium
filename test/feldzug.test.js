@@ -224,7 +224,7 @@ test('Formationen wirken nachvollziehbar gegen Merkmale', () => {
   assert.ok(wert('aufgeloest', ['elefanten']) > wert('linie', ['elefanten']), 'aufgelöst gegen Elefanten');
   assert.ok(wert('aufgeloest', ['viele']) < wert('linie', ['viele']), 'aufgelöst schwach gegen Massen');
   assert.ok(armeeWert({ speertraeger: 5 }, { merkmale: ['reiter'] }).wert > armeeWert({ speertraeger: 5 }).wert, 'Speerträger gegen Reiter');
-  assert.equal(armeeStaerke(null, { wache: 3, speertraeger: 2 }), 14);
+  assert.equal(armeeStaerke(null, { wache: 3, speertraeger: 2 }), 12);   // Speerträger seit 13.3: Angriff 3, Verteidigung 5
 });
 
 test('Balance: Etrusker sind nach einem Jahr mit 8 Wachen (Keil) schlagbar, mit 3 nicht; Römer sind deutlich schwerer', () => {

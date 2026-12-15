@@ -178,7 +178,7 @@
     },
     soldaten() {
       const zeilen = [];
-      for (const einheit of ['wache', 'bogenschuetze', 'speertraeger']) for (const a of [0, 2]) {
+      for (const einheit of ['wache', 'bogenschuetze', 'speertraeger', 'legionaer', 'reiter', 'rammbock', 'katapult']) for (const a of [0, 2]) {
         const zellen = [];
         for (let r = 0; r < 4; r++) zellen.push({ text: 'steht ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r, rolle: 'soldat', einheit }) });
         for (let r = 0; r < 4; r++) zellen.push({ text: 'geht ' + RICHTUNG[r], zeichne: fig({ aussehen: a, richtung: r, rolle: 'soldat', einheit, aktion: 'geht' }) });

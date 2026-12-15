@@ -14,7 +14,7 @@ import { spiel } from '../kern/aktuell.js';
 import { bus } from '../kern/bus.js';
 import { erzeugeEinwohner } from '../kern/zustand.js';
 import { KACHEL } from '../kern/konstanten.js';
-import { EINHEITEN } from '../daten/einheiten.js';
+import { EINHEITEN, leuteJe } from '../daten/einheiten.js';
 import { WELT, FORMATIONEN } from '../daten/welt.js';
 import { beginneGefecht, beendeGefecht, feldzugInfo, schickeArmee } from '../welt/welt.js';
 import { gefechtRunde, sendeReserve, zieheZurueck, soldatenIn } from '../welt/kampf.js';
@@ -86,8 +86,9 @@ export function starteKampfschirm(uiEl) {
 /* Prüfen: stellt Soldaten ins Dorf, schickt sie los und lässt sie sofort ankommen. */
 function pruefKampf(param) {
   const z = spiel.z, zahl = (name, sonst) => param.has(name) ? Math.max(0, Number(param.get(name)) || 0) : sonst;
-  const trupps = { wache: zahl('wachen', 9), bogenschuetze: zahl('bogen', 0), speertraeger: zahl('speer', 0) };
-  for (const id in trupps) for (let i = 0; i < trupps[id]; i++) { const e = erzeugeEinwohner(z, 26 * KACHEL, 30 * KACHEL); e.rolle = 'soldat'; e.einheit = id; }
+  const trupps = { wache: zahl('wachen', 9), bogenschuetze: zahl('bogen', 0), speertraeger: zahl('speer', 0),
+    legionaer: zahl('legio', 0), reiter: zahl('reiter', 0), rammbock: zahl('ramm', 0), katapult: zahl('katapult', 0) };
+  for (const id in trupps) for (let i = 0; i < trupps[id] * leuteJe(id); i++) { const e = erzeugeEinwohner(z, 26 * KACHEL, 30 * KACHEL); e.rolle = 'soldat'; e.einheit = id; }
   z.forum.stufe = Math.max(2, z.forum.stufe);
   Object.assign(z.lager, { brot: (z.lager.brot || 0) + 200 });
   if (z.welt.feldzug) z.welt.feldzug = null;
@@ -129,7 +130,7 @@ function schliesse() {
   karte.replaceChildren();
 }
 
-const MEHRZAHL = { wache: 'Wachen', bogenschuetze: 'Bogenschützen', speertraeger: 'Speerträger' };
+const MEHRZAHL = Object.fromEntries(Object.entries(EINHEITEN).map(([id, def]) => [id, def.mehrzahl || def.name]));
 
 function soldatenText(trupps) {
   return Object.keys(trupps).filter(id => trupps[id] > 0)
