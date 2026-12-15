@@ -59,7 +59,20 @@ export const WELT = {
     sicherheitNiederlage: -20, // … nach einer Niederlage so viel nach unten (erholt sich dann langsam)
     angreiferSchwaechung: 0.85, // Stärke des Angreifers nach einem Sieg des Dorfes (× Faktor)
     beuteBretter: 0.6,         // Beute nach einem Sieg: Angriffsstärke × diesen Wert an Brettern …
-    beuteMuenzen: 0.5          // … und an Münzen
+    beuteMuenzen: 0.5,         // … und an Münzen
+    /* Der sichtbare Überfall (ui/kampfschirm.js, KONZEPT 13.6): zwei Befehle, jeder einmal. Wer nicht zusieht, bekommt
+       keinen – dann läuft alles wie oben. */
+    mauer: {                   // „Alle an die Mauer“
+      jeEinwohner: 0.5,        // jeder erwachsene Einwohner (keine Soldaten) kämpft mit so viel mit – eine Wache verteidigt
+                               // mit 3, die Miliz oben (milizJeEinwohner) ist schon drin; 20 Leute ≈ gut 3 Wachen
+      ruheTakte: 1200,         // danach ruht im ganzen Dorf einen halben Tag die Arbeit (Betriebe stehen)
+      toteFaktor: 0.3,         // geht der Kampf trotzdem verloren, fallen Miliz × (Verlust des Dorfs) × diesen Wert …
+      toteHoechstens: 3,       // … höchstens so viele Einwohner …
+      bleibenMindestens: 4     // … und nie so viele, dass weniger Einwohner als das bleiben (Niederlage ist nie ein Neustart)
+    },
+    haeuser: {                 // „In die Häuser“: der Kampf ist sofort verloren, niemand stirbt mehr
+      verlust: 0.3             // von den Kampfverlusten der Soldaten bis dahin sterben so viele (Niederlage im Kampf: 0,5)
+    }
   },
 
   /* ---------- Verteidigungswert des Dorfes ---------- */

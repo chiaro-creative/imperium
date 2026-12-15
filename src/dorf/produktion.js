@@ -43,6 +43,8 @@ import { hatWegAnschluss, gibArbeiterFrei, wegReicht, brauchtWeg, hatLagerAnschl
 import { passt } from '../daten/staerken.js';
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
+/* Arbeitsruhe im ganzen Dorf nach „Alle an die Mauer“ beim Überfall (welt/welt.js setzt z.welt.arbeitRuhtBis). */
+const arbeitRuht = z => !!z.welt && z.welt.arbeitRuhtBis > z.zeit.takt;
 
 /* ------------------------------------------------------------------ Helfer */
 
@@ -227,6 +229,7 @@ export function taktProduktion(z) {
 
 function taktBetrieb(z, g, def, l, kap) {
   if (g.status !== 'aktiv' || g.an === false || g.schaden > 0) return;      // g.schaden: nach einem Überfall beschädigt (welt/welt.js)
+  if (arbeitRuht(z)) return;                                                 // nach „Alle an die Mauer“ (welt/welt.js)
   if (!wegReicht(z, g)) return;                                              // Straßenpflicht: ohne Straße zum Lager steht der Betrieb
   const plaetze = def.arbeitsplaetze || 0;
   const leute = besetzt(z, g, plaetze);
@@ -460,6 +463,7 @@ export function betriebZustand(z, g) {
 
   if (g.status !== 'aktiv') { aus.grund = 'im-bau'; return aus; }
   if (g.schaden > 0) { aus.grund = 'beschaedigt'; return aus; }       // nach einem Überfall, repariert sich in 1 Tag
+  if (plaetze && !def.feld && arbeitRuht(z)) { aus.grund = 'arbeit-ruht'; return aus; }   // nach „Alle an die Mauer“
   if (plaetze && g.an === false) { aus.grund = 'pausiert'; return aus; }
   if (rezepte && !wegReicht(z, g)) { aus.grund = 'ohne-strasse'; return aus; }     // Straßenpflicht
   if (plaetze && aus.besetzt === 0) { aus.grund = 'keine-arbeiter'; return aus; }
