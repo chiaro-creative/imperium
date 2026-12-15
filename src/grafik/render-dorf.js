@@ -17,6 +17,9 @@ import { zeichneSchatten, zeichneLicht } from './licht.js';
 import { zeichneFigur } from './figuren.js';
 import { lebenObjekte, zeichneLuft } from './leben.js';
 import { zeichneZeichen } from './zeichen.js';
+import { leinwand } from './pixel.js';
+import { helligkeit } from '../kern/zeit.js';
+import { festerZufall } from '../kern/zufall.js';
 
 /** c = Kontext der Welt-Leinwand, t = Sekunden seit Start, anteil = 0…1 zwischen zwei Takten,
     vorher = Map(Einwohner-ID → {x, y}) mit den Orten vor dem letzten Takt (für weiche Bewegung). */
@@ -78,6 +81,8 @@ export function zeichneDorf(c, z, t, anteil = 1, vorher = null) {
   wiederher(c, s, ox, oy);
   sicher(() => zeichneLicht(c, z, si, t, hoch.concat(flach, flachOben)), 'Licht');
   wiederher(c, s, ox, oy);
+  sicher(() => zeichneSchadenNacht(c, z, hoch.concat(flach, flachOben), t), 'Schaden');   // Flammen leuchten nachts
+  wiederher(c, s, ox, oy);
 
   for (const o of flach) sicher(() => zeichneZeichen(c, z, o.geb, t), 'Zeichen');
   for (const o of hoch) sicher(() => zeichneZeichen(c, z, o.geb, t), 'Zeichen');
@@ -102,6 +107,7 @@ function zeichneGebaeude(c, o, t, z) {
       c.restore();
     }
   }
+  if (geb.status === 'aktiv' && geb.schaden > 0) sicher(() => zeichneSchaden(c, o, t), 'Schaden');
 }
 
 /* Stellt nach fremdem Code den Zeichenzustand wieder her. */
@@ -265,6 +271,145 @@ function zeichneBaubalken(c, z, si) {
     c.fillText(t.text, X, Y);
   }
   c.setTransform(s, 0, 0, s, ox, oy);
+}
+
+/* ------------------------------------------------------------------ Schaden nach einem Überfall (KONZEPT 13.6)
+
+   Ein beschädigtes Gebäude (g.schaden > 0, zählt bis zur Reparatur herunter) zeigt das, ohne dass ein Sprite davon
+   wissen muss: alles wird aus dem fertigen Bild des Gebäudes abgeleitet und je Bild einmal gemerkt.
+     frisch (erstes Drittel der Reparaturzeit): kleine Flammen oben auf dem Gebäude, dunkler Rauch, viel Ruß
+     danach: keine Flammen mehr, grauer, dann heller dünner Rauch; der Ruß wird mit der Reparatur weniger (3 Mengen)
+   Je Bild und Gebäude: eine Kopie (Ruß), höchstens drei kleine Flammenbilder, höchstens fünf Rauch-Rechtecke.
+   Nachts leuchten die Flammen schwach: nach dem Nachtlicht noch einmal gezeichnet, dazu ein kleiner warmer Fleck. */
+
+/** Wie steht es um ein beschädigtes Gebäude? null = heil. brennt: Flammen; russ: 1–3 (Menge); rauch: 0 dünn, 1 grau, 2 dunkel. */
+export function schadenPhase(schaden) {
+  if (!(schaden > 0)) return null;
+  const rest = Math.min(1, schaden / SCHADEN_TAKTE);
+  if (rest > 2 / 3) return { brennt: true, russ: 3, rauch: 2 };
+  if (rest > 1 / 3) return { brennt: false, russ: 2, rauch: 1 };
+  return { brennt: false, russ: 1, rauch: 0 };
+}
+
+const SCHADEN_FLAMMEN = [   // 7 breit, 9 hoch, unten bündig
+  ['...o...', '..oQ...', '..QQo..', '.oQZQo.', '.QZZQo.', 'oQZWZQo', 'oQZWZQr', '.rQZQr.', '..rrr..'],
+  ['.......', '....o..', '...oQ..', '..oQZo.', '.oQZZQ.', 'oQZWZQo', 'rQZWZQo', '.rQZQr.', '..rrr..'],
+  ['.......', '..o....', '.oQ..o.', '.QZo.Q.', 'oQZZQQo', 'oQZWZQo', 'oQZWZQr', '.rQZQr.', '..rrr..']
+];
+const RAUCH_FARBEN = [['4', 'q', 'W'], ['5', 's', '4'], ['z', 'E', 'I']];   // je Rauchart: jung → alt
+const schadenMerker = new WeakMap();
+let flammenBilder = null, nachtFleck = null;
+
+function holeFlammen() {
+  if (!flammenBilder) flammenBilder = SCHADEN_FLAMMEN.map(karte => {
+    const { leinwand: l, c } = leinwand(7, 9);
+    karte.forEach((zeile, y) => [...zeile].forEach((z, x) => { if (z !== '.') { c.fillStyle = PAL[z]; c.fillRect(x, y, 1, 1); } }));
+    return l;
+  });
+  return flammenBilder;
+}
+
+/* Flammenstellen und Rußbilder zu einem Sprite (einmal je Bild). */
+function schadenBild(sprite) {
+  let m = schadenMerker.get(sprite.bild);
+  if (m) return m;
+  const bild = sprite.bild, b = bild.width, h = bild.height;
+  const daten = bild.getContext('2d').getImageData(0, 0, b, h).data;
+  const voll = (x, y) => x >= 0 && y >= 0 && x < b && y < h && daten[(y * b + x) * 4 + 3] > 200;
+  /* Flammen oben auf dem Gebäude: erste Zeile, in der das Bild 5 Pixel breit und 3 tief geschlossen ist (keine Fahnenstange) */
+  const zahl = b >= 90 ? 3 : b >= 50 ? 2 : 1, punkte = [];
+  for (let i = 0; i < zahl; i++) {
+    const x0 = Math.round(b * (zahl === 1 ? 0.5 : 0.25 + 0.5 * i / (zahl - 1)));
+    for (let y = 0; y < h - 3; y++) {
+      let n = 0;
+      for (let dx = -2; dx <= 2; dx++) if (voll(x0 + dx, y) && voll(x0 + dx, y + 3)) n++;
+      if (n === 5) {                                        // etwas tiefer ins Dach, solange das Bild dort geschlossen ist
+        let yy = y + 3;
+        const ziel = y + Math.min(16, Math.round((h - y) * 0.18));
+        while (yy < ziel && voll(x0 - 2, yy + 1) && voll(x0 + 2, yy + 1)) yy++;
+        punkte.push([x0, yy]); break;
+      }
+    }
+  }
+  /* Ruß: dunkle, gerasterte Flecken nur auf dem Gebäude, in drei Mengen (jede Menge enthält die kleinere) */
+  const zf = festerZufall(b * 131 + h * 7 + 3);
+  const flecken = [], anzahl = Math.max(3, Math.min(12, Math.round(b * h / 900)));
+  for (let v = 0; flecken.length < anzahl && v < 500; v++) {
+    const x = Math.floor(zf() * b), y = Math.floor(zf() * h * 0.85);
+    if (voll(x, y)) flecken.push([x, y, 3 + Math.floor(zf() * 3)]);
+  }
+  const russ = [1, 2, 3].map(menge => {
+    const { leinwand: l, c } = leinwand(b, h);
+    flecken.forEach(([fx, fy, r], i) => {
+      if (i % 3 >= menge) return;
+      const fz = festerZufall(i * 977 + b);
+      /* flacher, gerasterter Fleck (breiter als hoch): innen dicht, außen locker – wie verrußter Putz, kein Klecks */
+      const rx = Math.round(r * 1.5), ry = r;
+      for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
+        const d = Math.sqrt((dx / rx) * (dx / rx) + (dy / ry) * (dy / ry)), w = fz(), gerade = (fx + dx + fy + dy) % 2 === 0;
+        if (d > 1) continue;
+        const f = d < 0.35 ? (gerade || w < 0.4 ? 'k' : null) : d < 0.7 ? (gerade && w < 0.8 ? 'k' : null) : (gerade && w < 0.3 ? 'z' : null);
+        if (f) { c.fillStyle = PAL[f]; c.fillRect(fx + dx, fy + dy, 1, 1); }
+      }
+    });
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(bild, 0, 0);
+    return l;
+  });
+  m = { punkte, russ };
+  schadenMerker.set(bild, m);
+  return m;
+}
+
+function zeichneSchaden(c, o, t) {
+  const ph = schadenPhase(o.geb.schaden);
+  if (!ph) return;
+  const sb = schadenBild(o.sprite), bx = o.x - o.sprite.ox, by = o.y - o.sprite.oy;
+  c.drawImage(sb.russ[ph.russ - 1], bx, by);
+  if (ph.brennt) {
+    const fl = holeFlammen();
+    sb.punkte.forEach(([x, y], i) => c.drawImage(fl[(Math.floor(t * 5) + i * 2 + o.geb.id) % 3], bx + x - 3, by + y - 8));
+  }
+  /* Rauch aus der rechten Flammenstelle, treibt mit dem Wind nach rechts (so verdeckt ihn der Balken darüber kaum) */
+  const [rx, ry] = sb.punkte[sb.punkte.length - 1] || [Math.round(o.sprite.bild.width / 2), 4];
+  const farben = RAUCH_FARBEN[ph.rauch], n = ph.rauch === 2 ? 6 : ph.rauch === 1 ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const a = ((t * 0.21 + i / n + o.geb.id * 0.37) % 1 + 1) % 1;
+    if (a > 0.92) continue;
+    const g = (ph.rauch === 0 ? 3 : 4) + Math.round(a * (ph.rauch === 0 ? 2 : 4));      // Wölkchen wachsen beim Steigen
+    const x = bx + rx - 2 + Math.round(a * a * 22) + (i & 1), y = by + ry - 7 - Math.round(a * (ph.rauch === 0 ? 24 : 40));
+    c.fillStyle = PAL[farben[Math.min(2, Math.floor(a * 3))]];
+    c.fillRect(x, y, g, g - 1);
+    c.fillRect(x + 1, y - 1, g - 2, 1);
+  }
+}
+
+function zeichneSchadenNacht(c, z, objekte, t) {
+  const dunkel = Math.max(0, Math.min(1, (0.6 - helligkeit(z)) / 0.4));
+  if (dunkel < 0.02) return;
+  if (!nachtFleck) {                                        // warmer Fleck in festen Ringen (kein Verlauf), einmal gemalt
+    const { leinwand: l, c: lc } = leinwand(15, 13);
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 15; x++) {
+      const d = Math.sqrt((x - 7) * (x - 7) + (y - 6) * (y - 6) * 1.4) / 7;
+      const f = d < 0.4 ? 'rgb(255,176,96)' : d < 0.75 ? 'rgb(150,80,36)' : d < 1 && (x + y) % 2 ? 'rgb(70,36,16)' : null;
+      if (f) { lc.fillStyle = f; lc.fillRect(x, y, 1, 1); }
+    }
+    nachtFleck = l;
+  }
+  const fl = holeFlammen();
+  for (const o of objekte) {
+    if (o.geb.status !== 'aktiv') continue;
+    const ph = schadenPhase(o.geb.schaden);
+    if (!ph || !ph.brennt) continue;
+    const sb = schadenBild(o.sprite), bx = o.x - o.sprite.ox, by = o.y - o.sprite.oy;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = 0.4 * dunkel;
+    for (const [x, y] of sb.punkte) c.drawImage(nachtFleck, bx + x - 7, by + y - 9);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 0.75 * dunkel;
+    sb.punkte.forEach(([x, y], i) => c.drawImage(fl[(Math.floor(t * 5) + i * 2 + o.geb.id) % 3], bx + x - 3, by + y - 8));
+  }
+  c.globalAlpha = 1;
 }
 
 function uhr(takte) {

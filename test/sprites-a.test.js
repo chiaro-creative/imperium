@@ -33,7 +33,7 @@ await import('../src/grafik/sprites/gruppe-a.js');
 const { spriteArt } = await import('../src/grafik/sprites/register.js');
 
 const TYPEN = ['forum', 'haus', 'lager', 'auftragstafel', 'taverne', 'marktplatz', 'kaserne'];
-const STUFEN = { forum: [1, 2, 3], haus: [1, 2], lager: [1, 2, 3], taverne: [1, 2, 3], kaserne: [1, 2, 3] };
+const STUFEN = { forum: [1, 2, 3, 4, 5, 6, 7, 8], haus: [1, 2], lager: [1, 2, 3], taverne: [1, 2, 3], kaserne: [1, 2, 3] };
 const FARBEN = new Set(Object.values(PAL));
 
 /* Zeichnet einen Typ in eine Attrappe und gibt sie mit den Maßen zurück. */
@@ -103,11 +103,12 @@ test('das Forum zeigt seine Stufe aus dem Spielstand, auch wenn das Gebäude sel
   assert.equal(art.variante(geb, { forum: { stufe: 1 } }), 's1');
   assert.equal(art.variante(geb, { forum: { stufe: 2 } }), 's2');
   assert.equal(art.variante(geb, { forum: { stufe: 3 } }), 's3');
-  assert.equal(art.variante(geb, { forum: { stufe: 8 } }), 's3', 'höhere Stufen zeigen vorerst das Bild der Stufe 3');
+  assert.equal(art.variante(geb, { forum: { stufe: 8 } }), 's8', 'Stufe 4 bis 8 haben eigene Bilder (Gruppe F)');
+  assert.equal(art.variante(geb, { forum: { stufe: 12 } }), 's8', 'über 8 hinaus das Bild der Stufe 8');
   assert.equal(art.variante(geb, undefined), 's1', 'ohne Spielstand (Menü, Bau-Geist) Stufe 1');
-  /* drei verschiedene Bilder */
-  const anzahl = [1, 2, 3].map(s => zeichne('forum', s).c.rechtecke.length);
-  assert.equal(new Set(anzahl).size, 3, 'die drei Stufen müssen verschieden aussehen');
+  /* acht verschiedene Bilder */
+  const anzahl = [1, 2, 3, 4, 5, 6, 7, 8].map(s => zeichne('forum', s).c.rechtecke.length);
+  assert.equal(new Set(anzahl).size, 8, 'die acht Stufen müssen verschieden aussehen');
 });
 
 test('Lager, Taverne und Kaserne: jede Ausbaustufe ist ein eigenes Bild und zeichnet die Stufe selbst', () => {

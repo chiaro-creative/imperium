@@ -98,7 +98,7 @@ function mauerVariante(geb, z) {
     if (!istMauer(n)) continue;
     m |= bit;
     if (imBau(n)) bau |= bit;
-    else if (n.typ === 'wachturm' && (bit & 10)) turm |= bit;
+    else if ((n.typ === 'wachturm' || n.typ === 'balliste') && (bit & 10)) turm |= bit;   // Balliste: Wand wie beim Turm 2 Pixel eingerückt
   }
   const oben = gebaeudeAuf(z, geb.x, geb.y - 1);
   let v;
@@ -110,11 +110,12 @@ function mauerVariante(geb, z) {
   return v + (bau ? 'b' + bau : '') + (turm ? 't' + turm : '');
 }
 
-/* Variante → { m: Maske, kurz, bau: Maske, turm: Maske } */
+/* Variante → { m: Maske, kurz, bau: Maske, turm: Maske, nied: Maske }
+   'n' + Maske (nur Steinmauer Stufe 2): dort schließt ein niedrigeres Mauerstück an (Stufe 1, Palisade). */
 function leseVariante(variante) {
-  const t = /^(k?)(\d*)(?:b(\d+))?(?:t(\d+))?$/.exec(variante || '') || [];
+  const t = /^(k?)(\d*)(?:b(\d+))?(?:t(\d+))?(?:n(\d+))?$/.exec(variante || '') || [];
   const kurz = t[1] === 'k';
-  return { m: kurz ? (t[2] === '1' ? 4 : 0) : Number(t[2]) || 0, kurz, bau: Number(t[3]) || 0, turm: Number(t[4]) || 0 };
+  return { m: kurz ? (t[2] === '1' ? 4 : 0) : Number(t[2]) || 0, kurz, bau: Number(t[3]) || 0, turm: Number(t[4]) || 0, nied: Number(t[5]) || 0 };
 }
 
 /* Wie weit ein waagerechter Arm nach links und rechts reicht (x von … bis) und was davon gezeichnet wird.
@@ -146,12 +147,15 @@ function grasFuss(c, x0, x1, y, zufall, menge) {
    darüber den Wehrgang), senkrechte Züge laufen durch die Kachelmitte (man sieht den Wehrgang von oben,
    mit Zinnen an beiden Seiten). */
 const M_HOCH = 32;
-const WAND = { h: M_HOCH, teil: 'wand', rang: 2 };
+const WAND1 = { h: M_HOCH, teil: 'wand', rang: 2 };
 /* Torpfeiler am Beginn eines kurzen Stücks; grenzen = Grundriss, daraus entsteht die Deckplatte als flache Pyramide */
-const PFEILER = { h: M_HOCH + 9, teil: 'pfeiler', rang: 3, sockel: WAND, grenzen: [8, 20, 24, 30] };
+const PFEILER1 = { h: M_HOCH + 9, teil: 'pfeiler', rang: 3, sockel: WAND1, grenzen: [8, 20, 24, 30] };
 
-function steinZelle(v) {
+function steinZelle(v, H = M_HOCH) {
   const { m, kurz } = v, arm = armEnden(v);
+  const WAND = H === M_HOCH ? WAND1 : { h: H, teil: 'wand', rang: 2 };   // H = Wandhöhe (Stufe 2: höher)
+  const PFEILER = H === M_HOCH ? PFEILER1 : { ...PFEILER1, h: H + 9, sockel: WAND };
+  const hoch2 = H > M_HOCH;
   const O = kurz ? 0 : m & 1, R = m & 2, U = m & 4, L = m & 8;
   const hatH = !!(L || R), hatV = !!(O || U || kurz), frei = !hatH && !hatV;
   const hx0 = L ? arm.x0 : hatV ? 8 : 1, hx1 = R ? arm.x1 : hatV ? 24 : 31;
@@ -160,8 +164,8 @@ function steinZelle(v) {
     ((hatH || frei) && x >= hx0 && x < hx1 && y >= 18 && y < 32) ||
     (hatV && x >= 8 && x < 24 && y >= vy0 && y < 32);
   const zinne = h => ({ h, teil: 'zinne', rang: 3, sockel: WAND });
-  const bruest = { h: M_HOCH + 2, teil: 'bruest', rang: 1, kante: 'S', sockel: WAND };
-  const krone = { h: M_HOCH, teil: 'krone', rang: 1, sockel: WAND };
+  const bruest = { h: H + 2, teil: 'bruest', rang: 1, kante: 'S', sockel: WAND };
+  const krone = { h: H, teil: 'krone', rang: 1, sockel: WAND };
   return (x, y) => {
     if (!fuss(x, y)) return null;
     if (kurz && y < 30) return PFEILER;                     // Torpfeiler: hier beginnt die Mauer unter einem Tor
@@ -170,11 +174,11 @@ function steinZelle(v) {
     /* Zinnen an der Vorderkante (nicht dort, wo der Wehrgang nach unten weiterläuft) */
     if (y >= 28 && !(U && imArm)) {
       const xm = mod(x, 16);
-      if ((xm >= 3 && xm < 13) || (!L && x < 13) || (!R && x >= 19)) return zinne(M_HOCH + 7);
+      if ((xm >= 3 && xm < 13) || (!L && x < 13) || (!R && x >= 19)) return zinne(H + (hoch2 ? 8 : 7));
     }
     /* Zinnen an den Seiten des senkrechten Zugs, wo er frei steht */
     if (imArm && ((links && !fuss(7, y)) || (rechts && !fuss(24, y)))) {
-      return mod(y, 16) < 7 ? zinne(M_HOCH + 6) : bruest;
+      return mod(y, 16) < 7 ? zinne(H + 6) : bruest;
     }
     /* niedrige Brüstung: Rückkante des waagerechten Zugs, Enden */
     if (!fuss(x, y - 2) || !fuss(x - 2, y) || !fuss(x + 2, y)) return bruest;
@@ -204,6 +208,9 @@ function quaderFarbe(x, r, lagen = 5) {
 
 function steinFarbe(p) {
   if (p.teil === 'wand') return quaderFarbe(p.x, M_HOCH - 1 - p.hz);
+  return steinFarbeOben(p);
+}
+function steinFarbeOben(p) {
   if (p.teil === 'zinne') {
     if (p.oben) return 'q';
     return wuerfel(p.x, p.hz + p.y, 7) === 0 ? '5' : 's';
@@ -221,14 +228,82 @@ function steinFarbe(p) {
   return wuerfel(p.x, p.y, 9) === 0 ? 's' : '5';
 }
 
+/* Stufe 2 „verstärkt“ (ab Forum 7): 6 höher (38, so hoch wie der Torbau), höhere Zinnen, unten ein Sockel aus
+   dunklen Bossenquadern, Stützpfeiler vor der Wand (waagerecht: einer je Kachel, 2 Pixel vor der Kachel;
+   senkrecht: an beiden Seiten). Zu einem niedrigeren Nachbarn (Variante 'n') sieht das Bild dort dessen Form,
+   damit an der Stufe ein sauberer Umriss entsteht; das Nachbarstück selbst bleibt, wie es ist. */
+const M_HOCH2 = 38;
+const STUETZE = { teil: 'stuetze', rang: 3 };
+const SOCKEL2 = { h: 7, teil: 'sockel', rang: 3 };
+
+function steinZelleStark(v) {
+  const hoch = steinZelle(v, M_HOCH2), niedrig = steinZelle(v);
+  const { m, kurz, nied } = v;
+  const O = kurz ? 0 : m & 1, U = m & 4, hatH = !!(m & 10), hatV = !!(O || U || kurz);
+  return (x, y) => {
+    if ((x < 0 && (nied & 8)) || (x >= 32 && (nied & 2)) || (y < 0 && (nied & 1))) return niedrig(x, y);
+    const z = hoch(x, y);
+    if (z) return z;
+    /* Stützpfeiler vor einer waagerechten Wand (nicht dort, wo der Zug nach unten weiterläuft) */
+    if ((hatH || (!hatV && !kurz)) && !U && y >= 32 && y < 34 && x >= 12 && x < 20) return { ...STUETZE, h: y === 32 ? 25 : 19 };
+    /* Sockel: ein Absatz aus Bossenquadern vor der ganzen Vorderseite */
+    if (y === 32 && !(U && x >= 8 && x < 24)) { const w = hoch(x, 31); if (w && w.teil !== 'pfeiler') return SOCKEL2; }
+    /* Stützpfeiler an den Seiten eines senkrechten Zugs, wo er frei steht */
+    if (hatV && !kurz && y >= 6 && y < 16) {
+      const links = x >= 5 && x < 8 && hoch(8, y) && !hoch(7, y), rechts = x >= 24 && x < 27 && hoch(23, y) && !hoch(24, y);
+      if (links || rechts) return { ...STUETZE, h: (x === 5 || x === 26) ? 18 : 24 };
+    }
+    return null;
+  };
+}
+
+function steinFarbeStark(p) {
+  if (p.teil === 'wand') {
+    const wh = p.z.sockel ? p.z.sockel.h : p.z.h;
+    if (p.hz < 7) {                                         // Sockel aus Bossenquadern
+      if (p.hz === 6) return 'q';
+      if (p.hz === 0) return 'z';
+      const xv = p.x + (p.hz < 3 ? 6 : 0);
+      return mod(xv, 12) === 0 ? 'z' : mod(xv, 12) === 1 || p.hz === 5 ? 's' : 'S';
+    }
+    return quaderFarbe(p.x, wh - 1 - p.hz, 6);
+  }
+  if (p.teil === 'sockel') {
+    if (p.oben) return 'q';
+    const xv = p.x + (p.hz < 3 ? 6 : 0);
+    if (p.hz === 3 || mod(xv, 12) === 0) return 'k';                // Fugen
+    return p.hz === 6 || p.hz === 2 ? 'S' : mod(xv, 12) === 1 ? 'S' : 'z';   // dunkle Bossenquader, Lichtkante oben und links
+  }
+  if (p.teil === 'stuetze') {
+    if (p.oben) return 'q';
+    if (mod(p.hz, 6) === 0) return 'S';
+    return p.x === 12 ? '5' : p.x >= 18 ? 'q' : 's';
+  }
+  return steinFarbeOben(p);
+}
+
+/* Die Variante der Steinmauer: wie bei allen Mauern, bei Stufe 2 dazu die niedrigeren Nachbarn ('n' + Maske). */
+function steinmauerVariante(geb, z) {
+  let v = mauerVariante(geb, z);
+  if ((geb.stufe || 1) < 2) return v;
+  let nied = 0;
+  for (const [dx, dy, bit] of NACHBARN) {
+    if (bit === 4) continue;                                // unten deckt das vordere Stück die Stufe selbst ab
+    const n = gebaeudeAuf(z, geb.x + dx, geb.y + dy);
+    if (!istMauer(n) || imBau(n)) continue;
+    if (n.typ === 'palisade' || (n.typ === 'steinmauer' && (n.stufe || 1) < 2)) nied |= bit;
+  }
+  return v + (nied ? 'n' + nied : '');
+}
+
 registriereGebaeude('steinmauer', {
   hoehe: 44, rand: 2,
-  variante: mauerVariante,
-  eigeneStufen: true,                                       // Dorf-Ausbau: Stufe 2 „verstärkt“ (zwei dunkle Bänder), statt Wimpel
+  variante: steinmauerVariante,
+  eigeneStufen: true,                                       // Stufe 2 „verstärkt“ zeichnet sich selbst (höher, Pfeiler), statt Wimpel
   zeichne(c, info) {
     const v = leseVariante(info.variante), { m, kurz } = v, arm = armEnden(v);
-    const farbe = (info.stufe || 1) >= 2 ? p => (p.teil === 'wand' && (p.hz === 5 || p.hz === 13) ? 'S' : steinFarbe(p)) : steinFarbe;
-    schraeg(c, arm.zx0, arm.zx1, 0, 32, steinZelle(v), farbe);
+    if ((info.stufe || 1) >= 2) schraeg(c, arm.zx0, arm.zx1, 0, 34, steinZelleStark(v), steinFarbeStark);
+    else schraeg(c, arm.zx0, arm.zx1, 0, 32, steinZelle(v), steinFarbe);
     const senkrecht = !(m & 10) && ((m & 5) || kurz);
     if (senkrecht) grasFuss(c, 9, 23, 32, info.zufall, 2);
     else grasFuss(c, (m & 8) ? 0 : 3, (m & 2) ? 32 : 29, 32, info.zufall, 3);
