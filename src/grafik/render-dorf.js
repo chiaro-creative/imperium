@@ -17,6 +17,7 @@ import { zeichneSchatten, zeichneLicht } from './licht.js';
 import { zeichneFigur } from './figuren.js';
 import { lebenObjekte, zeichneLuft } from './leben.js';
 import { zeichneZeichen } from './zeichen.js';
+import { ereignisObjekte, zeichneEreignisZeichen } from './ereignis-figur.js';
 import { leinwand } from './pixel.js';
 import { helligkeit } from '../kern/zeit.js';
 import { festerZufall } from '../kern/zufall.js';
@@ -69,6 +70,7 @@ export function zeichneDorf(c, z, t, anteil = 1, vorher = null) {
   }
   sicher(() => { for (const n of naturObjekte(z, si)) liste.push(n); }, 'Natur');
   sicher(() => { for (const n of lebenObjekte(z, si)) liste.push(n); }, 'Leben');
+  sicher(() => { for (const n of ereignisObjekte(z, si)) liste.push(n); }, 'Ereignis');   // Besucher (KONZEPT 14.4)
   liste.sort((a, b) => a.y - b.y);
 
   for (const n of liste) {
@@ -86,6 +88,7 @@ export function zeichneDorf(c, z, t, anteil = 1, vorher = null) {
 
   for (const o of flach) sicher(() => zeichneZeichen(c, z, o.geb, t), 'Zeichen');
   for (const o of hoch) sicher(() => zeichneZeichen(c, z, o.geb, t), 'Zeichen');
+  sicher(() => zeichneEreignisZeichen(c, z, t), 'Ereignis-Zeichen');
   wiederher(c, s, ox, oy);
 
   zeichneBauhilfen(c, z, si, t);

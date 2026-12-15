@@ -25,6 +25,7 @@ import { kamera, verschiebe, setzeZoom, zoomMin, zoomMax, begrenze } from './kam
 import { ui, setzeUi } from './uizustand.js';
 import { bauGeste, gebaeudeBei, grundText } from './baumodus.js';
 import { tutorialErlaubt } from './tutorial-haken.js';
+import { ereignisBei } from '../grafik/ereignis-figur.js';
 
 const SCHWELLE_FINGER = 10;     // Punkte Bewegung, ab denen ein Finger nicht mehr tippt
 const SCHWELLE_MAUS = 4;
@@ -412,6 +413,8 @@ function tippe(sx, sy, maus) {
   const z = spiel.z;
   if (!z) return;
   if (bauGeste.aktiv()) { bauGeste.tippe(sx, sy, maus); return; }
+  /* Besucher eines Dorf-Ereignisses (KONZEPT 14.4): seine Karte öffnen */
+  if (ereignisBei(z, sx, sy)) { if (tutorialErlaubt('menue', 'ereignis')) setzeUi({ menue: 'ereignis', auswahl: null, info: false }); return; }
 
   const g = gebaeudeBei(z, sx, sy);
   if (!g) {

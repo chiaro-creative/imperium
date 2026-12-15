@@ -95,6 +95,19 @@ export const HINWEISE = [
     ]
   },
   {
+    /* Dorf-Ereignisse (KONZEPT 14.4): beim ersten Besucher, im Dorf ohne offenes Fenster – zeigt auf ihn und auf den Eintrag links */
+    id: 'ereignis',
+    wann: z => !!z.ereignisse?.offen?.ort,
+    zeilen: z => {
+      const o = z.ereignisse?.offen?.ort, feld = o ? { x: o.kx, y: o.ky, b: 1, t: 1 } : null;
+      return [
+        { schluessel: 'hinweis.ereignis-1', feld, zeigeAuf: '.ereignis-eintrag' },
+        { schluessel: 'hinweis.ereignis-2', feld },
+        { schluessel: 'hinweis.ereignis-3' }
+      ];
+    }
+  },
+  {
     id: 'hafen-baubar',
     wann: z => !!GEBAEUDE.hafen && z.forum.stufe >= GEBAEUDE.hafen.abForum && !hafenVon(z),
     zeilen: () => {
