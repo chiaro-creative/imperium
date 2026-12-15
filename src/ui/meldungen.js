@@ -71,8 +71,8 @@ function entferne(m) {
 export function sammleMeldungen() { if (!sammeln) sammeln = []; }
 
 /** Gesammeltes zeigen: gleiche zusammenfassen, das Wichtigste zuerst, höchstens 3. */
-export function zeigeGesammelte() {
-  const s = sammeln || [];
+export function zeigeGesammelte(ohne = []) {
+  const s = (sammeln || []).filter(m => !ohne.includes(m.mehr.schluessel));
   sammeln = null;
   const gruppen = [];
   for (const m of s) {

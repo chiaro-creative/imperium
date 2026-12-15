@@ -23,7 +23,7 @@ import { text } from '../texte.js';
 import { el, setzeText, setzeKlasse, kostenZeile, symbolBild, setzeSymbol } from './dom.js';
 import { warenText, dauerText, uhrText } from './format.js';
 import { ui, setzeUi, beendeModus } from './uizustand.js';
-import { kamera, kachelBei, weltZuSchirm, zeige, setzeZoom, zoomMin, begrenze } from './kamera.js';
+import { kamera, kachelBei, weltZuSchirm, zeige, setzeZoom, zoomMin, begrenze, setzeRandExtra } from './kamera.js';
 import { melde } from './meldungen.js';
 import { bauGeste } from './baumodus.js';
 
@@ -83,6 +83,9 @@ function waehleSeite(seite) {
   const z = spiel.z, p = kannRoden(z, seite);
   if (!p.ok && p.grund === 'kein-platz') { melde(rodungGrundText(z, p, seite), 'info'); return; }
   setzeUi({ rodenSeite: seite });
+  /* den gewählten Streifen in die Bildmitte holen – sonst liegt er im Norden und Süden unter den Leisten */
+  const st = streifen(z, seite);
+  if (st) { zeige((st.x0 + st.x1 + 1) * KACHEL / 2, (st.y0 + st.y1 + 1) * KACHEL / 2); begrenze(z); }
 }
 
 function bestaetige() {
@@ -253,6 +256,7 @@ function stelleSchilder() {
 }
 
 function modusGeaendert() {
+  setzeRandExtra(ui.modus === 'roden' ? 7 : 0);
   aktualisiere();
   if (ui.modus === 'roden' && !laeuftSchleife) { laeuftSchleife = true; requestAnimationFrame(stelleSchilder); }
 }

@@ -15,6 +15,9 @@ import { beginneNachholen, rueckkehr, kannNachholen } from '../kern/abwesenheit.
 import { el, knopf, symbolBild } from './dom.js';
 import { text } from '../texte.js';
 import { sammleMeldungen, zeigeGesammelte } from './meldungen.js';
+
+/* Tipps zu Tages- und Jahreszeit, die während des Nachholens anfielen, sind bei der Rückkehr überholt */
+const VERALTET = ['nacht', 'jahreszeit'];
 import { tutorialLaeuft } from './tutorial.js';
 
 const STUECK_MS = 12;            // so lange rechnet ein Stück höchstens, dann darf die Seite wieder zeichnen
@@ -92,7 +95,7 @@ function beende(a) {
   auftrag = null;
   bus.melde('speichern');                       // sofort sichern: wer jetzt abstürzt, bekommt die Zeit nicht doppelt
   if (r.takte > 0 && r.nennenswert) zeigeFenster(r);
-  else { schliesse(); zeigeGesammelte(); }
+  else { schliesse(); zeigeGesammelte(VERALTET); }
 }
 
 function leere() {
@@ -121,7 +124,7 @@ function zeigeFenster(r) {
     li.append(symbolBild(r.symbole?.[i] || 'ok', 24), el('span', 'abw-text', z));
     liste.appendChild(li);
   });
-  const weiter = knopf('knopf-haupt abw-weiter', text('abw.weiter'), null, () => { schliesse(); zeigeGesammelte(); });
+  const weiter = knopf('knopf-haupt abw-weiter', text('abw.weiter'), null, () => { schliesse(); zeigeGesammelte(VERALTET); });
   kasten.append(kopf, liste, weiter);
   setTimeout(() => weiter.focus?.({ preventScroll: true }), 0);
 }

@@ -25,7 +25,7 @@ export const TEXTE_JAHRESZEITEN = {
   'fest.vorbei': 'Im nächsten Herbst kannst du wieder feiern.',
   'fest.nur-herbst': 'Einmal im Jahr, im Herbst.',
   'grund.kein-herbst': 'Das Erntefest gibt es nur im Herbst.',
-  'grund.schon-gefeiert': 'Dieses Jahr habt ihr schon gefeiert. Im nächsten Herbst wieder.',
+  'grund.schon-gefeiert': 'Dieses Jahr hast du schon gefeiert. Im nächsten Herbst wieder.',
   'meldung.erntefest': 'Erntefest: Am Forum wird {tage} Tage lang gefeiert.',
   'zgrund.erntefest': 'Erntefest (+{punkte})',
 

@@ -199,13 +199,13 @@ function frei(z, x, y, ufer = false) {
 }
 
 /* Freie Kachel in der Nähe eines Punkts (Spirale nach außen), wenn möglich ohne Gebäude direkt davor. */
-function kachelNah(z, kx, ky) {
+function kachelNah(z, kx, ky, ufer = false) {
   for (const streng of [1, 0]) {
     for (let r = 0; r <= 6; r++) {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const x = kx + dx, y = ky + dy;
-        if (!frei(z, x, y)) continue;
+        if (!frei(z, x, y, ufer)) continue;
         if (streng && (gebaeudeAuf(z, x, y + 1) || gebaeudeAuf(z, x, y + 2))) continue;
         return { kx: x, ky: y };
       }
@@ -222,7 +222,7 @@ export function findeOrt(z, def, versatz = 0) {
     const b = laufenderBau(z);
     if (b) { k = kachelNeben(z, b, versatz); gid = b.id; }
   } else if (def.ort === 'ufer') {
-    k = kachelNah(z, 26, f.y1);
+    k = kachelNah(z, 21, KARTE - 1, true);          // die Uferwiese am Fluss, links neben dem Platz des Hafens
   } else if (def.ort === 'wald') {
     /* am Rand des Baufelds, auf der Seite, die dem Holzfäller am nächsten ist (dahinter steht der Wald) */
     const h = z.gebaeude.find(g => g.typ === 'holzfaeller' && fertig(g));

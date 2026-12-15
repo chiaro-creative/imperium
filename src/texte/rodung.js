@@ -41,7 +41,7 @@ export const TEXTE_RODUNG = {
 
   /* Hinweis am Ort (ui/hinweise.js) und Hilfe */
   'hinweis.rodung-1': 'Dein Dorf wird eng? Ab jetzt kannst du Wald am Feldrand roden: unter Bauen, Zentrum.',
-  'hinweis.rodung-2': 'Du wählst eine Seite, die Holzfäller brauchen einen Tag. Jede Rodung kostet etwas mehr.',
+  'hinweis.rodung-2': 'Du wählst eine Seite, und die Holzfäller brauchen einen Tag. Jede Rodung kostet etwas mehr.',
   'hilfe.rodung-titel': 'Land roden',
   'hilfe.rodung': 'Ab Forum {stufe} machst du Wald zu Bauland: Bauen, Zentrum, „Land roden“, dann eine Seite antippen. Jeder Streifen ist zwei Felder breit, kostet Münzen und Werkzeug (die erste Rodung {muenzen} Münzen und {werkzeug} Werkzeug, jede weitere mehr) und dauert einen Tag. Das Holz der Bäume kommt ins Lager. Am Kartenrand bleibt ein Streifen Wald, im Süden endet das Land am Ufer. Gerodetes bleibt dir, auch wenn das Forum wächst.'
 };

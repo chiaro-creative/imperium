@@ -197,7 +197,7 @@ export function starteHud(uiEl) {
     const s = bedienStand(spiel.z);
     if ((s.naechte || 0) >= 3) return;
     s.naechte = (s.naechte || 0) + 1;
-    melde(text('meldung.nacht'), 'info', { symbol: 'schlafen' });
+    melde(text('meldung.nacht'), 'info', { symbol: 'schlafen', schluessel: 'nacht' });
   });
   bus.an('geschlafen', () => melde(text('meldung.morgen', { tag: zeitInfo(spiel.z).tag }), 'info', { schluessel: 'morgen', symbol: 'sonne' }));
 
