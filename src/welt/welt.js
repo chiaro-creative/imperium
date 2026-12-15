@@ -22,7 +22,10 @@
      feldzug            null oder { ziel, phase: 'hin' | 'gefecht' | 'zurueck', start, ankunft, heimkehr, reisetage, weg: 'land' | 'see',
                         trupps { einheit: n } (alle), formation (des Hauptheers), reserve { einheit: n },
                         gruppen { vorhut?, haupt?, reserve? : { trupps, formation, seite } }, wissen { erkundet, seiten },
-                        proviant { bedarf, mit, faktor }, leute: [Einwohner], beute { ware: n } | null }
+                        proviant { bedarf, mit, faktor }, leute: [Einwohner], beute { ware: n } | null,
+                        zurueckAb (Takt, an dem der Rückweg begann; fehlt in alten Ständen) }
+                        Ankunft und Heimkehr rechnet welt/winter.js aus (über Land im Winter langsamer, KONZEPT 14.8).
+
                         leute = die ausgerückten Soldaten. Sie sind so lange aus z.einwohner herausgenommen (zählen also
                         weder für Sicherheit noch Verteidigung noch soldaten(z)) und kommen bei der Heimkehr zurück.
      ruheBis            vor diesem Takt kein neuer Überfall
@@ -53,6 +56,7 @@ import { DIPLOMATIE, RIVALE } from '../daten/diplomatie.js';          // KONZEPT
 import { taeglichDiplomatie } from './diplomatie.js';
 import { taeglichRivale, rivaleFaellt } from './rivale.js';
 import { istAbwesend } from '../kern/abwesenheit.js';   // Während du weg warst (KONZEPT 14.7): nichts Schlimmes, Fristen verschieben sich
+import { istWinter, ankunftNach, marschAnteil, echteReise } from './winter.js';   // KONZEPT 14.8: Winter-Marsch, Eis
 import {
   kaempfe, armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis,
   gruppenWerte, GRUPPEN, SEITEN
@@ -246,15 +250,19 @@ export function hatHafen(z) {
 /** Wie kommt man vom Dorf zu diesem Volk? → { ok, weg: 'land' | 'see' | null, tage, grund? }
     Land: das Volk gehört zum eigenen Gebiet oder grenzt daran (Reisetage daten/voelker.js reisetage). See: das Volk
     liegt an der Küste und im Dorf steht ein fertiger Hafen (daten/handel.js seetage). Geht beides, gilt der schnellere
-    Weg, bei Gleichstand Land. Gründe: 'unbekannt', 'braucht-hafen' (Küstenvolk ohne Landweg), 'nicht-erreichbar'.
-    Bei ok: false steht in tage die Reisezeit über Land (zum Anzeigen). */
+    Weg, bei Gleichstand Land. Gründe: 'unbekannt', 'braucht-hafen' (Küstenvolk ohne Landweg), 'nicht-erreichbar',
+    'zugefroren' (nur über See, und es ist Winter: tage = Seetage, KONZEPT 14.8).
+    Bei ok: false steht in tage die Reisezeit über Land (zum Anzeigen). tage ist immer die Zeit bei vollem Tempo;
+    was der Winter daraus macht, sagt echteReise (welt/winter.js). */
 export function erreichbar(z, volkId) {
   const def = volkDef(volkId);
   if (!def) return { ok: false, weg: null, tage: 0, grund: 'unbekannt' };
   const land = eigenesGebiet(z).includes(volkId) || grenzVoelker(z).has(volkId) ? reisetage(volkId) : null;
   const see = def.kueste && hatHafen(z) ? seetage(volkId) : null;
-  if (land != null && (see == null || land <= see)) return { ok: true, weg: 'land', tage: land };
-  if (see != null) return { ok: true, weg: 'see', tage: see };
+  const zu = see != null && istWinter(z);                                    // im Winter bricht niemand über See auf
+  if (land != null && (see == null || zu || land <= see)) return { ok: true, weg: 'land', tage: land };
+  if (see != null && !zu) return { ok: true, weg: 'see', tage: see };
+  if (zu) return { ok: false, weg: null, tage: see, grund: 'zugefroren' };
   return { ok: false, weg: null, tage: reisetage(volkId), grund: def.kueste ? 'braucht-hafen' : 'nicht-erreichbar' };
 }
 
@@ -558,6 +566,7 @@ function planeUeberfall(z, w, tag) {
   const U = WELT.ueberfall;
   if (w.ueberfall || w.erster.stand !== 'vorbei' || tag < U.abTag || z.zeit.takt < w.ruheBis) return;
   if (reichtum(z) < U.reichAb) return;
+  if (istWinter(z)) return;                          // KONZEPT 14.8: im Winter beginnt kein Überfall (ein angekündigter kommt an)
   const vert = verteidigung(z).wert;
   const winter = zeitInfo(z).jahreszeit === WINTER;
   for (const id of grenzVoelker(z)) {
@@ -760,7 +769,7 @@ export function kannAngreifen(z, volkId, trupps) {
   if (z.forum.stufe < WELT.feldzug.abForum) return nein('forum-stufe', { abForum: WELT.feldzug.abForum });
   if (w.voelker[volkId].haltung === 'tribut') return nein('schon-tribut');
   if (w.feldzug) return nein('feldzug-laeuft');
-  if (!istAngreifbar(z, volkId)) return nein('nicht-angreifbar');
+  if (!istAngreifbar(z, volkId)) return nein(erreichbar(z, volkId).grund === 'zugefroren' ? 'zugefroren' : 'nicht-angreifbar');
   if (trupps === undefined) return { ok: true };
   if (!obj(trupps)) return nein('keine-truppen');
   for (const id in trupps) {
@@ -880,7 +889,7 @@ export function schickeArmee(z, angaben = {}) {
   const leute = [];
   for (const id in plan.trupps) leute.push(...holeSoldaten(z, id, plan.trupps[id]));
   w.feldzug = {
-    ziel, phase: 'hin', start: takt, ankunft: takt + Math.round(tage * TPT), heimkehr: null, reisetage: tage, weg,
+    ziel, phase: 'hin', start: takt, ankunft: ankunftNach(takt, tage * TPT, weg), heimkehr: null, reisetage: tage, weg,   // Winter: welt/winter.js
     trupps: zaehleLeute(leute), formation: plan.formation, proviant: { bedarf: pr.bedarf, mit: pr.mit, faktor: pr.faktor }, leute, beute: null,
     reserve: { ...(plan.gruppen.reserve?.trupps || {}) }, gruppen: plan.gruppen,
     wissen: { erkundet: takt < w.voelker[ziel].erkundetBis, seiten: seitenInfo(z, ziel) }
@@ -1014,7 +1023,8 @@ export function beendeGefecht(z, G) {
   }
   const fertig = neuerBericht(w, bericht);
   f.phase = 'zurueck';
-  f.heimkehr = takt + f.reisetage * TPT;
+  f.zurueckAb = takt;                                                            // Rückweg: über Land im Winter langsamer,
+  f.heimkehr = ankunftNach(takt, f.reisetage * TPT, f.weg);                      // über See ohne Abschlag (welt/winter.js)
   bus.melde('feldzug-kampf', { bericht });
   if (k.sieg) bus.melde('volk-tributpflichtig', { volk: f.ziel });
   meldeBefoerderte(befoerdert);
@@ -1055,20 +1065,23 @@ export function kannSpaehen(z, volkId) {
   const w = welt(z), S = WELT.spaeher;
   if (!volkDef(volkId)) return nein('unbekannt');
   if (z.forum.stufe < WELT.feldzug.abForum) return nein('forum-stufe', { abForum: WELT.feldzug.abForum });
-  if (!istAngreifbar(z, volkId)) return nein('nicht-angreifbar');
+  if (!istAngreifbar(z, volkId)) return nein(erreichbar(z, volkId).grund === 'zugefroren' ? 'zugefroren' : 'nicht-angreifbar');
   if ((w.spaeher || []).some(s => s.volk === volkId)) return nein('spaeher-unterwegs');
   const fehlt = menge(z, 'brot') < S.brot ? { brot: S.brot - menge(z, 'brot') } : null;
   if (fehlt) return nein('zu-teuer', { fehlt });
   if (!findeSpaeher(z)) return nein('keine-einwohner');
-  const weg = spaeherWeg(volkId, z);
-  return { ok: true, brot: S.brot, hinTakte: weg, rueckkehrTakte: 2 * weg };
+  const { takte, art } = spaeherWeg(volkId, z);
+  /* Winter (KONZEPT 14.8): über Land taktgenau langsamer, auf dem Hinweg wie auf dem Rückweg */
+  const ankunft = ankunftNach(z.zeit.takt, takte, art), rueckkehr = ankunftNach(ankunft, takte, art);
+  return { ok: true, brot: S.brot, hinTakte: ankunft - z.zeit.takt, rueckkehrTakte: rueckkehr - z.zeit.takt };
 }
 
-/* Takte für einen Weg des Spähers. */
+/* Takte für einen Weg des Spähers bei vollem Tempo und wie er geht. → { takte, art: 'land' | 'see' } */
 function spaeherWeg(volkId, z) {
   const S = WELT.spaeher;
   const er = z ? erreichbar(z, volkId) : null;                     // über See, wenn das der Weg ist (Hafen)
-  return Math.round(Math.max(S.mindestTage, (er && er.ok ? er.tage : reisetage(volkId)) / S.tempo) * TPT);
+  return { takte: Math.round(Math.max(S.mindestTage, (er && er.ok ? er.tage : reisetage(volkId)) / S.tempo) * TPT),
+    art: er && er.ok && er.weg === 'see' ? 'see' : 'land' };
 }
 
 /** Schickt einen Späher los: kostet WELT.spaeher.brot Brot, ein Einwohner verlässt das Dorf für Hin- und Rückweg.
@@ -1296,9 +1309,11 @@ export function weltInfo(z) {
   const w = welt(z), eigen = eigenesGebiet(z), takt = z.zeit.takt;
   const voelker = VOELKER.map(def => {
     const v = w.voelker[def.id], er = erreichbar(z, def.id);
-    const bekannt = eigen.includes(def.id) || er.ok;
-    const basis = { id: def.id, name: def.name, region: def.region, ort: { ...def.ort }, herr: v.herr, bekannt, reisetage: er.tage,
+    const bekannt = eigen.includes(def.id) || er.ok || er.grund === 'zugefroren';   // Winter: bleibt bekannt, nur der Seeweg ist zu
+    const reise = er.ok ? echteReise(takt, er.tage, er.weg) : { tage: er.tage, winter: false };   // KONZEPT 14.8: echte Reisezeit
+    const basis = { id: def.id, name: def.name, region: def.region, ort: { ...def.ort }, herr: v.herr, bekannt, reisetage: reise.tage,
       weg: er.weg, erreichbarGrund: er.ok ? null : er.grund, kueste: !!def.kueste };
+    if (reise.winter) basis.winter = true;                                     // die Reise dauert wegen des Winters länger
     if (!bekannt) {
       return { ...basis, haltung: null, loyalitaet: null, staerkeVon: null, staerkeBis: null, angreifbar: false,
         richtung: null, tribut: null, eigenheit: null, merkmale: null, erkundet: false, erkundetBis: 0, seiten: null, zugewandt: null, spaeher: false };
@@ -1362,8 +1377,12 @@ export function feldzugInfo(z) {
   const f = welt(z).feldzug;
   if (!f) return null;
   const bis = f.phase === 'hin' ? f.ankunft : f.phase === 'gefecht' ? z.zeit.takt : f.heimkehr;
+  /* Anteil des Wegs 0 … 1 (KONZEPT 14.8: im Winter über Land langsamer; alte Stände ohne zurueckAb: Rückweg ohne Winter) */
+  const weg = f.weg === 'see' ? 'see' : 'land';
+  const anteil = f.phase === 'gefecht' ? 1 : f.phase === 'hin' ? marschAnteil(f.start ?? f.ankunft, f.ankunft, z.zeit.takt, weg)
+    : marschAnteil(zahl(f.zurueckAb) ? f.zurueckAb : f.heimkehr - f.reisetage * TPT, f.heimkehr, z.zeit.takt, weg);
   return {
-    ziel: f.ziel, name: volkDef(f.ziel).name, phase: f.phase, restTakte: Math.max(0, bis - z.zeit.takt),
+    ziel: f.ziel, name: volkDef(f.ziel).name, phase: f.phase, restTakte: Math.max(0, bis - z.zeit.takt), anteil,
     ankunftTakt: f.ankunft, heimkehrTakt: f.heimkehr, reisetage: f.reisetage, weg: f.weg === 'see' ? 'see' : 'land', trupps: { ...f.trupps },
     formation: f.formation, proviant: { ...f.proviant }, reserve: { ...(f.reserve || {}) },
     gruppen: JSON.parse(JSON.stringify(f.gruppen || {}))
@@ -1387,7 +1406,7 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const w = welt(z), def = volkDef(volkId);
   if (!def) return nein('unbekannt');
   const er = erreichbar(z, volkId);
-  if (!er.ok) return nein('nicht-angreifbar', { reisetage: er.tage });   // im Nebel: keine Zahlen
+  if (!er.ok) return nein(er.grund === 'zugefroren' ? 'zugefroren' : 'nicht-angreifbar', { reisetage: er.tage });   // im Nebel (oder Seeweg zu): keine Zahlen
   const plan = obj(trupps) && obj(trupps.gruppen) ? planAus(volkId, trupps) : planAus(volkId, { trupps, formation });
   const alle = plan.ok ? plan.trupps : obj(trupps) && !obj(trupps.gruppen) ? trupps : {};
   let p = plan.ok || plan.grund === 'keine-truppen' ? kannAngreifen(z, volkId, alle) : plan;
@@ -1414,7 +1433,10 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
     bonus: grund > 0 ? Math.round((eigene / grund / pr.faktor - 1) * 100) / 100 : 0,
     proviant: { bedarf: pr.bedarf, vorhanden: pr.vorhanden, faktor: pr.faktor, winter: pr.winter }, reisetage: tage, weg: er.weg, soldaten: n, leute,
     erkundet, seiten, zweiFronten: gw.zweiFronten, gruppen };
-  if (!p.ok) { aus.grund = p.grund; if (p.fehlt) aus.fehlt = p.fehlt; if (p.abForum) aus.abForum = p.abForum; }
+  const reise = echteReise(z.zeit.takt, tage, er.weg);                    // KONZEPT 14.8: der Hinweg mit dem Winter
+  if (reise.winter) { aus.reisetage = reise.tage; aus.winterMarsch = true; }
+  if (!p.ok) {
+ aus.grund = p.grund; if (p.fehlt) aus.fehlt = p.fehlt; if (p.abForum) aus.abForum = p.abForum; }
   return aus;
 }
 

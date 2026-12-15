@@ -53,7 +53,12 @@ export function festerPlatzAuf(x, y) {
 /** Der Hafen (auch als Baustelle) oder null. */
 export function hafenVon(z) { return z.gebaeude.find(g => g.typ === 'hafen') || null; }
 
+/** Friert die Arbeit dieses Gebäudes im Winter ein? (KONZEPT 14.8: der Fluss ist zu, der Hafen fängt keinen Fisch.)
+    Die Zeit prüft der Aufrufer (dorf/produktion.js: lage().winter, welt/winter.js: istWinter). */
+export function friertZu(typ) { return typ === 'hafen'; }
+
 /** Steht ein fertiger Hafen? (Baustelle zählt nicht; im Ausbau fährt er weiter.) */
+
 export function hatHafen(z) {
   return z.gebaeude.some(g => g.typ === 'hafen' && g.status !== 'bau');
 }

@@ -70,7 +70,8 @@ function grundlage(z, volkId) {
   const aus = { tribut: v.haltung === 'tribut', weg: er.weg, tage: er.tage };
   if (!hatMarkt(z)) return { ...aus, ...nein('kein-markt') };
   if (v.haltung === 'feindlich') return { ...aus, ...nein('feindlich') };
-  if (!er.ok) return { ...aus, ...nein(er.grund === 'braucht-hafen' ? 'braucht-hafen' : 'nicht-erreichbar') };
+  if (!er.ok) return { ...aus, ...nein(er.grund === 'braucht-hafen' || er.grund === 'zugefroren' ? er.grund : 'nicht-erreichbar') };   // zugefroren: Winter, KONZEPT 14.8
+
   return { ...aus, ok: true };
 }
 
@@ -78,7 +79,9 @@ function grundlage(z, volkId) {
     → { ok, grund?, volk, name, tribut, weg, tage, muenzen,
         kaufen:    [ { ware, preis (je Stück, Münzen), rest, bestand, platz } ],
         verkaufen: [ { ware, preis, rest, bestand } ] }
-    Gründe: 'unbekannt', 'kein-markt', 'feindlich', 'braucht-hafen', 'nicht-erreichbar'. Die Listen kommen auch bei
+    Gründe: 'unbekannt', 'kein-markt', 'feindlich', 'braucht-hafen', 'nicht-erreichbar', 'zugefroren' (Winter, nur über
+    See erreichbar – KONZEPT 14.8). Die Listen kommen auch bei
+
     einer Absage (zum Ansehen). */
 export function handelInfo(z, volkId) {
   const def = volkDef(volkId);

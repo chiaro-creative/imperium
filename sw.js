@@ -141,6 +141,13 @@ const DATEIEN = [
   'src/texte/abwesenheit.js',
   'src/ui/abwesenheit.js',
   'src/ui/abwesenheit.css',
+  'src/daten/jahreszeiten.js',
+  'src/welt/winter.js',
+  'src/dorf/erntefest.js',
+  'src/grafik/erntefest.js',
+  'src/ui/jahreszeiten.css',
+  'src/texte/jahreszeiten.js',
+
   'src/ton/ton.js',
   'src/ton/komponist.js',
   'src/ton/klang.js',

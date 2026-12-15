@@ -29,6 +29,8 @@ import { warenName, warenNamenText } from './format.js';
 import { VETERANEN, rangVon, kaempfeVon, anzeigeName } from '../dorf/veteranen.js';
 import { RODUNG } from '../daten/rodung.js';
 import { rodungInfo, streifen } from '../dorf/rodung.js';
+import { istWinter } from '../welt/winter.js';                 // Jahreszeiten (KONZEPT 14.8)
+import { festInfo } from '../dorf/erntefest.js';
 
 /* Pausen in echten Millisekunden */
 export const HINWEIS_PAUSE = {
@@ -161,7 +163,33 @@ export const HINWEISE = [
     }
   },
   {
+    /* Jahreszeiten (KONZEPT 14.8): der erste Winter, in dem es dich betrifft – mit Hafen oder mit Soldaten */
+    id: 'winter',
+    wann: z => istWinter(z) && (hatHafen(z) || (z.einwohner || []).some(e => e.rolle === 'soldat')),
+    zeilen: z => {
+      const aus = [];
+      const h = hafenVon(z);
+      if (h) aus.push({ schluessel: 'hinweis.winter-hafen', feld: { x: h.x, y: h.y, b: GEBAEUDE.hafen.b, t: GEBAEUDE.hafen.t } });
+      if ((z.einwohner || []).some(e => e.rolle === 'soldat')) aus.push({ schluessel: 'hinweis.winter-armee', zeigeAuf: KARTEN_KNOPF });
+      aus.push({ schluessel: 'hinweis.winter-ruhe' });
+      return aus;
+    }
+  },
+  {
+    /* Jahreszeiten (KONZEPT 14.8): der erste Herbst, in dem das Erntefest geht (oder nur Brot/Wein fehlen) */
+    id: 'erntefest',
+    wann: z => { const m = festInfo(z).moeglich; return m.ok || m.grund === 'zu-teuer'; },
+    zeilen: z => {
+      const f = (z.gebaeude || []).find(g => g.typ === 'forum'), i = festInfo(z);
+      return [
+        { schluessel: 'hinweis.fest-1', feld: f ? { x: f.x, y: f.y, b: 4, t: 4 } : null },
+        { schluessel: 'hinweis.fest-2', werte: { tage: i.tage, punkte: i.bonus } }
+      ];
+    }
+  },
+  {
     id: 'werkzeug',
+
     wann: z => warDa(z, 'werkzeug') || (z.gebaeude || []).some(g => g.werkzeug > 0),
     zeilen: () => [
       { schluessel: 'hinweis.werkzeug-1', werte: { prozent: prozent(REGELN.werkzeugBonus) } },

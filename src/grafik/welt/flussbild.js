@@ -1,4 +1,5 @@
-/* Malt den Fluss am Südrand des Dorfs: Uferwiese, Kies, Schilf, ruhiges Wasser, im Winter ein Eisrand, und dahinter
+/* Malt den Fluss am Südrand des Dorfs: Uferwiese, Kies, Schilf, ruhiges Wasser, im Winter eine Eisdecke, und dahinter
+
    den Wald, der wieder beginnt. Form: fluss.js.
 
    Das Band ist FLUSS_P + 1 Pixel breit (BAND_Y0 … BAND_Y1 hoch) und wiederholt sich nach FLUSS_P Pixeln ohne Naht
@@ -101,7 +102,8 @@ export function* flussBandSchritte(jz, T) {
       } else if (y < wn[x]) {
         f = kies(xm, y, wn[x] - y < 2.2);
       } else if (y < ws[x]) {
-        f = wasser(xm, y, y - wn[x], ws[x] - y, ws[x] - wn[x], en[x], es[x], rn[x], sp[x]);
+        f = winter ? eisDecke(xm, y, y - wn[x], ws[x] - y, ws[x] - wn[x], rn[x])          // KONZEPT 14.8: ganz zu
+          : wasser(xm, y, y - wn[x], ws[x] - y, ws[x] - wn[x], en[x], es[x], rn[x], sp[x]);
       } else if (y < ks[x]) {
         f = kies(xm, y, y - ws[x] < 1.6);
       } else if (y < ls[x]) {
@@ -253,6 +255,31 @@ function wasser(x, y, oben, unten, breite, eisN, eisS, rin, spiegel) {
   return F.flussMitte;
 }
 
+/* Eisdecke im Winter (KONZEPT 14.8: der Fluss ist zugefroren). Flach und matt, ohne Glanzlicht: helles Eis, am Ufer
+   eine dunklere Kante, über der tiefen Rinne gerastert dunkler (das Wasser scheint durch), zwei lange Risse quer
+   durchs Band und Flecken aus Raureif. Gleiche Werte wie wasser(); wiederholt sich nach P wie das ganze Band. */
+function eisDecke(x, y, oben, unten, breite, rin) {
+  const rand = Math.min(oben, unten), r = rasterwert(x, y);
+  if (rand < 1.2) return F.eisRiss;                                           // Kante am Kies
+  if (oben < 3 && r < (3 - oben) / 3) return F.eisSchatten;                   // Schatten des Nordufers auf dem Eis
+  /* Risse: zwei geschwungene Linien, je Stück mal da, mal nicht; kurze Verästelungen */
+  for (let k = 0; k < 2; k++) {
+    if (prausch(x, k * 7, 32, 51 + k) < 0.42) continue;
+    const linie = breite * (0.3 + k * 0.38 + (prausch(x, k * 3, 64, 53 + k) - 0.5) * 0.3);
+    if (Math.abs(oben - linie) < 0.55) return F.eisRiss;
+    const ast = hash(Math.floor(x / 9), k, 55 + k);
+    if (ast < 0.3 && x % 9 < 4 && Math.abs(oben - linie - (x % 9) * (ast < 0.15 ? 1 : -1)) < 0.55) return F.eisRiss;
+  }
+  /* Raureif in Flecken, Rand gerastert */
+  const reif = prausch(x, y, 32, 57) + (hash(x, y, 58) - 0.5) * 0.12;
+  if (reif > 0.74) return FZ['0'];
+  /* über der Rinne scheint das dunkle Wasser durch */
+  const rinneAb = Math.abs(oben / breite - rin);
+  if (rinneAb < 0.1 || (rinneAb < 0.17 && r < (0.17 - rinneAb) / 0.07)) return F.eisSchatten;
+  if (rand < 4 && r < (4 - rand) / 6) return F.eisSchatten;
+  return hash(x, y, 59) < 0.025 ? F.eisSchatten : F.eis;
+}
+
 /* Ein Schilfbüschel: 3 bis 7 Halme, manche mit Kolben; im Winter fahl und teils geknickt. Steht es im Wasser,
    kräuselt es sich um den Fuß. */
 function halm(set, x, fuss, hoehe, z, farben, winter, imWasser) {
@@ -286,6 +313,7 @@ const BAHNEN = [
     hell = helligkeit(z) (0,15 Nacht … 1 Tag). */
 export function zeichneFlussLicht(c, si, t, hell) {
   if (hell < 0.5 || si.y1 < BAND_Y0 + 120 || si.y0 > BAND_Y0 + 250) return;
+  if (merker && merker.jz === 3) return;                     // Winter: Eis glänzt nicht (KONZEPT 14.8)
   const x0 = Math.floor(si.x0) - 8, x1 = Math.ceil(si.x1) + 8;
   for (let b = 0; b < BAHNEN.length; b++) {
     const bahn = BAHNEN[b], schub = t * bahn.tempo + bahn.versatz;

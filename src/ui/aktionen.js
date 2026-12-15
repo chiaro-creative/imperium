@@ -21,6 +21,8 @@ import { text, hatText } from '../texte.js';
 import { el, knopf, setzeText, setzeKlasse, setzeSymbol, kostenZeile } from './dom.js';
 import { grundText, warenNamenText, dauerText } from './format.js';
 import { melde } from './meldungen.js';
+import { festZeit, festPreis, kannFeiern, feiere } from '../dorf/erntefest.js';   // Erntefest (KONZEPT 14.8)
+import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';
 
 /* Zusätzliche Knöpfe je Gebäudetyp hängen sich hier ein (z. B. die Weltkarte an der Kaserne):
    aktionenHaken.push((z, g, def) => [{ symbol, text, haupt, klasse, tun(z, g) }])   (klasse: z. B. 'gedrueckt', 'aus') */
@@ -100,6 +102,16 @@ export function baueAktionen(eltern) {
       if (g.typ === 'forum') {
         k('lager', text('aktion.uebersicht'), () => setzeUi({ menue: 'wirtschaft', auswahl: null, info: false }), 'haupt');
         k('zufrieden', text('aktion.volk'), () => setzeUi({ menue: 'volk', auswahl: null, info: false }));
+        if (festZeit(z)) {                                   // Erntefest (KONZEPT 14.8): im Herbst ab Forum 2
+          const b = k('wein', text('fest.knopf'), zz => {
+            const r = feiere(zz);
+            if (r.ok) melde(text('meldung.erntefest', { tage: JAHRESZEITEN_REGELN.fest.tage }), 'gut', { symbol: 'wein' });
+            else melde(grundText(r), 'info');
+          });
+          const kosten = kostenZeile(festPreis(z));
+          b.appendChild(kosten.el);
+          teile.push(zz => { kosten.aktualisiere(zz); setzeKlasse(b, 'aus', !kannFeiern(zz).ok); });
+        }
       }
       if (def.lager && g.typ !== 'forum') k('lager', text('knopf.lager'), () => setzeUi({ menue: 'lager', auswahl: null, info: false }), 'haupt');
       if (g.typ === 'auftragstafel') k('auftraege', text('knopf.auftraege'), () => setzeUi({ menue: 'auftraege', auswahl: null, info: false }), 'haupt');
@@ -174,5 +186,6 @@ function lageText(z, g, def) {
 function signatur(z, g, def) {
   let phase = '';
   if (def.feld && g.status === 'aktiv') phase = feldZustand(z, g).phase;
-  return [g.id, g.status, g.stufe, z.forum.stufe, phase, aktionenHaken.length, g.rezept || 0].join('|');
+  return [g.id, g.status, g.stufe, z.forum.stufe, phase, aktionenHaken.length, g.rezept || 0, g.typ === 'forum' && festZeit(z)].join('|');
+
 }

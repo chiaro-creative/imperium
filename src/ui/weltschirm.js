@@ -43,6 +43,8 @@ import { WELT } from '../daten/welt.js';
 import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
 import { starteDiplomatie, gunstTeil, gunstSig, haltungText, rivaleKopf, rivaleSig, rivaleTeil, schliesseGeschenk } from './diplomatie.js';
 import { rivaleInfo } from '../welt/rivale.js';
+import { istWinter } from '../welt/winter.js';                         // Jahreszeiten (KONZEPT 14.8)
+
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -284,14 +286,19 @@ function baueLage(z, info) {
   if (f) {
     const gesamt = Math.max(1, (f.reisetage || 1) * 2400);
     const hin = f.phase !== 'zurueck';
-    const anteil = f.phase === 'gefecht' ? 1 : Math.max(0, Math.min(1, 1 - f.restTakte / gesamt));
+    const anteil = f.phase === 'gefecht' ? 1 : Math.max(0, Math.min(1, f.anteil ?? 1 - f.restTakte / gesamt));   // anteil: mit dem Winter (welt/winter.js)
+
     marsch = hin ? { von: SPIELER.id, nach: f.ziel, anteil, eigen: true } : { von: f.ziel, nach: SPIELER.id, anteil, eigen: true };
     marsch.weg = f.weg;
   } else if (u) {
     marsch = { von: u.von, nach: SPIELER.id, anteil: Math.max(0, Math.min(1, 1 - u.restTakte / 2400)), eigen: false };
   }
   const r = rivaleInfo(z);                          // Rivale: Krone über seiner Hauptstadt, Zeichen bei seinen Untertanen
-  return { siedlungen, wege, marsch, hafen: hatHafen(z), rivale: r.besiegt ? null : { volk: r.volk, reich: r.untertanen } };
+  /* Winter (KONZEPT 14.8): Hafen-Zeichen im Eis, der Seeweg zum gewählten Küstenvolk gesperrt gezeichnet */
+  const zu = hatHafen(z) && istWinter(z), wahl = zu && info.voelker.find(v => v.id === gewaehlt);
+  return { siedlungen, wege, marsch, hafen: hatHafen(z), rivale: r.besiegt ? null : { volk: r.volk, reich: r.untertanen },
+    winter: zu, seeZu: wahl && wahl.erreichbarGrund === 'zugefroren' ? wahl.id : null };
+
 }
 
 /* ------------------------------------------------------------------ Zeichnen */
@@ -445,7 +452,8 @@ function baueTafel(z, info, u) {
   if (handel) tafel.appendChild(handel);
 }
 
-function marschText(tage) { return tage === 1 ? TW('karte.reisetag') : TW('karte.reisetage', { zahl: tage }); }
+function marschText(tage) { return tage === 1 ? TW('karte.reisetag') : TW('karte.reisetage', { zahl: String(tage).replace('.5', 'Â½') }); }   // halbe Tage: See, Winter
+
 function rund(n) { return Math.round(n || 0); }
 
 function tafelEigenes(z, u) {
@@ -524,6 +532,8 @@ function tafelAngriff(z, v, sol) {
     tafel.appendChild(zeile('leise', TW('karte.proviant', { zahl: p.proviant.bedarf }) + ' (im Lager: ' + Math.floor(p.proviant.vorhanden) + ') · ' + marschText(p.reisetage)));
     if (p.proviant.faktor < 1) tafel.appendChild(zeile('warn', TW('karte.proviant-fehlt')));
     if (p.proviant.winter) tafel.appendChild(zeile('leise', TW('karte.winter')));
+    if (p.winterMarsch) tafel.appendChild(zeile('leise', text('winter.marsch-zeile')));   // KONZEPT 14.8: langsamer im Winter
+
   }
   if (!p.ok && p.grund) tafel.appendChild(zeile('warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
   const knoepfe = el('div', 'welt-knoepfe');

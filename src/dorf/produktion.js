@@ -42,6 +42,7 @@ import { gebaeudeNachId } from '../kern/zustand.js';
 import { menge, kapazitaet, platz, hat, fehlt, nimm, gib } from './lager.js';
 import { hatWegAnschluss, gibArbeiterFrei, wegReicht, brauchtWeg, hatLagerAnschluss } from './bauen.js';
 import { passt } from '../daten/staerken.js';
+import { friertZu } from './hafen.js';                    // Jahreszeiten (KONZEPT 14.8): im Winter kein Fisch
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 /* Arbeitsruhe im ganzen Dorf nach „Alle an die Mauer“ beim Überfall (welt/welt.js setzt z.welt.arbeitRuhtBis). */
@@ -244,6 +245,7 @@ export function taktProduktion(z) {
 function taktBetrieb(z, g, def, l, kap) {
   if (g.status !== 'aktiv' || g.an === false || g.schaden > 0) return;      // g.schaden: nach einem Überfall beschädigt (welt/welt.js)
   if (arbeitRuht(z)) return;                                                 // nach „Alle an die Mauer“ (welt/welt.js)
+  if (l.winter && friertZu(g.typ)) return;                                   // Fluss zugefroren: kein Fisch (KONZEPT 14.8)
   if (!wegReicht(z, g)) return;                                              // Straßenpflicht: ohne Straße zum Lager steht der Betrieb
   const plaetze = def.arbeitsplaetze || 0;
   const leute = besetzt(z, g, plaetze);
@@ -433,6 +435,8 @@ export function setzeBetrieb(z, id, an) {
         tempo, besetzt, plaetze, weg, staerke: { passend, plaetze, bonus } }
     laeuft   true = es wird gearbeitet (Rauch, Mühlrad)
     grund    null | 'im-bau' | 'beschaedigt' | 'pausiert' | 'ohne-strasse' | 'keine-arbeiter' | 'fehlt-ware' | 'lager-voll' | 'nacht'
+             | 'zugefroren' (Hafen im Winter)
+
              'nacht' ist nur ein Hinweis: der Betrieb läuft dann weiter (laeuft = true), aber langsamer
     fehlt    bei 'fehlt-ware': welche Zutaten fehlen (bei mehreren Rezepten die des Anfangs der Kette)
     leistung Tempo, bei 1 gedeckelt; tempo ist der wahre Faktor (mit Straße bis 1 + REGELN.wegBonus)
@@ -478,6 +482,7 @@ export function betriebZustand(z, g) {
   if (g.status !== 'aktiv') { aus.grund = 'im-bau'; return aus; }
   if (g.schaden > 0) { aus.grund = 'beschaedigt'; return aus; }       // nach einem Überfall, repariert sich in 1 Tag
   if (plaetze && !def.feld && arbeitRuht(z)) { aus.grund = 'arbeit-ruht'; return aus; }   // nach „Alle an die Mauer“
+  if (friertZu(g.typ) && lage(z).winter) { aus.grund = 'zugefroren'; return aus; }       // Winter: Fluss zu (KONZEPT 14.8)
   if (plaetze && g.an === false) { aus.grund = 'pausiert'; return aus; }
   if (rezepte && !wegReicht(z, g)) { aus.grund = 'ohne-strasse'; return aus; }     // Straßenpflicht
   if (plaetze && aus.besetzt === 0) { aus.grund = 'keine-arbeiter'; return aus; }

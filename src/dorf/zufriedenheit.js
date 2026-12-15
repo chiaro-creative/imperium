@@ -38,6 +38,7 @@ import { bus } from '../kern/bus.js';
 import { menge, nimm } from './lager.js';
 import { staerkeVon } from './zuweisung.js';
 import { istAbwesend, abreiseZufriedenheit } from '../kern/abwesenheit.js';   // Während du weg warst (KONZEPT 14.7)
+import { festBonus } from './erntefest.js';              // Erntefest (KONZEPT 14.8): +15 für drei Tage
 
 const runde = w => Math.round(w * 100) / 100;
 const inBetrieb = g => g.status === 'aktiv' || g.status === 'ausbau';
@@ -247,12 +248,15 @@ function lage(z) {
   if (!luxus.punkte && z.forum && z.forum.stufe >= 4 && VOLK.luxus) grund('luxus-fehlt', false, { punkte: VOLK.luxus.hoechstens });
   const aufZeit = zufriedenheitAufZeit(z);                                  // Dorf-Ereignisse (KONZEPT 14.4)
   if (aufZeit > 0) grund('auf-zeit', true, { punkte: aufZeit });
+  /* Erntefest: hebt den Gesamtwert wie Luxus, solange es läuft */
+  const fest = festBonus(z);
+  if (fest > 0) grund('erntefest', true, { punkte: fest });
 
-  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte + aufZeit);
+  const wert = gesamt(essen, sicherheit, vergnuegen, s.essen === undefined ? essen : s.essen, n, luxus.punkte + aufZeit + fest);
 
   return {
     soll: { essen, sicherheit, vergnuegen, wert },
-    luxus,
+    luxus, fest,
     gruende,
     zahlen: {
       einwohner: n, brotTage: brotTage === Infinity ? null : runde(brotTage),
@@ -276,12 +280,12 @@ export function taktZufriedenheit(z) {
   if (z.zeit.takt % Z.rechneAlle !== 0) return;
   const s = stand(z);
   iss(z, s, einwohnerZahl(z));
-  const { soll, luxus } = lage(z);
+  const { soll, luxus, fest } = lage(z);
   s.essen = naehere(s.essen, soll.essen, Z.steigt, Z.faellt);
   s.sicherheit = naehere(s.sicherheit, soll.sicherheit, Z.steigt, Z.faellt);
   s.vergnuegen = naehere(s.vergnuegen, soll.vergnuegen, Z.steigt, Z.faellt);
   if (Array.isArray(s.aufZeit)) s.aufZeit = s.aufZeit.filter(a => a && a.bis > z.zeit.takt);   // Abgelaufenes fällt weg
-  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte + zufriedenheitAufZeit(z)), Z.wertTempo, Z.wertTempo);
+  s.wert = naehere(s.wert, gesamt(s.essen, s.sicherheit, s.vergnuegen, s.essen, einwohnerZahl(z), luxus.punkte + zufriedenheitAufZeit(z) + fest), Z.wertTempo, Z.wertTempo);
   if (istAbwesend(z)) s.wert = Math.max(s.wert, abreiseZufriedenheit(z));   // abwesend: nicht unter den Wert bei der Abreise
 
   /* Meldung, wenn das Volk unzufrieden oder zufrieden wird (mit etwas Abstand, damit es an der Grenze nicht flackert) */

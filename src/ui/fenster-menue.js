@@ -39,6 +39,7 @@ import { schalteEntwickler } from './entwickler.js';
 import { VETERANEN } from '../dorf/veteranen.js';
 import { EREIGNIS_REGELN } from '../daten/ereignisse.js';
 import { ABWESENHEIT } from '../kern/abwesenheit.js';
+import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';   // Hilfe „Jahreszeiten“ (KONZEPT 14.8)
 
 /* ------------------------------------------------------------------ Menü */
 
@@ -214,9 +215,11 @@ const HILFE = [
     { id: 'ereignisse', sym: 'einwohner', werte: () => ({ von: EREIGNIS_REGELN.abstand[0] / 600, bis: EREIGNIS_REGELN.abstand[1] / 600 }) },   // KONZEPT 14.4
     { id: 'krieg', sym: 'armee' },
     { id: 'zeit', sym: 'zeit', werte: () => ({ minuten: Math.round(ZEIT.tagSekunden / 6) / 10, tage: ZEIT.tageProJahreszeit }) },
+    { id: 'jahreszeiten', sym: 'herbst', werte: () => ({ stufe: JAHRESZEITEN_REGELN.fest.abForum, tage: JAHRESZEITEN_REGELN.fest.tage, punkte: JAHRESZEITEN_REGELN.fest.zufriedenheit }) },   // KONZEPT 14.8
     { id: 'schlafen', sym: 'schlafen' },
     { id: 'abwesenheit', sym: 'zeit', werte: () => ({ ab: ABWESENHEIT.abSekunden / 60, hoechst: ABWESENHEIT.hoechstSekunden / 3600,
       spiel: Math.round(ABWESENHEIT.hoechstSekunden * ABWESENHEIT.anteil / 60) }) },     // Während du weg warst (KONZEPT 14.7)
+
     { id: 'kamera', sym: 'versetzen' }
   ] },
   { gruppe: 'spaeter', themen: [
