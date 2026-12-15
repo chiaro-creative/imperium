@@ -6,6 +6,7 @@ import { erzeugeGebaeude, erzeugeEinwohner, geaendert } from '../src/kern/zustan
 import { KACHEL } from '../src/kern/konstanten.js';
 import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
 import { gebaeudeAuf } from '../src/kern/raster.js';
+import { legeFesteStrasse } from '../src/dorf/hafen.js';
 
 export const SZENEN = {
   /* Ein gewachsenes Dorf, wie es ein Spieler nach gut einer Stunde haben könnte: Forum 3, rund 40 Einwohner,
@@ -77,6 +78,8 @@ export const SZENEN = {
     for (const typ in GEBAEUDE) {
       const def = GEBAEUDE[typ];
       if (z.gebaeude.some(g => g.typ === typ) && def.einmalig) continue;
+      /* fester Platz (Hafen): an seinen Platz am Fluss, nicht ins Feld */
+      if (def.festerPlatz) { erzeugeGebaeude(z, typ, def.festerPlatz.x, def.festerPlatz.y, 'aktiv'); legeFesteStrasse(z, typ); continue; }
       for (let versuch = 0; versuch < 400; versuch++) {
         if (x + def.b > 39) { x = 13; y += zeilenHoehe + 1; zeilenHoehe = 0; }
         let frei = true;
@@ -106,6 +109,12 @@ export const SZENEN = {
     for (let x = 14; x <= 20; x++) erzeugeGebaeude(z, 'graben', x, 36, 'aktiv');
   },
 
+  /* Fluss und Hafen (dorf/hafen.js): hafen4 = Forum 4, Hafen fertig, Straße bis zum Feld; hafenbau = Forum 4, Hafen
+     halb gebaut; hafen8 = Forum 8, großes Feld, der Hafen grenzt daran. Kamera z. B. &x=26&y=47&zoom=2. */
+  hafen4(z) { hafenSzene(z, 4, 'aktiv'); },
+  hafenbau(z) { hafenSzene(z, 4, 'bau'); },
+  hafen8(z) { hafenSzene(z, 8, 'aktiv'); },
+
   /* Baustellen in allen Größen. */
   baustellen(z) {
     const g1 = erzeugeGebaeude(z, 'haus', 16, 17, 'bau');
@@ -115,3 +124,14 @@ export const SZENEN = {
     erzeugeGebaeude(z, 'palisade', 31, 17, 'bau');
   }
 };
+
+function hafenSzene(z, stufe, status) {
+  z.forum.stufe = stufe;
+  Object.assign(z.lager, { holz: 120, stein: 80, bretter: 100, quader: 80, brot: 120, muenzen: 80 });
+  geaendert(z);
+  const def = GEBAEUDE.hafen;
+  const g = erzeugeGebaeude(z, 'hafen', def.festerPlatz.x, def.festerPlatz.y, status);
+  if (status === 'bau') g.rest = Math.round(def.bauzeit * 0.45);
+  legeFesteStrasse(z, 'hafen');
+  geaendert(z);
+}

@@ -14,7 +14,12 @@
 
    Außerhalb der Karte geht der Wald endlos weiter: Dafür gibt es ein vorab gemaltes Musterbild (1025×1025, je Jahreszeit
    einmal, mit dem Grund zusammen gemalt), das nur über den sichtbaren Teil außerhalb der Karte gelegt wird – meist
-   eine Handvoll drawImage. Der Kartenrand geht in genau dieses Muster über (welt/wiese.js), darum gibt es keine Kante. */
+   eine Handvoll drawImage. Der Kartenrand geht in genau dieses Muster über (welt/wiese.js), darum gibt es keine Kante.
+
+   Am Südrand fließt der Fluss (welt/fluss.js, welt/flussbild.js): ein gemaltes Band, das sich nach 4096 Pixeln
+   wiederholt und je Bild mit ein oder zwei drawImage über Grund und Außenwald gelegt wird; dazu ein paar wandernde
+   Lichtstreifen. Steht ein Hafen (auch als Baustelle), ist der Wald um ihn gerodet (lichtung, neu gemalt wie beim
+   Forum-Ausbau). */
 
 import { KACHEL, KARTE } from '../kern/konstanten.js';
 import { zeitInfo } from '../kern/zeit.js';
@@ -24,6 +29,8 @@ import { naturSprite } from './welt/natur-sprites.js';
 import { erzeugeGrundSchritte, toene } from './welt/wiese.js';
 import { wegPlan, maleKachel } from './welt/pflaster.js';
 import { neuesBild } from './welt/pixelbild.js';
+import { helligkeit } from '../kern/zeit.js';
+import { flussBandSchritte, zeichneFlussLicht } from './welt/flussbild.js';
 
 let stand = null;      // alles Gemerkte zur aktuellen Forum-Stufe und Jahreszeit
 let bau = null;        // Grund im Bau (neue Jahreszeit, Forum-Ausbau): { stufe, jz, schritte }
@@ -31,17 +38,17 @@ const BAU_ZEIT = 5;    // Millisekunden je Bild, die der neue Grund nebenher bek
 
 /* bauen = true nur aus zeichneBoden: der neue Grund bekommt genau einmal je Bild seine Zeit. */
 function hole(z, bauen = false) {
-  const jz = zeitInfo(z).jahreszeit, stufe = z.forum.stufe;
-  if (!stand) uebernimm(fertigBauen(neuerGrund(stufe, jz, z)));       // Start: sofort
-  else if (bauen && (stand.stufe !== stufe || stand.jz !== jz)) baueWeiter(stufe, jz, z);
+  const jz = zeitInfo(z).jahreszeit, stufe = z.forum.stufe, li = lichtung(z);
+  if (!stand) uebernimm(fertigBauen(neuerGrund(stufe, jz, z, li)));       // Start: sofort
+  else if (bauen && (stand.stufe !== stufe || stand.jz !== jz || stand.lichtung !== li)) baueWeiter(stufe, jz, z, li);
   if (stand.z !== z || stand.rev !== z.rev) { tauscheKacheln(wegPlan(z)); stand.z = z; stand.rev = z.rev; }
   return stand;
 }
 
 /* Neue Jahreszeit oder Forum-Stufe: Der Grund wird in Teilen gemalt, je Bild nur BAU_ZEIT Millisekunden.
    Bis er fertig ist (etwa eine Sekunde), bleibt der alte zu sehen. Dann wird in einem Bild umgeschaltet. */
-function baueWeiter(stufe, jz, z) {
-  if (!bau || bau.stufe !== stufe || bau.jz !== jz) bau = { stufe, jz, schritte: neuerGrund(stufe, jz, z) };
+function baueWeiter(stufe, jz, z, li) {
+  if (!bau || bau.stufe !== stufe || bau.jz !== jz || bau.lichtung !== li) bau = { stufe, jz, lichtung: li, schritte: neuerGrund(stufe, jz, z, li) };
   const ende = performance.now() + BAU_ZEIT;
   do {
     const r = bau.schritte.next();
@@ -54,8 +61,11 @@ function fertigBauen(schritte) {
 }
 
 /* Malt den Grund samt Wegen in ein Pixelbild (noch nicht auf die Leinwand). Generator: hält nach jedem Stück an. */
-function* neuerGrund(stufe, jz, z) {
-  const plan = naturPlan(stufe);
+/* Ist der Wald um den Hafen gerodet? Sobald ein Hafen steht oder gebaut wird. */
+function lichtung(z) { return z.gebaeude.some(g => g.typ === 'hafen'); }
+
+function* neuerGrund(stufe, jz, z, li = false) {
+  const plan = naturPlan(stufe, li);
   const { bild, zone, muster } = yield* erzeugeGrundSchritte(plan, jz);
   const ton = toene(jz);
   /* Wege und Trampelspuren gleich mit hinein, damit beim Umschalten nichts mehr zu tun bleibt */
@@ -72,7 +82,8 @@ function* neuerGrund(stufe, jz, z) {
   }
   const natur = baueNatur(plan, jz);
   yield;
-  return { stufe, jz, plan, grund: bild, zone, ton, fertig, wege, z, rev, natur, muster };
+  const fluss = yield* flussBandSchritte(jz, ton);
+  return { stufe, jz, lichtung: li, plan, grund: bild, zone, ton, fertig, wege, z, rev, natur, muster, fluss };
 }
 
 /* Bringt den fertig gemalten Grund auf die Leinwand. */
@@ -97,13 +108,30 @@ function uebernimm(neu) {
     wc.putImageData(wd, 0, 0);
     wald = { leinwand: l, quelle: neu.muster, p: neu.muster.p, s: neu.muster.s };
   }
+  /* Band des Flusses: nur neu auf die Leinwand, wenn es ein anderes ist (es hängt nur an der Jahreszeit). In Stücken
+     von FLUSS_STUECK Pixeln (+1 Spalte Überlappung): Leinwände über 4096 Pixel Breite zeichnen manche Grafikkarten
+     nicht mehr selbst, das kostete je Bild mehrere Millisekunden. */
+  let fluss = stand?.fluss;
+  if (!fluss || fluss.quelle !== neu.fluss) {
+    const fb = neu.fluss.bild, teile = [];
+    for (let tx = 0, i = 0; tx < fb.b - 1; tx += FLUSS_STUECK, i++) {
+      const b = Math.min(FLUSS_STUECK + 1, fb.b - tx);
+      const l = fluss?.teile[i] || document.createElement('canvas');
+      if (l.width !== b || l.height !== fb.h) { l.width = b; l.height = fb.h; }
+      const fc = l.getContext('2d'), fd = fc.createImageData(b, fb.h), d = new Uint32Array(fd.data.buffer);
+      for (let y = 0; y < fb.h; y++) d.set(fb.d.subarray(y * fb.b + tx, y * fb.b + tx + b), y * b);
+      fc.putImageData(fd, 0, 0);
+      teile.push(l);
+    }
+    fluss = { teile, h: fb.h, quelle: neu.fluss, y0: neu.fluss.y0, p: neu.fluss.p };
+  }
   stand = {
-    stufe: neu.stufe, jz: neu.jz, plan: neu.plan, grund: neu.grund, zone: neu.zone, ton: neu.ton, leinwand, c,
+    stufe: neu.stufe, jz: neu.jz, lichtung: neu.lichtung, plan: neu.plan, grund: neu.grund, zone: neu.zone, ton: neu.ton, leinwand, c,
     wege: neu.wege,                               // der Plan, der gerade auf der Leinwand zu sehen ist
     kachel: neuesBild(KACHEL, KACHEL), kachelDaten: c.createImageData(KACHEL, KACHEL),
     z: neu.z, rev: neu.rev,
     natur: neu.natur,
-    wald
+    wald, fluss
   };
 }
 
@@ -179,6 +207,25 @@ export function zeichneBoden(c, z, sicht, t) {
   if (vy1 > WELT) aussenwald(c, s.wald, vx0, Math.max(WELT, vy0), vx1, vy1);
   if (y1 > y0 && vx0 < 0) aussenwald(c, s.wald, vx0, y0, Math.min(0, vx1), y1);
   if (y1 > y0 && vx1 > WELT) aussenwald(c, s.wald, Math.max(WELT, vx0), y0, vx1, y1);
+  /* der Fluss am Südrand: Band darüber, dann die wandernden Lichtstreifen */
+  flussband(c, s.fluss, vx0, vy0, vx1, vy1);
+  zeichneFlussLicht(c, sicht, t, helligkeit(z));
+}
+
+/* Legt das Band des Flusses über [x0, x1) × [y0, y1); es wiederholt sich nach f.p Pixeln (ein Pixel Überlappung wie
+   beim Außenwald, damit bei krummem Zoom keine Haarlinie entsteht). */
+const FLUSS_STUECK = 1024;
+function flussband(c, f, x0, y0, x1, y1) {
+  const ya = Math.max(y0, f.y0), yb = Math.min(y1, f.y0 + f.h);
+  if (yb <= ya) return;
+  for (let k = Math.floor(x0 / f.p); k * f.p < x1; k++) {
+    const ax = Math.max(x0, k * f.p) - k * f.p, bx = Math.min(x1, (k + 1) * f.p) - k * f.p;     // im Band
+    for (let i = Math.floor(ax / FLUSS_STUECK); i * FLUSS_STUECK < bx && i < f.teile.length; i++) {
+      const a = Math.max(ax, i * FLUSS_STUECK), b = Math.min(bx, (i + 1) * FLUSS_STUECK);
+      if (b <= a) continue;
+      c.drawImage(f.teile[i], a - i * FLUSS_STUECK, ya - f.y0, b - a + 1, yb - ya, a + k * f.p, ya, b - a + 1, yb - ya);
+    }
+  }
 }
 
 /* Legt das Musterbild über das Rechteck [x0, x1) × [y0, y1) der Welt. Spalte k des Musters (x von k·p bis (k+1)·p) ist

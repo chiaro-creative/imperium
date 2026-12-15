@@ -5,6 +5,7 @@
 
 import { KACHEL, KARTE } from '../kern/konstanten.js';
 import { baufeld } from '../kern/raster.js';
+import { FLUSS } from '../dorf/hafen.js';
 
 export const kamera = {
   x: KARTE * KACHEL / 2, y: KARTE * KACHEL / 2 + 2 * KACHEL,
@@ -63,7 +64,8 @@ export function sicht() {
 export function begrenze(z) {
   const f = baufeld(z);
   const x0 = (f.x0 - RAND_KACHELN) * KACHEL, x1 = (f.x1 + 1 + RAND_KACHELN) * KACHEL;
-  const y0 = (f.y0 - RAND_KACHELN) * KACHEL, y1 = (f.y1 + 1 + RAND_KACHELN) * KACHEL;
+  /* nach Süden immer bis über den Fluss hinaus (dorf/hafen.js: FLUSS), damit man ihn und den Hafen sieht */
+  const y0 = (f.y0 - RAND_KACHELN) * KACHEL, y1 = Math.max((f.y1 + 1 + RAND_KACHELN) * KACHEL, (FLUSS.y1 + 4) * KACHEL);
   const hb = kamera.breite / 2 / kamera.zoom, hh = kamera.hoehe / 2 / kamera.zoom;
   kamera.x = x1 - x0 <= hb * 2 ? (x0 + x1) / 2 : Math.min(x1 - hb, Math.max(x0 + hb, kamera.x));
   kamera.y = y1 - y0 <= hh * 2 ? (y0 + y1) / 2 : Math.min(y1 - hh, Math.max(y0 + hh, kamera.y));

@@ -13,6 +13,7 @@ import { festerZufall } from '../../kern/zufall.js';
 import { neuesBild, punkt, stempel, hash, rausch, rasterwert, FZ } from './pixelbild.js';
 import { WELT, feldwegX, feldwegY, feldwegAnsatz, istBaum, imRand, aussenDinge, waldHash, WALD_P, WALD_S } from './natur.js';
 import { naturPixel, laubFarben } from './natur-sprites.js';
+import { amFluss, inHafenLichtung, lichtungTiefe } from './fluss.js';
 
 /* Zonen je Pixel */
 export const RASEN = 0, WILD = 1, WALD = 2, FELDWEG = 3;
@@ -92,7 +93,9 @@ export function* erzeugeGrundSchritte(plan, jz) {
       } else {
         const w = ab / KACHEL;
         const fleck = rausch(wx, wy, 34, 3) * 0.7 + rausch(wx, wy, 11, 4) * 0.3;
-        const tief = (w - 2.2) / 2.8;
+        /* Lichtung um den Hafen (fluss.js): dort wird der Wald zur Wiese, mit ausgefranstem Rand */
+        const lf = plan.lichtung ? lichtungFaktor(x, y) : 1;
+        const tief = (w - 2.2) / 2.8 * lf;
         if (tief > 0 && r < tief * 1.1) {
           farbe = w > 5 && r < (w - 5) / 2.5 ? T.tief : T.wald;
           zone[i] = WALD;
@@ -101,7 +104,7 @@ export function* erzeugeGrundSchritte(plan, jz) {
           else if (fleck > 0.62 || (fleck > 0.58 && r < (fleck - 0.58) * 25)) farbe = T.wildHell;
           else if (fleck < 0.36 || (fleck < 0.40 && r < (0.40 - fleck) * 25)) farbe = T.wildDunkel;
           else farbe = T.wild;
-          zone[i] = w > 3.6 ? WALD : WILD;
+          zone[i] = w > 3.6 && lf > 0.5 ? WALD : WILD;
           if (jz === 3) farbe = frost(x, y, rausch(wx, wy, 37, 7), 0.5, 1.1) || farbe;
         }
       }
@@ -288,7 +291,8 @@ export function* erzeugeGrundSchritte(plan, jz) {
     }
     if (y % 128 === 127) yield;
   }
-  const aussen = aussenDinge(0, 0, N, N, imRand);
+  /* am Fluss und in der Lichtung des Hafens steht auch vom Außenwald nichts (flussbild.js malt dort das Ufer) */
+  const aussen = aussenDinge(0, 0, N, N, (x, y) => imRand(x, y) && !amFluss(x, y) && !(plan.lichtung && inHafenLichtung(x, y)));
   for (const ding of aussen) { aussenBoden(bild, ding, T, jz, 0, 0); if (++n % 400 === 0) yield; }
 
   /* ---------- 6. dichter Wald weit draußen: fest in den Boden gemalt (hinten zuerst) ---------- */
@@ -305,13 +309,21 @@ export function* erzeugeGrundSchritte(plan, jz) {
   return { bild, zone, muster };
 }
 
+/* Lichtung des Hafens: 1 = Wald wie sonst, 0 = ganz gerodet; dazwischen ein ausgefranster Rand von gut 10 Pixeln. */
+function lichtungFaktor(x, y) {
+  const t = lichtungTiefe(x, y);
+  if (t < -12) return 1;
+  const v = t + (rausch(x, y, 19, 14) - 0.5) * 18;
+  return Math.max(0, Math.min(1, 1 - v / 10));
+}
+
 /* ---------- Außenwald ---------- */
 
 const RAND_UEBERGANG = 56;     // so breit ist der gerasterte Übergang am Kartenrand
 let merker = null;             // zuletzt gemaltes Musterbild { jz, muster } (es hängt nur von der Jahreszeit ab)
 
 /** Boden des Außenwalds an einem Weltpixel: dunkler Waldboden mit Halmen, Steinchen und im Herbst Laub. */
-function aussenGrund(x, y, T, jz) {
+export function aussenGrund(x, y, T, jz) {
   if (waldHash(x, y, 61) < 0.006 || waldHash(x - 1, y + 1, 61) < 0.006) return T.wild;
   if (waldHash(x, y, 62) < 0.0005) return FZ.s;
   if (waldHash(x - 1, y, 62) < 0.0005) return FZ.q;
@@ -326,7 +338,7 @@ function aussenGrund(x, y, T, jz) {
 const LAUB_BODEN = [FZ.r, FZ.o, FZ.Q, FZ.a, FZ.R, FZ.Y, FZ.d];
 
 /** Boden unter einem Ding des Außenwalds (dunkler Fleck, Laub) in ziel malen; ox, oy = Weltort der linken oberen Ecke von ziel. */
-function aussenBoden(ziel, ding, T, jz, ox, oy) {
+export function aussenBoden(ziel, ding, T, jz, ox, oy) {
   const { typ, v } = ding, mx = ding.x - ox, my = ding.y - oy;
   const fleck = (cx, cy, rx, ry, farbe, kern) => {
     for (let y = Math.floor(-ry); y <= ry; y++) for (let x = Math.floor(-rx); x <= rx; x++) {
@@ -355,7 +367,7 @@ function aussenBoden(ziel, ding, T, jz, ox, oy) {
 }
 
 /** Ein Ding mit weichem Schlagschatten nach unten links (gerasterte Fläche) fest in ziel malen. */
-function stempleDing(ziel, ding, T, jz, ox, oy) {
+export function stempleDing(ziel, ding, T, jz, ox, oy) {
   const s = naturPixel(ding.typ, ding.v, jz);
   if (istBaum(ding.typ)) {
     for (let y = -3; y <= 5; y++) for (let x = -22; x <= 2; x++) {

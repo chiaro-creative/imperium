@@ -12,6 +12,7 @@ import { KARTE } from '../kern/konstanten.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { gebaeudeAuf, baufeld } from '../kern/raster.js';
 import { VOLK } from '../daten/volk.js';
+import { istFluss } from './hafen.js';
 
 const N = KARTE * KARTE;
 const merker = new WeakMap();
@@ -66,6 +67,7 @@ function hole(z) {
       const def = GEBAEUDE[g.typ];
       k = !def.begehbar ? 0 : (def.deko ? W.kostenBeet : W.kostenWeg);
     } else k = (x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1) ? W.kostenWiese : W.kostenWildnis;
+    if (istFluss(x, y)) k = 0;                // niemand läuft durchs Wasser (dorf/hafen.js)
     kosten[y * KARTE + x] = k;
   }
   const strasse = new Uint8Array(N);        // 1 = hier geht man schnell (Straße, Tor, Marktplatz)

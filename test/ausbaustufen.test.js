@@ -23,7 +23,7 @@ import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
 REGELN_WEG.wegPflicht = false;
 
 const WERKSTAETTEN = ['holzfaeller', 'steinbruch', 'lehmgrube', 'mine', 'muehle', 'baeckerei', 'saegewerk', 'steinmetz',
-  'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner'];
+  'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner', 'hafen'];
 const MIT_STUFEN = ['haus', 'lager', 'taverne', 'kaserne', 'wachturm', ...WERKSTAETTEN];
 
 /** Volles Lager für jeden Ausbau (direkt gesetzt, die Grenze des Lagers zählt beim Bezahlen nicht). */

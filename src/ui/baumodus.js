@@ -41,6 +41,8 @@ import { holeSpriteFuer, spriteArt } from '../grafik/sprites/register.js';
 import { ui, setzeUi, beendeModus } from './uizustand.js';
 import { tutorialErlaubt, tutorialMelde } from './tutorial-haken.js';
 import { kamera, kachelBei, schirmZuWelt, weltZuSchirm, zeige } from './kamera.js';
+import { festerPlatz } from '../dorf/hafen.js';
+import { melde } from './meldungen.js';
 
 const LINIE_MAX = 40;                         // längste Linie in Stücken (größtes Feld ist 28)
 
@@ -379,6 +381,9 @@ function geistInfo(z) {
 
 function linienTyp() { return ui.modus === 'weg' ? 'weg' : ui.bauTyp; }
 
+/* Hat der Bau im Modus 'geist' einen festen Platz (Hafen)? Dann zeigt der Geist nur diesen Platz: kein Ziehen, kein Tippen. */
+function festerPlatzImModus() { return art() === 'geist' && !!festerPlatz(ui.bauTyp); }
+
 /* ================================================================== Gesten (von eingabe.js aufgerufen) */
 
 export const bauGeste = {
@@ -403,6 +408,7 @@ export const bauGeste = {
     const z = spiel.z, g = gebaeudeNachId(z, id);
     if (!g || ui.modus !== 'normal') return false;
     const p = kannVersetzen(z, id, g.x, g.y);
+    if (p.grund === 'fester-platz') { melde(grundText(p), 'info'); return false; }      // Hafen: bleibt an seinem Platz
     if (!p.ok && p.grund !== 'nicht-moeglich' && p.grund !== 'belegt') return false;     // im Bau, Überfall angekündigt …
     if (!tutorialErlaubt('versetzen', g)) return false;
     setzeUi({ modus: 'versetzen', versetzeId: id, menue: null, info: false });
@@ -421,7 +427,7 @@ export const bauGeste = {
     zu.maus = maus;
     const a = art(), z = spiel.z;
     if (a === 'geist' || a === 'versetzen') {
-      if (!zu.geist || !trifftGeist(z, sx, sy)) return false;
+      if (!zu.geist || !trifftGeist(z, sx, sy) || festerPlatzImModus()) return false;   // fester Platz: Ziehen verschiebt die Karte
       const w = schirmZuWelt(sx, sy);
       zu.griff = { dx: w.x - zu.geist.x * KACHEL, dy: w.y - zu.geist.y * KACHEL };
       return true;
@@ -493,7 +499,7 @@ export const bauGeste = {
     zu.rueck = null;
     if (a === 'geist' || a === 'versetzen') {
       const info = geistInfo(z);
-      if (!info) return;
+      if (!info || festerPlatzImModus()) { plane(); return; }
       const k = kachelBei(sx, sy);
       zu.geist = insFeld(z, k.x - Math.floor((info.b - 1) / 2), k.y - Math.floor((info.t - 1) / 2), info.b, info.t);
       zu.bewegt = true;
@@ -563,7 +569,12 @@ function setzeVorschau(v) {
 function planeGeist(z) {
   const info = geistInfo(z);
   const def = GEBAEUDE[info.typ];
-  if (!zu.geist) {
+  const fest = festerPlatz(info.typ);
+  if (fest && (!zu.geist || zu.geist.x !== fest.x || zu.geist.y !== fest.y)) {
+    /* fester Platz (Hafen): die Kamera fährt hin, der Platz wird gezeigt, bestätigt wird mit dem Haken */
+    zu.geist = { x: fest.x, y: fest.y };
+    holePlatzInsBild({ x: fest.x, y: fest.y, imBild: false }, info.b, info.t);
+  } else if (!zu.geist) {
     const p = startPlatz(z, info);
     zu.geist = { x: p.x, y: p.y };
     holePlatzInsBild(p, info.b, info.t);
@@ -581,6 +592,7 @@ function planeGeist(z) {
     if (!zu.bewegt && !zu.gebaut) plan.lage = { art: 'gut', text: wort('bauleiste.passt') + ' ' + wort('bauleiste.ziehe-geist') };
     /* Straße unter dem Geist verschwindet beim Bauen: das muss man vorher lesen (geht vor jedem anderen Hinweis) */
     if (strasseUnter(z, x, y, def.b, def.t)) plan.lage = { art: 'warnung', text: wort('bauleiste.strasse-weg') };
+    if (fest) plan.lage = { art: 'gut', text: wort('bauleiste.fester-platz') };
   } else plan.lage = { art: 'schlecht', text: grundText(p) };
   return plan;
 }
@@ -678,8 +690,9 @@ function planeAbriss(z) {
     plan.titel = wort('bauleiste.weg');
     plan.symbol = 'weg';
     plan.teile = [{ typ: null, x, y, b: 1, t: 1, ok: false }];
-    plan.ok = true;
-    plan.lage = { art: 'hinweis', text: wort('bauleiste.weg-abriss') };
+    const p = kannWegEntfernen(z, x, y);       // die Straße des Hafens außerhalb des Felds bleibt
+    plan.ok = p.ok;
+    plan.lage = p.ok ? { art: 'hinweis', text: wort('bauleiste.weg-abriss') } : { art: 'schlecht', text: grundText(p) };
     return plan;
   }
   const g = m ? gebaeudeNachId(z, m.id) : null;
