@@ -23,6 +23,7 @@ import { zeichneDorf } from './grafik/render-dorf.js';
 import { aktualisiereLeben } from './grafik/leben.js';
 import './grafik/sprites/alle.js';
 import { starteEingabe } from './ui/eingabe.js';
+import { starteTipper } from './ui/tipper.js';
 import { starteBaumodus } from './ui/baumodus.js';
 import { starteHud } from './ui/hud.js';
 import { kampfschirmOffen } from './ui/kampfschirm.js';
@@ -55,6 +56,7 @@ async function start() {
   if (param.get('x')) zeige((Number(param.get('x')) + 0.5) * KACHEL, (Number(param.get('y') || 26) + 0.5) * KACHEL);
 
   starteEingabe(leinwandEl);
+  starteTipper();
   starteBaumodus(uiEl);
   starteHud(uiEl);
   starteEntwickler(uiEl);

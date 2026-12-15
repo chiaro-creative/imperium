@@ -26,7 +26,7 @@ import { GEBAEUDE } from '../daten/gebaeude.js';
 import { EINHEITEN } from '../daten/einheiten.js';
 import { saee } from '../dorf/produktion.js';
 import { bildeAus } from '../dorf/militaer.js';
-import { kannAbreissen, schliesseAlleAn } from '../dorf/bauen.js';
+import { kannAbreissen, schliesseAlleAn, brauchtWeg, hatWegAnschluss } from '../dorf/bauen.js';
 import { ui, setzeUi } from './uizustand.js';
 import { text } from '../texte.js';
 import { el, PRUEF } from './dom.js';
@@ -157,7 +157,7 @@ export function starteHud(uiEl) {
     const def = GEBAEUDE[g.typ];
     if (art === 'bau') melde(text('meldung.gebaeude-fertig', { name: name(g) }), 'gut', { schluessel: 'fertig-' + g.typ, symbol: 'hammer' });
     else if (art === 'ausbau' && g.typ !== 'forum') melde(text('meldung.gebaeude-ausgebaut', { name: name(g), stufe: g.stufe }), 'gut', { schluessel: 'ausbau-' + g.typ, symbol: 'ausbau' });
-    else if (art === 'umzug' && def && def.gruppe !== 'deko') melde(text('meldung.gebaeude-umgezogen', { name: name(g) }), 'info', { schluessel: 'umzug-' + g.typ, symbol: 'versetzen' });
+    else if (art === 'umzug' && def && def.gruppe !== 'deko') melde(text(brauchtWeg(g.typ) && !hatWegAnschluss(spiel.z, g) ? 'meldung.gebaeude-umgezogen-ohne-weg' : 'meldung.gebaeude-umgezogen', { name: name(g) }), 'info', { schluessel: 'umzug-' + g.typ, symbol: 'versetzen' });
   });
   bus.an('forum-ausgebaut', ({ stufe }) => {
     /* Mehrere Stufen kurz nacheinander: eine Meldung mit der letzten Stufe; das offene Fenster nimmt sie dazu (fenster-menue.js) */

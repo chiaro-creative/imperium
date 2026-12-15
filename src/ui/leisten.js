@@ -227,6 +227,7 @@ export function baueLeisten(eltern) {
     if (a) {
       setzeText(zielKopf, a.schritt ? text('leiste.senat', a.schritt) : text('leiste.auftrag-bereit'));
       setzeText(zielTitel, a.titel);
+      setzeText(abholen.querySelector('.knopf-text'), text(!a.schritt && a.art === 'liefern' ? 'knopf.liefern' : 'knopf.abholen'));
       /* Erfüllt, aber Abholen geht nicht: Knopf grau stehen lassen und den Grund rot nennen.
          Erfüllt, aber die Belohnung passt nicht ganz ins Lager (a.passtNicht): Abholen geht, der Rest verfällt – rot sagen. */
       const passtNicht = !zielHinweis && a.erfuellbar && a.passtNicht && Object.keys(a.passtNicht).length > 0;

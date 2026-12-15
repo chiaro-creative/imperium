@@ -9,6 +9,8 @@
      eingestellt (auch unter 500 px). --mobil schaltet zusätzlich Fingerbedienung und Handy-Kennung ein.
    - --js wird nach warteMs in der Seite ausgeführt (darf await benutzen und einen Wert zurückgeben, der ausgegeben wird),
      danach wird noch einmal 800 ms gewartet und dann das Bild gemacht. Mehrere --js werden nacheinander ausgeführt.
+   - --tipp "x,y" tippt mit einem echten Finger (Touch-Ereignisse des Browsers) auf die Stelle; "x,y,dx,dy" lässt den
+     Finger vor dem Abheben um dx/dy rutschen. --js und --tipp laufen in der angegebenen Reihenfolge.
    - Am Ende stehen die Fehler der Seite (Inhalt von #fehler und Konsolenfehler) – „keine Fehler“, wenn leer.
    - Jeder Aufruf benutzt ein eigenes Profil und einen eigenen Port; mehrere Aufrufe gleichzeitig stören sich nicht.
    Die frühere Fassung (Edge --screenshot) liegt als werkzeug/foto-alt.mjs daneben. */
@@ -25,6 +27,7 @@ let mobil = false;
 const frei = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--js') skripte.push(args[++i]);
+  else if (args[i] === '--tipp') skripte.push({ tipp: args[++i].split(',').map(Number) });
   else if (args[i] === '--mobil') mobil = true;
   else frei.push(args[i]);
 }
@@ -92,6 +95,15 @@ try {
     }
   }
   for (const code of skripte) {
+    if (typeof code === 'object') {        /* --tipp "x,y[,dx,dy]": echter Finger (Aufsetzen, auf Wunsch Rutschen um dx/dy, Abheben) */
+      const [x, y, dx = 0, dy = 0] = code.tipp;
+      await befehl('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }, s);
+      await schlaf(40);
+      if (dx || dy) { await befehl('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx, y: y + dy }] }, s); await schlaf(40); }
+      await befehl('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, s);
+      await schlaf(400);
+      continue;
+    }
     const r = await befehl('Runtime.evaluate', { expression: '(async () => { ' + (/\breturn\b/.test(code) ? code : 'return (' + code + ')') + ' })()', awaitPromise: true, returnByValue: true }, s);
     if (r.exceptionDetails) konsole.push('FEHLER in --js: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
     else if (r.result?.value !== undefined) console.log('--js ergab:', typeof r.result.value === 'string' ? r.result.value : JSON.stringify(r.result.value));

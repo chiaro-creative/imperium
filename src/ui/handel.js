@@ -17,7 +17,7 @@ import { volkDef } from '../daten/voelker.js';
 import { HANDEL } from '../daten/handel.js';
 import { handelInfo, kannHandeln, kaufe, verkaufe, summe, hatMarkt, triumphbogenSteht } from '../welt/handel.js';
 import { el, knopf, symbolBild, setzeText, setzeKlasse } from './dom.js';
-import { warenName, ganz } from './format.js';
+import { warenName, warenText, ganz } from './format.js';
 import { baueRahmen } from './fenster.js';
 import { melde } from './meldungen.js';
 import { spiele } from '../ton/ton.js';
@@ -188,7 +188,7 @@ function handle(art, ware) {
   const r = art === 'kaufen' ? kaufe(z, offen.volk, ware, n) : verkaufe(z, offen.volk, ware, n);
   if (r.ok) {
     spiele('muenzen');
-    offen.rueck = { gut: true, text: text(art === 'kaufen' ? 'handel.gekauft' : 'handel.verkauft', { menge: r.menge, ware: warenName(ware), muenzen: r.muenzen }) };
+    offen.rueck = { gut: true, text: text(art === 'kaufen' ? 'handel.gekauft' : 'handel.verkauft', { menge: r.menge, ware: warenName(ware), muenzen: warenText({ muenzen: r.muenzen }) || '0 Münzen' }) };
     /* nächste Menge: höchstens, was jetzt noch geht */
     const max = hoechstens(handelInfo(z, offen.volk), art, ware);
     offen.mengen[art + '|' + ware] = Math.min(n, max);

@@ -30,7 +30,7 @@ export function gegenText(id) {
   if (!def) return '';
   if (def.mauerBrecher) return text('militaer.rammbock');
   const liste = Object.entries(def.gegen || {});
-  const name = ([m]) => textWelt('merkmal.' + m);
+  const name = ([m]) => textWelt('merkmal.' + m).replace(/^Viele /, 'viele ');      /* mitten im Satz: „Stark gegen viele Krieger“ */
   const stark = liste.filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(name);
   const schwach = liste.filter(([, b]) => b < 0).sort((a, b) => a[1] - b[1]).slice(0, 3).map(name);
   const teile = [];

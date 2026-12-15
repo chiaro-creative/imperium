@@ -306,7 +306,7 @@ export const AUFTRAEGE = [
     titel: 'Fallen vor der Mauer', text: 'Leg zehn Fallen vor deine Mauer. Angreifer laufen hinein.',
     ziele: [{ art: 'gebaeudeNeu', typ: 'fallen', soll: 10 }], belohnung: { holz: 20, muenzen: 15 } },
   { schluessel: 's-werkzeug', art: 'haben', von: 'senat', abForum: 4, nurMit: 'schmied',
-    titel: 'Gutes Werkzeug', text: 'Tippe den Schmied an und wähle Werkzeug. Damit arbeiten alle Betriebe schneller; Waffen macht er solange keine.',
+    titel: 'Gutes Werkzeug', text: 'Tippe den Schmied an und wähle Werkzeug. Damit arbeiten alle Betriebe schneller; Waffen macht er solange keine. Bis der Auftrag erfüllt ist, wird das Werkzeug dafür gesammelt.',
     ziele: [{ art: 'ware', ware: 'werkzeug', soll: [6, 10] }], belohnung: { eisen: 5, muenzen: 20 } },
   { schluessel: 's-balliste', art: 'bauen', von: 'senat', abForum: 5,
     titel: 'Eine Balliste', text: 'Eine Balliste schießt weit und zählt so viel wie zwei Wachtürme.',

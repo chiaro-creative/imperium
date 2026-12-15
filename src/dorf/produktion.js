@@ -33,6 +33,7 @@
 
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { REGELN } from '../daten/regeln.js';
+import { AUFTRAEGE } from '../daten/auftraege.js';
 import { ZEIT } from '../daten/zeit.js';
 import { WINTER } from '../kern/konstanten.js';
 import { bus } from '../kern/bus.js';
@@ -175,9 +176,22 @@ function anfangsRezept(z, def, g) {
   return r.length - 1;
 }
 
-/** Nimmt ein Werkzeug, wenn der Betrieb keins mehr hat und eins im Lager liegt. */
+/* So viel Werkzeug ist für offene Aufträge zurückgelegt (Senat „haben“, Händler „liefern“). Ohne das käme bei vielen
+   Betrieben nie eins im Lager an: Jeder Betrieb greift sofort zu, und der Auftrag wäre nicht zu erfüllen. */
+const WERKZEUG_ZIELE = new Map(AUFTRAEGE.map(a => [a.schluessel, (a.ziele || []).map(zl => zl.art === 'ware' && zl.ware === 'werkzeug')]).filter(([, w]) => w.some(Boolean)));
+export function werkzeugVorbehalt(z) {
+  let n = 0;
+  for (const o of z.auftraege?.offen || []) {
+    const w = WERKZEUG_ZIELE.get(o.schluessel);
+    if (w) w.forEach((ja, i) => { if (ja) n += Number(o.ziele?.[i]?.soll) || 0; });
+  }
+  return n;
+}
+
+/** Nimmt ein Werkzeug, wenn der Betrieb keins mehr hat und eins im Lager liegt, das kein Auftrag braucht. */
 function nimmWerkzeug(z, g) {
   if (g.werkzeug > 0 || !(REGELN.werkzeugTakte > 0)) return;
+  if (menge(z, 'werkzeug') <= werkzeugVorbehalt(z)) return;
   if (nimm(z, { werkzeug: 1 })) {
     g.werkzeug = REGELN.werkzeugTakte;
     const s = zaehler(z);

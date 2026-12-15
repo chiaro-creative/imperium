@@ -454,6 +454,11 @@ export function taktAuftraege(z) {
   if (!frisch && z.zeit.takt % R.pruefeAlle !== 0) return;
   const a = stand(z), takt = z.zeit.takt;
   for (let i = a.offen.length - 1; i >= 0; i--) if (!gueltig(a.offen[i])) a.offen.splice(i, 1);   // passt nicht mehr zu den Daten
+  /* Überholt: Das Forum ist über den Auftrag hinausgewachsen (bisForum). Er würde sonst für immer einen Platz belegen. */
+  for (let i = a.offen.length - 1; i >= 0; i--) {
+    const o = a.offen[i], def = DEF.get(o.schluessel);
+    if (!o.erste && !o.bereit && (def.bisForum || 99) < z.forum.stufe) a.offen.splice(i, 1);
+  }
   ersteSchritte(z, a);
   nachholen(z, a);
   fuelleTafel(z, a, takt);

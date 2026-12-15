@@ -103,3 +103,32 @@ test('Rückweg speichern und laden: die Gruppen des Feldzugs bleiben, wie sie lo
   const geladen = migriere(JSON.parse(JSON.stringify(z)));
   assert.equal(JSON.stringify(geladen.welt.feldzug.gruppen), vorher);
 });
+
+/* Funde aus dem Browser-Test Dorf (15.12.) */
+test('Werkzeug: Was ein offener Auftrag braucht, bleibt im Lager liegen', async () => {
+  const { werkzeugVorbehalt } = await import('../src/dorf/produktion.js');
+  const { neuerZustand } = await import('../src/kern/zustand.js');
+  const z = neuerZustand(3);
+  assert.equal(werkzeugVorbehalt(z), 0, 'ohne Auftrag nichts zurückgelegt');
+  z.auftraege = { offen: [{ schluessel: 's-werkzeug', ziele: [{ soll: 8 }], belohnung: {} }] };
+  assert.equal(werkzeugVorbehalt(z), 8, 'Senatsauftrag legt 8 zurück');
+});
+
+test('Aufträge: Ein überholter Händlerauftrag (bisForum) verschwindet nach dem Forum-Aufstieg von der Tafel', async () => {
+  const { taktAuftraege } = await import('../src/dorf/auftraege.js');
+  const { AUFTRAEGE, AUFTRAG_REGELN } = await import('../src/daten/auftraege.js');
+  const { neuerZustand } = await import('../src/kern/zustand.js');
+  const def = AUFTRAEGE.find(a => a.bisForum && !a.erste);
+  assert.ok(def, 'es gibt einen Auftrag mit bisForum');
+  const z = neuerZustand(5);
+  taktAuftraege(z);
+  z.auftraege.offen.push({ id: 9999, schluessel: def.schluessel, ziele: def.ziele.map(() => ({ soll: 999 })), belohnung: { muenzen: 1 } });
+  z.forum.stufe = def.bisForum;
+  z.zeit.takt = AUFTRAG_REGELN.pruefeAlle * 10;
+  taktAuftraege(z);
+  assert.ok(z.auftraege.offen.some(o => o.id === 9999), 'innerhalb des Bereichs bleibt er hängen');
+  z.forum.stufe = def.bisForum + 1;
+  z.zeit.takt += AUFTRAG_REGELN.pruefeAlle;
+  taktAuftraege(z);
+  assert.ok(!z.auftraege.offen.some(o => o.id === 9999), 'nach dem Aufstieg ist er weg');
+});

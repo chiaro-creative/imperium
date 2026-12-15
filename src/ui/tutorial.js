@@ -585,6 +585,8 @@ function pruefe() {
       if (neu.amOrt) { /* alles bleibt offen */ }
       else if (neu.art !== 'platzieren' && neu.art !== 'strasse' && ui.modus !== 'normal') beendeModus();
       if (!neu.amOrt && neu.art !== 'waehlen' && neu.art !== 'werkzeug' && ui.menue) setzeUi({ menue: null });
+      /* Soll man „Bauen“ antippen, darf kein Gebäude gewählt sein – sonst ist der Knopf ausgeblendet (nach dem Säen blieb das Feld gewählt) */
+      if (!neu.amOrt && ui.auswahl != null && (neu.durch || []).some(s => s.startsWith('.bau-ecke'))) setzeUi({ auswahl: null, info: false });
       if (!neu.welt && weltStand()?.offen) weltStand().schliesse();
     }
     zeichne();
