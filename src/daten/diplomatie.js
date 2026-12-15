@@ -37,6 +37,7 @@ export const RIVALE = {
   staerkeJeUntertan: 0.05,    // seine Hauptstadt wächst mit jedem Untertan um so viel ihrer Startstärke
   drohAbTag: 48,              // ab dem dritten Jahr greift er nach deinen Tributpflichtigen an seiner Grenze …
   drohAbstandTage: 10,        // … höchstens alle so viele Tage (die Drohung selbst: welt.js, drei Tage Warnung)
+  schonTage: 24,              // ein Volk, das du ihm abgenommen hast, lässt er so viele Tage in Ruhe (ein Jahr)
   meldungAbstandTage: 2,      // er meldet sich höchstens einmal in so vielen Tagen
   meilensteine: [1, 3, 5],    // bei so vielen Untertanen meldet er sich (dazu: Drohung, Raub, Fall)
   andereReicheHoechstens: 2   // die zufälligen KI-Reiche daneben bleiben klein (statt WELT.ki.untertanenHoechstens)

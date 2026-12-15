@@ -461,17 +461,26 @@ function streicheAus(liste, einheit, tote) {
   for (let i = liste.length - 1; i >= 0 && weg > 0; i--) if (liste[i].einheit === einheit) { liste.splice(i, 1); weg--; }
 }
 
-/* Einheiten fallen bei der Verteidigung (die zuletzt Gekommenen zuerst, je ganze Einheit). → { einheit: n } */
+/* Einheiten fallen bei der Verteidigung, je ganze Einheit: die Unerfahrenen zuerst (KONZEPT 14.5), unter gleich
+   Erfahrenen die zuletzt Gekommenen. Heimkehrer stehen hinten in der Liste – ohne diese Ordnung fielen gerade sie. → { einheit: n } */
 function verliereSoldaten(z, anzahl) {
   const tote = {};
-  for (let i = z.einwohner.length - 1; i >= 0 && anzahl > 0; i--) {
-    const e = z.einwohner[i];
-    if (e.rolle !== 'soldat' || e.fort) continue;
-    const id = e.einheit;
-    if (leuteJe(id) > 1 && soldaten(z)[id] < 1) continue;          // Rest ohne ganze Einheit (räumt militaer.js auf)
+  while (anzahl > 0) {
+    const stark = soldaten(z);
+    let wahl = -1;
+    for (let i = z.einwohner.length - 1; i >= 0; i--) {
+      const e = z.einwohner[i];
+      if (e.rolle !== 'soldat' || e.fort) continue;
+      if (leuteJe(e.einheit) > 1 && stark[e.einheit] < 1) continue;   // Rest ohne ganze Einheit (räumt militaer.js auf)
+      if (wahl < 0 || (e.kaempfe || 0) < (z.einwohner[wahl].kaempfe || 0)) wahl = i;
+    }
+    if (wahl < 0) break;
+    const id = z.einwohner[wahl].einheit;
     tote[id] = (tote[id] || 0) + 1;
-    streicheAus(z.einwohner, id, 1);
-    i = Math.min(i, z.einwohner.length);
+    /* die ganze Einheit: ihre Unerfahrensten, unter gleichen die zuletzt Gekommenen */
+    const reihe = z.einwohner.map((e, i) => ({ e, i })).filter(p => p.e.rolle === 'soldat' && !p.e.fort && p.e.einheit === id)
+      .sort((a, b) => (a.e.kaempfe || 0) - (b.e.kaempfe || 0) || b.i - a.i).slice(0, leuteJe(id)).map(p => p.i).sort((a, b) => b - a);
+    for (const i of reihe) z.einwohner.splice(i, 1);
     anzahl--;
   }
   return tote;
@@ -1258,6 +1267,9 @@ function bedroheTribut(z, w) {
     if (v.haltung !== 'tribut' || !herr || herr.haltung === 'tribut' || herr.herr !== null) { delete v.droht; continue; }
     if (w.tag < v.droht.tag) continue;
     delete v.droht;
+    if (w.rivale && w.rivale.volk === von && untertanen(w, von).length >= RIVALE.untertanenHoechstens) {   // sein Reich ist voll
+      bus.melde('tribut-gehalten', { volk: id, von }); continue;
+    }
     if (rnd(w) * 100 < v.loyalitaet) { bus.melde('tribut-gehalten', { volk: id, von }); continue; }
     v.haltung = 'neutral'; v.loyalitaet = null; v.gewarnt = false; v.herr = von;
     v.staerke = zwei(v.staerke * K.opferSchwaechung);

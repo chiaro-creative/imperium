@@ -1240,7 +1240,7 @@ export function findeEingang(z, seite, geschlossen) {
           if (Math.abs(rx * qx + ry * qy) <= 3) weit = Math.max(weit, rx * ax + ry * ay);
         }
       }
-      const [x, y] = kachel(Math.min(22, weit + 2), 0);
+      const [x, y] = kachel(Math.min(24, weit + 2), 0);        // 24: auch bei weit gerodetem Land vor den Häusern
       return { art: 'offen', x, y, tor: null };
     }
     const ts = treffer.map(h => h.t).sort((a, b) => a - b), m = ts[Math.floor(ts.length / 2)];

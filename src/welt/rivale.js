@@ -60,6 +60,9 @@ export function stand(z) {
   if (!obj(r) || !R.kandidaten.includes(r.volk) || nachbarnVon(SPIELER.id).includes(r.volk)) {
     r = w.rivale = { volk: waehleRivale(w.saat), naechsteTat: R.abTag, naechsteDrohung: R.drohAbTag, letzteMeldung: -99,
       reich: [], gesagt: {}, besiegt: null, ruhtBis: 0 };
+    const h = w.voelker[r.volk];
+    if (h && h.haltung === 'tribut') r.besiegt = { tag: zahl(w.tag) ? w.tag : 0, still: true };   // alter Stand: er zahlt dir schon Tribut – es gab ihn nie, keine Meldung
+    else if (h && h.herr != null) h.herr = null;                     // alter Stand: er war Untertan eines anderen Reichs – ein Rivale ist frei
     r.reich = untertanen(w, r.volk);
   }
   if (!zahl(r.naechsteTat)) r.naechsteTat = R.abTag;
@@ -68,6 +71,7 @@ export function stand(z) {
   if (!Array.isArray(r.reich)) r.reich = [];
   r.reich = r.reich.filter(id => volkDef(id) && id !== r.volk);
   if (!obj(r.gesagt)) r.gesagt = {};
+  if (!obj(r.schonBis)) r.schonBis = {};
   if (r.besiegt != null && !(obj(r.besiegt) && zahl(r.besiegt.tag))) r.besiegt = { tag: 0 };
   if (r.besiegt === undefined) r.besiegt = null;
   if (!zahl(r.ruhtBis)) r.ruhtBis = 0;
@@ -130,10 +134,17 @@ function tat(r, tag, art, volk, anzahl, schluessel) {
   bus.melde('rivale-tat', { art, volk, anzahl, spricht, rivale: r.volk });
 }
 
+/* So viele deiner Tributpflichtigen bedroht er gerade (jede Drohung kann ihm einen Untertan bringen). */
+function drohtGerade(w, volk) {
+  let n = 0;
+  for (const id in w.voelker) if (obj(w.voelker[id].droht) && w.voelker[id].droht.von === volk) n++;
+  return n;
+}
+
 /* Den schwächsten freien Nachbarn seines Reichs unterwerfen. → ID oder null */
 function unterwirf(z, w, r, tag) {
   const reich = [r.volk, ...untertanen(w, r.volk)];
-  if (reich.length - 1 >= R.untertanenHoechstens) return null;
+  if (reich.length - 1 + drohtGerade(w, r.volk) >= R.untertanenHoechstens) return null;   // offene Drohungen zählen mit
   const k = kraft(w, r.volk);
   const grenze = new Set();
   for (const id of reich) for (const n of nachbarnVon(id)) grenze.add(n);
@@ -155,12 +166,13 @@ function unterwirf(z, w, r, tag) {
 /* Nach einem deiner Tributpflichtigen an seiner Grenze greifen (Drohung aus welt.js). → ID oder null */
 function drohe(z, w, r) {
   const reich = [r.volk, ...untertanen(w, r.volk)];
-  if (reich.length - 1 >= R.untertanenHoechstens) return null;          // sein Reich ist voll: er greift nicht weiter
+  if (reich.length - 1 + drohtGerade(w, r.volk) >= R.untertanenHoechstens) return null;   // sein Reich ist voll: er greift nicht weiter
   const k = kraft(w, r.volk);
   const ziele = [];
   for (const id of reich) for (const n of nachbarnVon(id)) {
     const v = w.voelker[n];
-    if (v && v.haltung === 'tribut' && !v.droht && !ziele.includes(n) && k >= v.staerke * WELT.ki.unterwerfungUeberlegen) ziele.push(n);
+    if (v && v.haltung === 'tribut' && !v.droht && !ziele.includes(n) && !(r.schonBis[n] > w.tag)
+      && k >= v.staerke * WELT.ki.unterwerfungUeberlegen) ziele.push(n);
   }
   if (!ziele.length) return null;
   ziele.sort((a, b) => (w.voelker[a].loyalitaet ?? 0) - (w.voelker[b].loyalitaet ?? 0) || (a < b ? -1 : 1));
@@ -198,6 +210,9 @@ export function taeglichRivale(z, tag) {
      Tributpflichtigen gebracht. */
   const jetzt = untertanen(w, r.volk);
   for (const id of jetzt) if (!r.reich.includes(id)) tat(r, tag, 'nimmt', id, jetzt.length, true);
+  /* Was du ihm abgenommen hast, lässt er eine Weile in Ruhe – sonst holt er sich immer dasselbe Volk zurück */
+  for (const id of r.reich) if (!jetzt.includes(id) && w.voelker[id] && w.voelker[id].haltung === 'tribut') r.schonBis[id] = tag + R.schonTage;
+  for (const id in r.schonBis) if (!(r.schonBis[id] > tag)) delete r.schonBis[id];
   r.reich = jetzt;
   if (tag >= R.abTag && tag >= r.naechsteTat) {
     const ziel = unterwirf(z, w, r, tag);
