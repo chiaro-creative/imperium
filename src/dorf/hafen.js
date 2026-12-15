@@ -37,6 +37,19 @@ export function festerPlatz(typ) {
   return def && def.festerPlatz ? def.festerPlatz : null;
 }
 
+/* Typen mit festem Platz (heute nur der Hafen). */
+const FESTE_TYPEN = Object.keys(GEBAEUDE).filter(t => GEBAEUDE[t].festerPlatz);
+
+/** Welcher Typ hat seinen festen Platz auf dieser Kachel? → Typ oder null. Seit dem Roden (dorf/rodung.js) kann das
+    Baufeld nach Süden bis ans Ufer wachsen; dann liegt der Platz des Hafens im Feld und bleibt für ihn frei. */
+export function festerPlatzAuf(x, y) {
+  for (const typ of FESTE_TYPEN) {
+    const p = GEBAEUDE[typ].festerPlatz, def = GEBAEUDE[typ];
+    if (x >= p.x && y >= p.y && x < p.x + def.b && y < p.y + def.t) return typ;
+  }
+  return null;
+}
+
 /** Der Hafen (auch als Baustelle) oder null. */
 export function hafenVon(z) { return z.gebaeude.find(g => g.typ === 'hafen') || null; }
 

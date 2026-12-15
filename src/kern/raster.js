@@ -4,6 +4,7 @@
 import { KACHEL, KARTE } from './konstanten.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { feldGroesse } from '../daten/forum.js';
+import { RODUNG } from '../daten/rodung.js';
 
 const merker = new WeakMap();
 
@@ -27,11 +28,25 @@ function hole(z) {
 /** Liegt die Kachel auf der Karte? */
 export function inKarte(x, y) { return x >= 0 && y >= 0 && x < KARTE && y < KARTE; }
 
-/** Das bebaubare Feld (wächst mit dem Forum): { x0, y0, x1, y1, groesse } – Grenzen einschließlich. */
+/** So weit kann das Feld durch Roden höchstens wachsen (Kacheln, einschließlich): eine Kachel Wald bleibt am
+    Kartenrand; im Süden gehören Reihe 50 (Uferwiese mit Büschen und Schilf, grafik/welt/flussbild.js) und Reihe 51
+    (Ufer, dorf/hafen.js: FLUSS.ufer) zum Fluss – das Feld endet davor, bei Reihe 49. */
+export const FELD_GRENZE = { x0: 1, y0: 1, x1: KARTE - 2, y1: KARTE - 3 };
+
+/* Gerodete Streifen je Seite (dorf/rodung.js, z.rodung). Hier nur gelesen, fehlt in alten Spielständen. */
+const streifen = (r, seite) => { const n = r ? Math.floor(Number(r[seite])) : 0; return n > 0 ? n : 0; };
+
+/** Das bebaubare Feld: das Quadrat des Forums (wächst mit der Stufe, liegt mittig) und daran die gerodeten Streifen
+    (je Seite 2 Kacheln, dorf/rodung.js) – ein Rechteck. { x0, y0, x1, y1, breite, hoehe, groesse } – Grenzen
+    einschließlich. groesse = Kantenlänge nur des Forum-Quadrats; für die Fläche breite und hoehe benutzen. */
 export function baufeld(z) {
   const groesse = feldGroesse(z.forum.stufe);
-  const x0 = (KARTE - groesse) / 2;
-  return { x0, y0: x0, x1: x0 + groesse - 1, y1: x0 + groesse - 1, groesse };
+  const m = (KARTE - groesse) / 2, r = z.rodung, s = RODUNG.streifen;
+  const x0 = Math.max(Math.min(m, FELD_GRENZE.x0), m - s * streifen(r, 'westen'));
+  const y0 = Math.max(Math.min(m, FELD_GRENZE.y0), m - s * streifen(r, 'norden'));
+  const x1 = Math.min(Math.max(m + groesse - 1, FELD_GRENZE.x1), m + groesse - 1 + s * streifen(r, 'osten'));
+  const y1 = Math.min(Math.max(m + groesse - 1, FELD_GRENZE.y1), m + groesse - 1 + s * streifen(r, 'sueden'));
+  return { x0, y0, x1, y1, breite: x1 - x0 + 1, hoehe: y1 - y0 + 1, groesse };
 }
 
 export function imBaufeld(z, x, y) {

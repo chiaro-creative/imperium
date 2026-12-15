@@ -24,7 +24,10 @@
 import { KACHEL, KARTE } from '../kern/konstanten.js';
 import { zeitInfo } from '../kern/zeit.js';
 import { kamera } from '../ui/kamera.js';
-import { naturPlan, istBaum, WELT } from './welt/natur.js';
+import { istBaum, WELT, feldInPixeln } from './welt/natur.js';
+import { baufeld } from '../kern/raster.js';
+import { feldMitRodung } from '../dorf/rodung.js';
+import { naturPlanMitRodung } from './rodung.js';
 import { naturSprite } from './welt/natur-sprites.js';
 import { erzeugeGrundSchritte, toene } from './welt/wiese.js';
 import { wegPlan, maleKachel } from './welt/pflaster.js';
@@ -32,13 +35,13 @@ import { neuesBild } from './welt/pixelbild.js';
 import { helligkeit } from '../kern/zeit.js';
 import { flussBandSchritte, zeichneFlussLicht } from './welt/flussbild.js';
 
-let stand = null;      // alles Gemerkte zur aktuellen Forum-Stufe und Jahreszeit
+let stand = null;      // alles Gemerkte zum aktuellen Feld und zur Jahreszeit (stand.stufe = Kennung des Felds, siehe felder)
 let bau = null;        // Grund im Bau (neue Jahreszeit, Forum-Ausbau): { stufe, jz, schritte }
 const BAU_ZEIT = 5;    // Millisekunden je Bild, die der neue Grund nebenher bekommt
 
 /* bauen = true nur aus zeichneBoden: der neue Grund bekommt genau einmal je Bild seine Zeit. */
 function hole(z, bauen = false) {
-  const jz = zeitInfo(z).jahreszeit, stufe = z.forum.stufe, li = lichtung(z);
+  const jz = zeitInfo(z).jahreszeit, stufe = felder(z).schluessel, li = lichtung(z);
   if (!stand) uebernimm(fertigBauen(neuerGrund(stufe, jz, z, li)));       // Start: sofort
   else if (bauen && (stand.stufe !== stufe || stand.jz !== jz || stand.lichtung !== li)) baueWeiter(stufe, jz, z, li);
   if (stand.z !== z || stand.rev !== z.rev) { tauscheKacheln(wegPlan(z)); stand.z = z; stand.rev = z.rev; }
@@ -64,9 +67,19 @@ function fertigBauen(schritte) {
 /* Ist der Wald um den Hafen gerodet? Sobald ein Hafen steht oder gebaut wird. */
 function lichtung(z) { return z.gebaeude.some(g => g.typ === 'hafen'); }
 
+/* Feld des Bodens: Rasen wächst im Baufeld, die Natur weicht schon vor dem Streifen, der gerade gerodet wird
+   (dorf/rodung.js; die Bäume darin fällt grafik/rodung.js nacheinander). Seit dem Roden ist das Feld ein Rechteck,
+   darum ist die Kennung das Feld selbst und nicht mehr die Forum-Stufe. */
+function felder(z) {
+  const g = baufeld(z), n = feldMitRodung(z);
+  const schluessel = [g.x0, g.y0, g.x1, g.y1, n.x0, n.y0, n.x1, n.y1].join(',');
+  return { grund: feldInPixeln(g), natur: feldInPixeln(n), schluessel };
+}
+
 function* neuerGrund(stufe, jz, z, li = false) {
-  const plan = naturPlan(stufe, li);
-  const { bild, zone, muster } = yield* erzeugeGrundSchritte(plan, jz);
+  const fe = felder(z);
+  const plan = naturPlanMitRodung(z, li);
+  const { bild, zone, muster } = yield* erzeugeGrundSchritte({ ...plan, feld: fe.grund }, jz);
   const ton = toene(jz);
   /* Wege und Trampelspuren gleich mit hinein, damit beim Umschalten nichts mehr zu tun bleibt */
   const fertig = neuesBild(WELT, WELT);

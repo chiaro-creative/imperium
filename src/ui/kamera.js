@@ -4,7 +4,7 @@
    „Schirm“-Koordinaten sind CSS-Pixel relativ zur Leinwand (wie clientX/clientY bei randloser Leinwand). */
 
 import { KACHEL, KARTE } from '../kern/konstanten.js';
-import { baufeld } from '../kern/raster.js';
+import { feldMitRodung } from '../dorf/rodung.js';
 import { FLUSS } from '../dorf/hafen.js';
 
 export const kamera = {
@@ -62,7 +62,7 @@ export function sicht() {
 
 /** Hält die Kamera in der Nähe des Baufelds. */
 export function begrenze(z) {
-  const f = baufeld(z);
+  const f = feldMitRodung(z);                  // Baufeld samt dem Streifen, der gerade gerodet wird (dorf/rodung.js)
   const x0 = (f.x0 - RAND_KACHELN) * KACHEL, x1 = (f.x1 + 1 + RAND_KACHELN) * KACHEL;
   /* nach Süden immer bis über den Fluss hinaus (dorf/hafen.js: FLUSS), damit man ihn und den Hafen sieht */
   const y0 = (f.y0 - RAND_KACHELN) * KACHEL, y1 = Math.max((f.y1 + 1 + RAND_KACHELN) * KACHEL, (FLUSS.y1 + 4) * KACHEL);

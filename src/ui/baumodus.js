@@ -937,7 +937,7 @@ function pruefeModus() {
     for (const k of [...uiEl.classList]) if (k.startsWith('modus-')) uiEl.classList.remove(k);
     uiEl.classList.add('modus-' + ui.modus);
     uiEl.classList.toggle('baumodus', ui.modus !== 'normal');
-    if (ui.modus !== 'normal' && !art()) { beendeModus(); return; }    // unbekannter Typ oder fehlende ID
+    if (ui.modus !== 'normal' && ui.modus !== 'roden' && !art()) { beendeModus(); return; }    // unbekannter Typ oder fehlende ID ('roden': ui/rodung.js)
     if (ui.modus === 'versetzen' && !gebaeudeNachId(spiel.z, ui.versetzeId)) { beendeModus(); return; }
     leiste.classList.toggle('an', !!art());
     if (art()) { plane(); starteSchweben(); } else { zu.plan = null; letzteVorschau = JSON.stringify(ui.vorschau ?? null); zeichneLeiste(); }

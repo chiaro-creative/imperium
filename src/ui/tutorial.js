@@ -394,7 +394,7 @@ function sucheOrt(z, typ, lage) {
   const def = GEBAEUDE[typ], f = baufeld(z);
   let x, y;
   /* außen: am Rand des Baufelds, auf halber Höhe links (Waldrand) oder oben rechts – nie unter dem Dialog oben links */
-  if (lage === 'aussen-links') { x = f.x0 + 1; y = f.y0 + Math.floor(f.groesse / 2) - 4; }
+  if (lage === 'aussen-links') { x = f.x0 + 1; y = f.y0 + Math.floor(f.hoehe / 2) - 4; }
   else if (lage === 'aussen-rechts') { x = f.x1 - def.b; y = f.y0 + 2; }
   else {
     const lager = z.gebaeude.find(g => g.typ === 'lager') || z.gebaeude.find(g => g.typ === 'forum');
@@ -566,7 +566,7 @@ function pruefe() {
       if (neu.art === 'platzieren' && neu.feld) {
         /* Ziel ins Bild holen; der Geist steht daneben, damit man ihn wirklich ziehen muss */
         const mx = (neu.feld.x + neu.feld.b / 2) * KACHEL, my = (neu.feld.y + neu.feld.t / 2) * KACHEL;
-        const zurMitte = mx < (baufeld(z).x0 + baufeld(z).groesse / 2) * KACHEL ? 1 : -1;
+        const zurMitte = mx < (baufeld(z).x0 + baufeld(z).breite / 2) * KACHEL ? 1 : -1;
         zeige(mx + zurMitte * 4 * KACHEL, my - 2 * KACHEL);          // Ziel in der unteren Bildhälfte: oben steht der Dialog
         begrenze(z);
         const s = weltZuSchirm(mx + zurMitte * 6 * KACHEL, my + 0.5 * KACHEL);

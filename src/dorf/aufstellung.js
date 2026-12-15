@@ -4,7 +4,7 @@
 
    Zustand (gespeichert, übersteht JSON):
      z.aufstellungen = {
-       1: { name: null | 'Text', gebaeude: null | { "<id>": [x, y, typ] }, wege: ['x,y', …], takt },   // null = leer
+       1: { name: null | 'Text', gebaeude: null | { "<id>": [x, y, typ] }, wege: ['x,y', …], takt, feld? },   // null = leer
        2: { … }, 3: { … },
        zuletzt: null | { nr, kennung }      // zuletzt gespeichert/geladen + Kennzahl der Lage danach (für „aktiv“)
      }
@@ -32,6 +32,7 @@ import { KARTE } from '../kern/konstanten.js';
 import { bus } from '../kern/bus.js';
 import { geaendert } from '../kern/zustand.js';
 import { baufeld } from '../kern/raster.js';
+import { festerPlatzAuf } from './hafen.js';
 
 export const AUFSTELLUNG_NUMMERN = [1, 2, 3];
 export const NAME_LAENGE = 24;
@@ -68,6 +69,7 @@ export function richteAufstellungenEin(z) {
     }
     p.wege = Array.isArray(p.wege) ? p.wege.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)) : [];
     if (!Number.isFinite(p.takt)) p.takt = 0;
+    if (p.feld !== undefined && !(Array.isArray(p.feld) && p.feld.length === 4 && p.feld.every(Number.isInteger))) delete p.feld;
     a[nr] = p;
   }
   if (!obj(a.zuletzt) || !gueltigeNr(a.zuletzt.nr) || !Number.isFinite(a.zuletzt.kennung)) a.zuletzt = null;
@@ -87,7 +89,15 @@ function neueBelegung() { return new Float64Array(KARTE * KARTE); }
 function flaecheFrei(bel, f, def, x, y) {
   if (x < f.x0 || y < f.y0 || x + def.b - 1 > f.x1 || y + def.t - 1 > f.y1) return false;
   for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) if (bel[(y + dy) * KARTE + x + dx]) return false;
-  return true;
+  return !aufFremdemPlatz(def, x, y);
+}
+/* Liegt die Fläche auf dem festen Platz eines anderen Typs (Hafen, wenn nach Süden gerodet ist; dorf/hafen.js)? */
+function aufFremdemPlatz(def, x, y) {
+  for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
+    const fest = festerPlatzAuf(x + dx, y + dy);
+    if (fest && GEBAEUDE[fest] !== def) return true;
+  }
+  return false;
 }
 function imFeld(f, def, x, y) {
   return Number.isInteger(x) && Number.isInteger(y) && x >= f.x0 && y >= f.y0 && x + def.b - 1 <= f.x1 && y + def.t - 1 <= f.y1;
@@ -174,6 +184,8 @@ export function speichereAufstellung(z, nr, name) {
   p.gebaeude = gebaeude;
   p.wege = Object.keys(z.wege).filter(k => z.wege[k]);
   p.takt = z.zeit?.takt || 0;
+  const f = baufeld(z);
+  p.feld = [f.x0, f.y0, f.x1, f.y1];             // Feld beim Speichern (mit gerodetem Land, dorf/rodung.js)
   if (name !== undefined) benenneAufstellung(z, nr, name);
   merkeZuletzt(z, Number(nr));
   bus.melde('aufstellung-gespeichert', { nr: Number(nr) });
@@ -227,6 +239,8 @@ function planeLaden(z, p) {
     .sort((a, b) => (b.typ === 'forum') - (a.typ === 'forum') || GEBAEUDE[b.typ].b * GEBAEUDE[b.typ].t - GEBAEUDE[a.typ].b * GEBAEUDE[a.typ].t || a.id - b.id);
   for (const g of reihe) {
     const def = GEBAEUDE[g.typ], [x, y] = gespeichert[g.id];
+    /* stand auf Land, das beim Speichern gerodet war und jetzt fehlt: nicht stillschweigend woanders hinstellen */
+    if (!imFeld(f, def, x, y) && p.feld && imFeld({ x0: p.feld[0], y0: p.feld[1], x1: p.feld[2], y1: p.feld[3] }, def, x, y)) return nein('land-fehlt', { id: g.id });
     if (imFeld(f, def, x, y) && flaecheFrei(bel, f, def, x, y)) { belege(bel, def, x, y, g.id); lage.set(g.id, [x, y]); }
     else umsetzen.push({ g, wx: x, wy: y });
   }
@@ -280,7 +294,9 @@ function setzeUm(z, plan, nr) {
 }
 
 /** Ob und wie eine Aufstellung geladen werden kann. Verändert nichts.
-    → { ok, fehlen, neu, dazu, versetzt } | { ok: false, grund: 'unbekannt' | 'leer' | 'ueberfall' | 'im-bau' | 'kein-platz' }
+    → { ok, fehlen, neu, dazu, versetzt } | { ok: false, grund: 'unbekannt' | 'leer' | 'ueberfall' | 'im-bau' | 'kein-platz' | 'land-fehlt' }
+    land-fehlt { id }: das Gebäude stand beim Speichern auf gerodetem Land (feld = [x0, y0, x1, y1] des Baufelds beim
+             Speichern, dorf/rodung.js), das jetzt nicht zum Feld gehört
     fehlen   gespeicherte Gebäude, die es nicht mehr gibt (werden übersprungen)
     neu      Gebäude, die an einen NEUEN Platz kommen (gespeicherter Platz ungültig, oder dazugekommen und im Weg)
     dazu     Gebäude, die seit dem Speichern dazukamen
@@ -363,7 +379,7 @@ export function planPruefe(z, plan) {
     const [x, y] = planOrt(plan, g), def = GEBAEUDE[g.typ];
     if (x === null || y === null) { aus.ablage.push(g.id); continue; }
     if (unbeweglich(g) && (x !== g.x || y !== g.y)) aus.imBau.push(g.id);
-    if (!imFeld(f, def, x, y) && !(def.festerPlatz && x === g.x && y === g.y)) aus.draussen.push(g.id);
+    if ((!imFeld(f, def, x, y) || aufFremdemPlatz(def, x, y)) && !(def.festerPlatz && x === g.x && y === g.y)) aus.draussen.push(g.id);
     for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) {
       const kx = x + dx, ky = y + dy;
       if (kx < 0 || ky < 0 || kx >= KARTE || ky >= KARTE) continue;

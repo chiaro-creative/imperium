@@ -27,13 +27,17 @@ function grundText(grund) {
   if (grund === 'ueberfall') return text('aufstellung.grund-ueberfall');
   if (grund === 'im-bau') return text('aufstellung.grund-im-bau');
   if (grund === 'kein-platz') return text('aufstellung.grund-kein-platz');
+  if (grund === 'land-fehlt') return text('aufstellung.grund-land-fehlt');
   return text('grund.nicht-moeglich');
 }
 
 /** Zeichnet die gemerkte Lage (oder nur das leere Feld) in das Canvas. Größe = jetziges Baufeld. */
 function zeichneVorschau(c, z, nr) {
-  const f = baufeld(z), n = f.groesse;
-  if (c.width !== n * PX) { c.width = n * PX; c.height = n * PX; }
+  const f = baufeld(z);
+  if (c.width !== f.breite * PX || c.height !== f.hoehe * PX) {
+    c.width = f.breite * PX; c.height = f.hoehe * PX;
+    c.style.aspectRatio = f.breite + ' / ' + f.hoehe;            // gerodetes Land (dorf/rodung.js): Feld ist ein Rechteck
+  }
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   const lage = aufstellungLage(z, nr);

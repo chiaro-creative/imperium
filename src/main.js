@@ -25,6 +25,7 @@ import './grafik/sprites/alle.js';
 import { starteEingabe } from './ui/eingabe.js';
 import { starteTipper } from './ui/tipper.js';
 import { starteBaumodus } from './ui/baumodus.js';
+import { starteRodung } from './ui/rodung.js';
 import { starteHud } from './ui/hud.js';
 import { kampfschirmOffen } from './ui/kampfschirm.js';
 import { sicht } from './ui/kamera.js';
@@ -59,6 +60,7 @@ async function start() {
   starteEingabe(leinwandEl);
   starteTipper();
   starteBaumodus(uiEl);
+  starteRodung(uiEl);
   starteHud(uiEl);
   starteEntwickler(uiEl);
   starteTon();

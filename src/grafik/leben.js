@@ -461,7 +461,7 @@ function dachPlatz(z, L) {
 /** Punkt außerhalb des Dorfs, von dem Vögel kommen und wohin sie verschwinden. */
 function fernerPunkt(z, x, y) {
   const f = baufeld(z), rand = 9 * KACHEL;
-  const mx = (f.x0 + f.x1 + 1) * KACHEL / 2, my = (f.y0 + f.y1 + 1) * KACHEL / 2, halb = f.groesse * KACHEL / 2 + rand;
+  const mx = (f.x0 + f.x1 + 1) * KACHEL / 2, my = (f.y0 + f.y1 + 1) * KACHEL / 2, halb = Math.max(f.breite, f.hoehe) * KACHEL / 2 + rand;
   let w = Math.random() * Math.PI * 2;
   if (x !== undefined) w = Math.atan2(y - my, x - mx) + Math.PI + zufallZeit(-1.2, 1.2);   // grob auf die andere Seite: Flug quer über das Dorf
   return { x: mx + Math.cos(w) * halb * 1.3, y: my + Math.sin(w) * halb * 1.3 };

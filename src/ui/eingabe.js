@@ -24,6 +24,7 @@ import { symbolUrl } from '../grafik/symbole.js';
 import { kamera, verschiebe, setzeZoom, zoomMin, zoomMax, begrenze } from './kamera.js';
 import { ui, setzeUi } from './uizustand.js';
 import { bauGeste, gebaeudeBei, grundText } from './baumodus.js';
+import { rodungTippe } from './rodung.js';
 import { tutorialErlaubt } from './tutorial-haken.js';
 
 const SCHWELLE_FINGER = 10;     // Punkte Bewegung, ab denen ein Finger nicht mehr tippt
@@ -412,6 +413,7 @@ function tippe(sx, sy, maus) {
   const z = spiel.z;
   if (!z) return;
   if (bauGeste.aktiv()) { bauGeste.tippe(sx, sy, maus); return; }
+  if (rodungTippe(sx, sy)) return;                 // Land roden: Seite wählen (ui/rodung.js)
 
   const g = gebaeudeBei(z, sx, sy);
   if (!g) {

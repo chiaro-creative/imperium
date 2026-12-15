@@ -8,7 +8,8 @@ Leitsatz: zeigen, wenn es dran ist – kurz, einmal, am Ort. Höchstens drei Bla
   `zeilen` liefert 1–3 Blasen `{ schluessel, werte?, zeigeAuf?, feld? }` (wie die Tutorial-Phasen).
   - am Ort (kommen, sobald man dort ist): `kampf-gruppen`, `planer`, `wahl`
   - nach Zustand (nur im Dorf ohne offenes Fenster oder Auswahl): `ueberfall` (auch auf der Karte, wartet nicht), `hafen-baubar`,
-    `hafen-fertig`, `werkzeug`, `luxus`, `handel`, `triumphbogen`, `geeint`
+    `hafen-fertig`, `rodung` (ab Forum 4, solange noch nie gerodet wurde und eine Seite Platz hat; zwei Blasen:
+    Bauen-Knopf, dann der Streifen im Norden – doku/rodung.md), `werkzeug`, `luxus`, `handel`, `triumphbogen`, `geeint`
 - `naechsterHinweis(z, lage, { seitStart, seitLetztem }, nur?)` → `{ id, hoch, zeilen } | null`.
   `lage` = `{ ort: 'dorf'|'welt'|'kampf'|'anderes', auswahl, weltModus, planerKnopf, spaeherKnopf, feldzugFertig, kampfVor, kampfSprung }`.
 - Pausen: `HINWEIS_PAUSE = { nachStart, zustand, amOrt }` (ms). Nach dem Laden kommt nichts sofort, zwischen zwei

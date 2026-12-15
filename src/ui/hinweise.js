@@ -26,6 +26,8 @@ import { hatMarkt, handelInfo } from '../welt/handel.js';
 import { weltInfo, ueberfallInfo } from '../welt/welt.js';
 import { warenName, warenNamenText } from './format.js';
 import { VETERANEN, rangVon, kaempfeVon, anzeigeName } from '../dorf/veteranen.js';
+import { RODUNG } from '../daten/rodung.js';
+import { rodungInfo, streifen } from '../dorf/rodung.js';
 
 /* Pausen in echten Millisekunden */
 export const HINWEIS_PAUSE = {
@@ -116,6 +118,16 @@ export const HINWEISE = [
         ? { schluessel: 'hinweis.hafen-garum-spaeter', werte: { stufe: siederei.abForum } }
         : { schluessel: 'hinweis.hafen-garum' });
       return aus;
+    }
+  },
+  {
+    /* Land roden (dorf/rodung.js): sobald es zum ersten Mal geht; zeigt auf „Bauen“ und den Streifen im Norden */
+    id: 'rodung',
+    wann: z => z.forum.stufe >= RODUNG.abForum && rodungInfo(z).zahl === 0 && !rodungInfo(z).laeuft && rodungInfo(z).moeglich.length > 0,
+    zeilen: z => {
+      const st = streifen(z, 'norden') || streifen(z, rodungInfo(z).moeglich[0]);
+      const feld = st ? { x: st.x0, y: st.y0, b: st.x1 - st.x0 + 1, t: st.y1 - st.y0 + 1 } : null;
+      return [{ schluessel: 'hinweis.rodung-1', zeigeAuf: '.bau-ecke .leiste-knopf' }, { schluessel: 'hinweis.rodung-2', feld }];
     }
   },
   {
