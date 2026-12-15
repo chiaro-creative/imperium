@@ -1109,7 +1109,9 @@ function baueEbene(lage) {
 /**
  * Zeichnet die Weltkarte in Kartenpixeln (der Aufrufer setzt Verschiebung und ganzzahligen Zoom).
  * lage = { siedlungen: [{ id, lon, lat, haltung: 'eigen'|'tribut'|'feindlich'|'neutral', nebel, angreifbar, gewaehlt, bedroht, art? }],
- *          wege: [[idA, idB], …], marsch: null | { von, nach, anteil 0…1, eigen } }
+ *          wege: [[idA, idB], …], marsch: null | { von, nach, anteil 0…1, eigen, weg?: 'land' | 'see' },
+ *          hafen?: true = Hafen-Zeichen bei Rom }
+ * Über See (marsch.weg 'see') fährt ein Schiff auf der Seeroute (seeRoute), an Land marschiert der Trupp.
  * t = Sekunden (Fahnen wehen, Auswahl pulsiert, Überfall-Zeichen blinkt).
  */
 export function zeichneWeltkarte(c, lage, t = 0) {
@@ -1142,9 +1144,13 @@ export function zeichneWeltkarte(c, lage, t = 0) {
     }
     if (s.bedroht && (t * 2) % 1 < 0.65) c.drawImage(marken.gefahr, o.x - 14, o.y - 22);
   }
-  /* Marsch: zurückgelegter Weg dicht gepunktet, Trupp an der Stelle 'anteil' */
+  /* Hafen-Zeichen bei Rom */
+  if (lage.hafen && nachId.has('rom')) zeichneHafenZeichen(c, ortVon(nachId.get('rom')));
+  /* Marsch: zurückgelegter Weg dicht gepunktet, Trupp an der Stelle 'anteil'. Über See: Schiff auf der Seeroute. */
   const m = lage.marsch;
-  if (m && nachId.has(m.von) && nachId.has(m.nach)) {
+  if (m && m.weg === 'see' && nachId.has(m.von) && nachId.has(m.nach)) {
+    zeichneSeefahrt(c, ortVon(nachId.get(m.von)), ortVon(nachId.get(m.nach)), m, t, marken);
+  } else if (m && nachId.has(m.von) && nachId.has(m.nach)) {
     const a = ortVon(nachId.get(m.von)), b = ortVon(nachId.get(m.nach));
     a.y += SYMBOL.mitteY + 2; b.y += SYMBOL.mitteY + 2;
     const anteil = Math.max(0, Math.min(1, m.anteil || 0));
@@ -1155,6 +1161,252 @@ export function zeichneWeltkarte(c, lage, t = 0) {
   }
 
   c.imageSmoothingEnabled = alt;
+}
+
+/* =====================================================================================
+   8. Seewege (KONZEPT 13.7): Route übers Wasser, Schiff, Hafen-Zeichen bei Rom
+   ===================================================================================== */
+
+let kuestenAbstand = null;
+
+/* Abstand jedes Wasserpixels zur Küste (1 … 4, weiter weg = 5), einmal berechnet */
+function holeKuestenAbstand() {
+  if (kuestenAbstand) return kuestenAbstand;
+  const { b, h, land } = kartenMaske();
+  const d = new Uint8Array(b * h).fill(5);
+  let rand = [];
+  for (let i = 0; i < b * h; i++) if (land[i]) { d[i] = 0; rand.push(i); }
+  for (let stufe = 1; stufe <= 4; stufe++) {
+    const neu = [];
+    for (const i of rand) {
+      const x = i % b, y = (i / b) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= b || ny >= h) continue;
+        const j = ny * b + nx;
+        if (d[j] > stufe) { d[j] = stufe; neu.push(j); }
+      }
+    }
+    rand = neu;
+  }
+  kuestenAbstand = d;
+  return d;
+}
+
+/* Nächstes Wasserpixel zu einem Punkt (Suche in wachsenden Ringen) */
+function naechstesWasser(p) {
+  for (let r = 0; r <= 60; r++) {
+    let beste = null, bd = Infinity;
+    for (let y = p.y - r; y <= p.y + r; y++) for (let x = p.x - r; x <= p.x + r; x++) {
+      if (Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) !== r) continue;
+      if (x < 0 || y < 0 || x >= KARTEN_B || y >= KARTEN_H || istLand(x, y)) continue;
+      const dd = (x - p.x) ** 2 + (y - p.y) ** 2;
+      if (dd < bd) { bd = dd; beste = { x, y }; }
+    }
+    if (beste) return beste;
+  }
+  return { x: p.x, y: p.y };
+}
+
+/* kleiner Min-Heap für die Wegsuche */
+function heapRein(h, k, v) {
+  h.push([k, v]);
+  let i = h.length - 1;
+  while (i > 0) { const e = (i - 1) >> 1; if (h[e][0] <= h[i][0]) break; [h[e], h[i]] = [h[i], h[e]]; i = e; }
+}
+function heapRaus(h) {
+  const oben = h[0], letzt = h.pop();
+  if (h.length) {
+    h[0] = letzt;
+    let i = 0;
+    for (;;) {
+      const l = i * 2 + 1, r = l + 1;
+      let m = i;
+      if (l < h.length && h[l][0] < h[m][0]) m = l;
+      if (r < h.length && h[r][0] < h[m][0]) m = r;
+      if (m === i) break;
+      [h[m], h[i]] = [h[i], h[m]]; i = m;
+    }
+  }
+  return oben;
+}
+
+const routenCache = new Map();
+
+/**
+ * Seeroute zwischen zwei Kartenpunkten (Ortspunkten der Siedlungen): [{ x, y }, …] in Kartenpixeln.
+ * Erster und letzter Punkt sind die Orte selbst (kurzer Weg an Land zum Wasser), dazwischen liegt alles auf dem
+ * Wasser: kürzester Weg über das Meer, der Abstand zur Küste hält, danach geglättet. Ohne Browser nutzbar, gemerkt.
+ */
+export function seeRoute(a, b) {
+  const schluessel = a.x + ',' + a.y + '|' + b.x + ',' + b.y;
+  if (routenCache.has(schluessel)) return routenCache.get(schluessel);
+  const { b: BR } = kartenMaske();
+  const { kosten, von } = seeBaum(naechstesWasser(a));
+  /* Landestelle: das erreichbare Wasserpixel, bei dem Seeweg plus Landweg (an Land langsamer) am kürzesten ist –
+     so landet man für Ägypten im Nildelta und nicht am Roten Meer, das kein Schiff von Rom erreicht */
+  let ziel = -1, besteK = Infinity;
+  for (let r = 0; r <= 120 && ziel === -1; r += 30) {
+    for (let y = b.y - r - 30; y <= b.y + r + 30; y++) for (let x = b.x - r - 30; x <= b.x + r + 30; x++) {
+      if (x < 0 || y < 0 || x >= KARTEN_B || y >= KARTEN_H) continue;
+      const k = kosten[y * BR + x];
+      if (k === Infinity) continue;
+      const gesamt = k + Math.hypot(x - b.x, y - b.y) * 30;
+      if (gesamt < besteK) { besteK = gesamt; ziel = y * BR + x; }
+    }
+  }
+  const roh = [];
+  if (ziel !== -1) for (let i = ziel; i !== -1; i = von[i]) roh.push({ x: i % BR, y: (i / BR) | 0 });
+  roh.reverse();
+  /* ausdünnen, dann zweimal glätten (Chaikin), solange alles auf dem Wasser bleibt */
+  let pkt = roh.filter((_, i) => i % 6 === 0 || i === roh.length - 1);
+  for (let runde = 0; runde < 2 && pkt.length > 2; runde++) {
+    const neu = [pkt[0]];
+    for (let i = 0; i < pkt.length - 1; i++) {
+      const p = pkt[i], q = pkt[i + 1];
+      neu.push({ x: p.x * 0.75 + q.x * 0.25, y: p.y * 0.75 + q.y * 0.25 }, { x: p.x * 0.25 + q.x * 0.75, y: p.y * 0.25 + q.y * 0.75 });
+    }
+    neu.push(pkt[pkt.length - 1]);
+    if (!streckeAufWasser(neu)) break;
+    pkt = neu;
+  }
+  const route = [{ x: a.x, y: a.y }, ...pkt.map(p => ({ x: p.x, y: p.y })), { x: b.x, y: b.y }];
+  routenCache.set(schluessel, route);
+  return route;
+}
+
+let baumGemerkt = null;
+
+/* Kürzeste Seewege von einem Wasserpixel zu allen erreichbaren (Dijkstra, Küstennähe kostet extra), gemerkt */
+function seeBaum(s) {
+  const { b: BR, h: HO } = kartenMaske();
+  const start = s.y * BR + s.x;
+  if (baumGemerkt && baumGemerkt.start === start) return baumGemerkt;
+  const abstand = holeKuestenAbstand();
+  const kosten = new Float64Array(BR * HO).fill(Infinity), von = new Int32Array(BR * HO).fill(-1);
+  const strafe = [0, 40, 22, 10, 4, 0];
+  const heap = [];
+  kosten[start] = 0;
+  heapRein(heap, 0, start);
+  while (heap.length) {
+    const [k, i] = heapRaus(heap);
+    if (k > kosten[i]) continue;
+    const x = i % BR, y = (i / BR) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= BR || ny >= HO) continue;
+      const j = ny * BR + nx;
+      if (!abstand[j]) continue;                                            // Land
+      if (dx && dy && (!abstand[y * BR + nx] || !abstand[ny * BR + x])) continue;   // keine Ecke über Land schneiden
+      const nk = k + (dx && dy ? 14 : 10) + strafe[abstand[j]];
+      if (nk < kosten[j]) { kosten[j] = nk; von[j] = i; heapRein(heap, nk, j); }
+    }
+  }
+  baumGemerkt = { start, kosten, von };
+  return baumGemerkt;
+}
+
+/* Liegt der Linienzug ganz auf dem Wasser? (Pixel für Pixel) */
+function streckeAufWasser(pkt) {
+  for (let i = 0; i < pkt.length - 1; i++) {
+    const p = pkt[i], q = pkt[i + 1], n = Math.ceil(Math.max(Math.abs(q.x - p.x), Math.abs(q.y - p.y)));
+    for (let k = 0; k <= n; k++) {
+      const f = n ? k / n : 0;
+      if (istLand(Math.round(p.x + (q.x - p.x) * f), Math.round(p.y + (q.y - p.y) * f))) return false;
+    }
+  }
+  return true;
+}
+
+/* Punkt bei Anteil f (0 … 1) der Länge eines Linienzugs → { x, y, dx } */
+function punktAuf(route, f) {
+  let gesamt = 0;
+  const laengen = [];
+  for (let i = 0; i < route.length - 1; i++) { const l = Math.hypot(route[i + 1].x - route[i].x, route[i + 1].y - route[i].y); laengen.push(l); gesamt += l; }
+  let rest = Math.max(0, Math.min(1, f)) * gesamt;
+  for (let i = 0; i < laengen.length; i++) {
+    if (rest <= laengen[i] || i === laengen.length - 1) {
+      const g = laengen[i] ? Math.min(1, rest / laengen[i]) : 0, p = route[i], q = route[i + 1];
+      return { x: p.x + (q.x - p.x) * g, y: p.y + (q.y - p.y) * g, dx: q.x - p.x };
+    }
+    rest -= laengen[i];
+  }
+  return { x: route[0].x, y: route[0].y, dx: 1 };
+}
+
+let seeMarken = null;
+function holeSeeMarken() {
+  if (seeMarken) return seeMarken;
+  /* Schiff mit rotem Streifen im Segel, Bug nach rechts (W Segel, m Streifen, b/B Rumpf) */
+  const schiff = [
+    '......k......',
+    '.....kWk.....',
+    '....kWmWk....',
+    '...kWWmWWk...',
+    '..kWWWmWWWk..',
+    '..kkkkBkkkk..',
+    'kkbbbbbbbbbbk',
+    '.kBHbHbHbbBk.',
+    '..kBBBBBBBk..',
+    '...kkkkkkk...'
+  ];
+  const links = schiff.map(z => z.split('').reverse().join(''));
+  /* Hafen-Zeichen: kleiner Steg mit Poller und Anker */
+  const hafen = [
+    '..kkk....',
+    '..kqk....',
+    '.kkqkk...',
+    '..kqk..kk',
+    'kqkqkqkHk',
+    'kqqqqqkHk',
+    '.kkkkkkHk',
+    '.....kHHk',
+    '.....kkkk'
+  ];
+  seeMarken = { rechts: inNeueLeinwand(bildAusKarte(schiff)), links: inNeueLeinwand(bildAusKarte(links)), hafen: inNeueLeinwand(bildAusKarte(hafen)) };
+  return seeMarken;
+}
+
+function zeichneHafenZeichen(c, rom) {
+  const w = naechstesWasserGemerkt(rom);
+  c.drawImage(holeSeeMarken().hafen, w.x - 4, w.y - 4);
+}
+
+let romWasser = null;
+function naechstesWasserGemerkt(p) {
+  if (!romWasser || romWasser.k !== p.x + ',' + p.y) romWasser = { k: p.x + ',' + p.y, w: naechstesWasser({ x: p.x - 16, y: p.y - 4 }) };
+  return romWasser.w;
+}
+
+/* Seefahrt: zurückgelegte Strecke gepunktet, Schiff auf dem Wasser, an Land (Anfang/Ende) der Trupp */
+function zeichneSeefahrt(c, a, b, m, t, marken) {
+  const route = seeRoute(a, b);
+  const anteil = Math.max(0, Math.min(1, m.anteil || 0));
+  /* Strecke punkten (1 an, 2 aus), bis zum Anteil */
+  let gesamt = 0;
+  for (let i = 0; i < route.length - 1; i++) gesamt += Math.hypot(route[i + 1].x - route[i].x, route[i + 1].y - route[i].y);
+  const bis = gesamt * anteil;
+  let weg = 0, zaehler = 0;
+  for (let i = 0; i < route.length - 1 && weg <= bis; i++) {
+    const p = route[i], q = route[i + 1], l = Math.hypot(q.x - p.x, q.y - p.y), n = Math.ceil(l);
+    for (let k = 0; k < n && weg + k * (l / n) <= bis; k++) {
+      const x = Math.round(p.x + (q.x - p.x) * k / n), y = Math.round(p.y + (q.y - p.y) * k / n);
+      if (Math.hypot(x - a.x, y - a.y) < 8 || Math.hypot(x - b.x, y - b.y) < 8) continue;
+      if (zaehler++ % 3) continue;
+      c.fillStyle = PAL.k; c.fillRect(x, y + 1, 1, 1);
+      c.fillStyle = PAL.W; c.fillRect(x, y, 1, 1);
+    }
+    weg += l;
+  }
+  const p = punktAuf(route, anteil), x = Math.round(p.x), y = Math.round(p.y);
+  if (istLand(x, y)) {
+    const schritt = Math.floor(t * 4) % 2;
+    c.drawImage(m.eigen ? marken.marschEigen : marken.marschFeind, x - 5, y - 10 - schritt);
+  } else {
+    const s = holeSeeMarken(), wippen = Math.floor(t * 2) % 2;
+    c.drawImage(p.dx < 0 ? s.links : s.rechts, x - 6, y - 8 + wippen);
+  }
 }
 
 /** Welche Siedlung liegt bei (kx, ky) in Kartenpixeln? Nächste innerhalb radius um die Symbolmitte, sonst null. */

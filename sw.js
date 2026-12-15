@@ -133,7 +133,11 @@ const DATEIEN = [
   'src/daten/welt.js',
   'src/welt/welt.js',
   'src/welt/kampf.js',
-  'src/welt/texte-welt.js'
+  'src/welt/texte-welt.js',
+  'src/daten/handel.js',
+  'src/welt/handel.js',
+  'src/ui/handel.js',
+  'src/ui/spielende.js'
 ];
 
 self.addEventListener('install', ereignis => {

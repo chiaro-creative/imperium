@@ -18,6 +18,9 @@ export const WELT = {
     untertanenHoechstens: 5,   // so viele Völker kann ein Reich höchstens unterwerfen
     reichAnteil: 0.5,          // Untertanen zählen mit diesem Anteil zur Stärke ihres Herrn (für weitere Eroberungen)
     opferSchwaechung: 0.8,     // ein unterworfenes Volk verliert so viel Stärke (× Faktor)
+    tributDrohChance: 0.03,    // Chance je Tag, dass ein KI-Reich (Volk mit Untertanen) nach einem deiner Tributpflichtigen
+                               // greift, der an sein Reich grenzt und den es um unterwerfungUeberlegen übertrifft …
+    tributDrohTage: 3,         // … mit so vielen Tagen Vorwarnung; dann hält das Volk mit der Chance Loyalität/100 zu dir
     feindlichAbTag: 24,        // ab dem zweiten Spieljahr …
     feindlichChance: 0.015,    // … wird ein neutraler Nachbar deines Gebiets mit dieser Chance je Tag feindlich, …
     feindlichUeberlegen: 1.2   // … wenn sein Angriff (Stärke × ueberfall.anteil) so viel stärker ist als deine Verteidigung

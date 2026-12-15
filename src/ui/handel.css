@@ -1,1 +1,76 @@
 /* Handel, Seewege, Spielende. Eigene Datei, damit sich die Bereiche nicht in stil.css begegnen. */
+
+/* ------------------------------------------------------------------ Zielanzeige der Weltkarte: zwei Ziele */
+.hud .welt-ziel.zwei-ziele { flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.15; padding: 2px 10px; }
+.hud .welt-ziel .ziel-eins { font-size: 14px; }
+.hud .welt-ziel .ziel-zwei { font-size: 13px; color: var(--text-leise); }
+.hud .welt-ziel.bogen-steht .ziel-zwei { color: var(--gruen-dunkel, #335c30); }
+
+/* ------------------------------------------------------------------ Handelsfenster (über der Weltkarte) */
+.hud .handel-ebene { position: absolute; inset: 0; pointer-events: none; z-index: 45; }
+.hud .handel-ebene:empty { display: none; }
+.hud .fenster-handel { max-width: min(760px, 100%); }
+.hud .fenster-handel .fenster-inhalt { gap: 6px; padding-top: 6px; }
+.hud .handel-absage { margin: 0; padding: 4px 8px; font-size: 14px; color: var(--rot-dunkel); background: var(--perg-hell); border-left: 6px solid var(--rot); }
+.hud .handel-hinweis { margin: 0; font-size: 13px; color: var(--text-leise); }
+.hud .handel-listen { display: flex; flex-direction: column; gap: 6px; }
+.hud .handel-block { display: flex; flex-direction: column; gap: 4px; }
+.hud .handel-kopf { margin: 0; font-size: 14px; font-weight: 400; color: var(--rot-dunkel); }
+.hud .handel-zeile {
+  display: flex; align-items: center; gap: 6px; padding: 2px 6px;
+  background: var(--perg-hell); border: 2px solid var(--perg-schatten);
+}
+.hud .handel-zeile .sym { flex: none; }
+.hud .handel-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.hud .handel-ware { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .handel-klein { font-size: 13px; color: var(--text-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.hud .handel-schritt { flex: none; min-width: 44px; padding: 4px 4px; font-size: 14px; }
+.hud .handel-menge { flex: none; width: 30px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.hud .handel-tun { flex: none; min-width: 116px; padding: 4px 8px; font-size: 14px; justify-content: space-between; }
+.hud .handel-summe { font-variant-numeric: tabular-nums; padding-left: 6px; border-left: 1px solid var(--rot-dunkel); }
+.hud .handel-summe:empty { display: none; }
+.hud .handel-fuss {
+  position: sticky; bottom: calc(-1 * (var(--unten) + 16px)); z-index: 1;
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin-top: 2px;
+  background: var(--perg); border-top: 2px solid var(--perg-schatten);
+}
+.hud .handel-muenzen { font-size: 16px; font-variant-numeric: tabular-nums; flex: none; }
+.hud .handel-rueck { font-size: 14px; flex: 1 1 auto; text-align: right; }
+.hud .handel-rueck.gut { color: var(--gruen-dunkel, #335c30); }
+.hud .handel-rueck.schlecht { color: var(--rot-dunkel); }
+/* breite Bildschirme: Kaufen und Verkaufen nebeneinander */
+@media (min-width: 1100px) {
+  .hud .fenster-handel { max-width: 1040px; }
+  .hud .handel-listen { flex-direction: row; align-items: flex-start; }
+  .hud .handel-block { flex: 1 1 0; }
+}
+
+/* ------------------------------------------------------------------ Siegbild */
+.hud .sieg-schirm {
+  position: absolute; inset: 0; z-index: 75; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(42, 26, 28, .82);
+  padding: 12px calc(var(--rechts) + 12px) 12px calc(var(--links) + 12px); box-sizing: border-box;
+}
+.hud .sieg-schirm[hidden] { display: none; }
+.hud .sieg-karte {
+  display: flex; align-items: center; gap: 14px; max-width: 100%; max-height: 100%;
+  padding: 10px; background: var(--perg); border: var(--rand); box-shadow: 0 3px 0 0 var(--tief); box-sizing: border-box;
+}
+.hud .sieg-bild { display: block; flex: none; image-rendering: pixelated; image-rendering: crisp-edges; border: 2px solid var(--umriss); }
+.hud .sieg-seite { display: flex; flex-direction: column; gap: 6px; min-width: 180px; max-width: 300px; }
+.hud .sieg-titel { margin: 0; font-size: 22px; font-weight: 400; color: var(--rot-dunkel); line-height: 1.1; }
+.hud .sieg-satz { margin: 0; font-size: 14px; line-height: 1.3; }
+.hud .sieg-zahlen { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 4px; }
+.hud .sieg-zahl { display: flex; flex-direction: column; align-items: center; padding: 2px 4px; background: var(--perg-hell); border: 2px solid var(--perg-schatten); }
+.hud .sieg-zahl dd { margin: 0; font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.hud .sieg-zahl dt { font-size: 13px; color: var(--text-leise); }
+.hud .sieg-hinweis { margin: 0; font-size: 13px; color: var(--text-leise); }
+.hud .sieg-weiter { min-height: 44px; }
+@media (max-height: 420px) {
+  .hud .sieg-karte { gap: 10px; padding: 8px; }
+  .hud .sieg-titel { font-size: 19px; }
+  .hud .sieg-satz { font-size: 13px; }
+  .hud .sieg-zahl dd { font-size: 16px; }
+  .hud .sieg-zahlen { grid-template-columns: repeat(2, 1fr); }
+}

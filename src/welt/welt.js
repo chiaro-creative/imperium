@@ -10,7 +10,9 @@
                      gewarnt (Rebellion wurde schon angekündigt) } }
      erster { ankunft, stand: 'offen' | 'angekuendigt' | 'vorbei' }   der feste Überfall der Etrusker im ersten Winter
      ueberfall          null oder { von, richtung, ankunft (Takt), staerke, erster }
-     feldzug            null oder { ziel, phase: 'hin' | 'zurueck', start, ankunft, heimkehr, reisetage, trupps { einheit: n },
+     geeint             null/fehlt oder { takt, tag }: alle 20 Völker waren gleichzeitig tributpflichtig (einmal, KONZEPT 13.9)
+     handel             Tagesreste des Handels (gehört welt/handel.js)
+     feldzug            null oder { ziel, phase: 'hin' | 'zurueck', start, ankunft, heimkehr, reisetage, weg: 'land' | 'see', trupps { einheit: n },
                         formation, proviant { bedarf, mit, faktor }, leute: [Einwohner], beute { ware: n } | null }
                         leute = die ausgerückten Soldaten. Sie sind so lange aus z.einwohner herausgenommen (zählen also
                         weder für Sicherheit noch Verteidigung noch soldaten(z)) und kommen bei der Heimkehr zurück.
@@ -24,6 +26,7 @@
 
 import { WELT, FORMATIONEN } from '../daten/welt.js';
 import { VOELKER, VOLK_IDS, SPIELER, volkDef, nachbarnVon, reisetage, richtungVon } from '../daten/voelker.js';
+import { seetage } from '../daten/handel.js';
 import { EINHEITEN, EINHEITEN_IDS } from '../daten/einheiten.js';
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { ZEIT } from '../daten/zeit.js';
@@ -115,6 +118,7 @@ export function richteWeltEin(z) {
       if (!zahl(f.ankunft)) f.ankunft = z.zeit.takt;
       if (f.phase === 'zurueck' && !zahl(f.heimkehr)) f.heimkehr = z.zeit.takt;
       if (!obj(f.proviant)) f.proviant = { bedarf: 0, mit: 0, faktor: 1 };
+      if (f.weg !== 'see') f.weg = 'land';
       f.reserve = reserveAus(f.trupps, soldatenIn(obj(f.reserve) ? f.reserve : {}));
       if (f.phase === 'gefecht' && !zahl(f.kampfSaat)) f.kampfSaat = (w.saat ^ z.zeit.takt) | 0;
     }
@@ -152,10 +156,47 @@ function grenzVoelker(z) {
   return aus;
 }
 
-/** Darf der Spieler dieses Volk angreifen? Es grenzt an sein Gebiet und ist nicht tributpflichtig. */
+/** Darf der Spieler dieses Volk angreifen? Es ist erreichbar (grenzt an sein Gebiet oder liegt mit Hafen an der
+    Küste, siehe erreichbar) und ist nicht tributpflichtig. */
 export function istAngreifbar(z, id) {
   const w = welt(z);
-  return !!w.voelker[id] && w.voelker[id].haltung !== 'tribut' && grenzVoelker(z).has(id);
+  return !!w.voelker[id] && w.voelker[id].haltung !== 'tribut' && erreichbar(z, id).ok;
+}
+
+/* ------------------------------------------------------------------ Erreichbarkeit über Land und See (KONZEPT 13.7) */
+
+/** Steht im Dorf ein fertiger Hafen? (Gebäude mit typ 'hafen', nicht mehr im Bau) */
+export function hatHafen(z) {
+  for (const g of z.gebaeude || []) if (g.typ === 'hafen' && g.status !== 'bau') return true;
+  return false;
+}
+
+/** Wie kommt man vom Dorf zu diesem Volk? → { ok, weg: 'land' | 'see' | null, tage, grund? }
+    Land: das Volk gehört zum eigenen Gebiet oder grenzt daran (Reisetage daten/voelker.js reisetage). See: das Volk
+    liegt an der Küste und im Dorf steht ein fertiger Hafen (daten/handel.js seetage). Geht beides, gilt der schnellere
+    Weg, bei Gleichstand Land. Gründe: 'unbekannt', 'braucht-hafen' (Küstenvolk ohne Landweg), 'nicht-erreichbar'.
+    Bei ok: false steht in tage die Reisezeit über Land (zum Anzeigen). */
+export function erreichbar(z, volkId) {
+  const def = volkDef(volkId);
+  if (!def) return { ok: false, weg: null, tage: 0, grund: 'unbekannt' };
+  const land = eigenesGebiet(z).includes(volkId) || grenzVoelker(z).has(volkId) ? reisetage(volkId) : null;
+  const see = def.kueste && hatHafen(z) ? seetage(volkId) : null;
+  if (land != null && (see == null || land <= see)) return { ok: true, weg: 'land', tage: land };
+  if (see != null) return { ok: true, weg: 'see', tage: see };
+  return { ok: false, weg: null, tage: reisetage(volkId), grund: def.kueste ? 'braucht-hafen' : 'nicht-erreichbar' };
+}
+
+/** Zahlen alle 20 Völker gleichzeitig Tribut? (KONZEPT 13.9) */
+export function alleTributpflichtig(z) {
+  const w = welt(z);
+  return VOLK_IDS.every(id => w.voelker[id].haltung === 'tribut');
+}
+
+/* Einmal im Spiel: alle 20 tributpflichtig → z.welt.geeint = { takt, tag } und Ereignis 'welt-geeint'. */
+function pruefeGeeint(z, w) {
+  if (w.geeint || !alleTributpflichtig(z)) return;
+  w.geeint = { takt: z.zeit.takt, tag: Math.floor(z.zeit.takt / TPT) };
+  bus.melde('welt-geeint', { geeint: { ...w.geeint } });
 }
 
 /* Untertanen eines KI-Volks */
@@ -531,13 +572,13 @@ export function schickeArmee(z, { ziel, trupps, formation = 'linie', reserve = 0
   const w = welt(z), takt = z.zeit.takt;
   const sauber = {};
   for (const id in trupps) { const n = Math.floor(trupps[id]); if (n > 0) sauber[id] = n; }
-  const tage = reisetage(ziel);
+  const { tage, weg } = erreichbar(z, ziel);
   const pr = proviantFuer(z, soldatenIn(sauber), tage);
   if (pr.mit > 0) nimm(z, { brot: pr.mit });
   const leute = [];
   for (const id in sauber) leute.push(...holeSoldaten(z, id, sauber[id]));
   w.feldzug = {
-    ziel, phase: 'hin', start: takt, ankunft: takt + tage * TPT, heimkehr: null, reisetage: tage,
+    ziel, phase: 'hin', start: takt, ankunft: takt + Math.round(tage * TPT), heimkehr: null, reisetage: tage, weg,
     trupps: zaehleLeute(leute), formation, proviant: { bedarf: pr.bedarf, mit: pr.mit, faktor: pr.faktor }, leute, beute: null,
     reserve: reserveAus(zaehleLeute(leute), reserve)
   };
@@ -642,6 +683,8 @@ export function beendeGefecht(z, G) {
   f.heimkehr = takt + f.reisetage * TPT;
   bus.melde('feldzug-kampf', { bericht });
   if (k.sieg) bus.melde('volk-tributpflichtig', { volk: f.ziel });
+  w.kaempfe = (zahl(w.kaempfe) ? w.kaempfe : 0) + 1;
+  if (k.sieg) pruefeGeeint(z, w);
   if (f.leute.length === 0) heimkehr(z, w);
   return fertig || bericht;
 }
@@ -667,7 +710,8 @@ function taeglich(z, w, tag) {
   /* Neue Jahreszeit: Tribut */
   if (tag > 0 && tag % ZEIT.tageProJahreszeit === 0) tribut(z, w);
   loyalitaet(z, w);
-  if (tag >= K.unterwerfungAbTag) unterwerfung(z, w);
+  if (tag >= K.unterwerfungAbTag) { unterwerfung(z, w); bedroheTribut(z, w); }
+  pruefeGeeint(z, w);
   if (tag >= K.feindlichAbTag) werdenFeindlich(z, w);
   planeUeberfall(z, w, tag);
 }
@@ -749,6 +793,40 @@ function unterwerfung(z, w) {
   bus.melde('volk-unterworfen', { volk: ziel, herr: angreifer, bericht });
 }
 
+/* Ein KI-Reich greift nach deinen Tributpflichtigen (KONZEPT 5.3). Erst die Vorwarnung (v.droht = { von, tag },
+   Ereignis 'tribut-bedroht'), nach WELT.ki.tributDrohTage der Angriff: Mit der Chance Loyalität/100 hält das Volk zu dir
+   ('tribut-gehalten'), sonst gehört es zum Reich ('tribut-verloren', Bericht 'unterwerfung' mit warDein). */
+function bedroheTribut(z, w) {
+  const K = WELT.ki;
+  for (const id of VOLK_IDS) {
+    const v = w.voelker[id];
+    if (!obj(v.droht)) { if (v.droht !== undefined) delete v.droht; continue; }
+    const von = v.droht.von, herr = w.voelker[von];
+    if (v.haltung !== 'tribut' || !herr || herr.haltung === 'tribut' || herr.herr !== null) { delete v.droht; continue; }
+    if (w.tag < v.droht.tag) continue;
+    delete v.droht;
+    if (rnd(w) * 100 < v.loyalitaet) { bus.melde('tribut-gehalten', { volk: id, von }); continue; }
+    v.haltung = 'neutral'; v.loyalitaet = null; v.gewarnt = false; v.herr = von;
+    v.staerke = zwei(v.staerke * K.opferSchwaechung);
+    const bericht = neuerBericht(w, { art: 'unterwerfung', takt: z.zeit.takt, volk: id, herr: von, warDein: true });
+    bus.melde('tribut-verloren', { volk: id, herr: von, bericht });
+  }
+  const ziele = [];
+  for (const herr of VOLK_IDS) {
+    const h = w.voelker[herr];
+    if (h.herr !== null || h.haltung === 'tribut' || !untertanen(w, herr).length) continue;
+    const kraft = reichStaerke(w, herr);
+    for (const reichId of [herr, ...untertanen(w, herr)]) for (const n of nachbarnVon(reichId)) {
+      const v = w.voelker[n];
+      if (v && v.haltung === 'tribut' && !v.droht && kraft >= v.staerke * K.unterwerfungUeberlegen && !ziele.some(x => x[0] === n)) ziele.push([n, herr]);
+    }
+  }
+  if (!ziele.length || rnd(w) >= K.tributDrohChance) return;
+  const [id, von] = ziele[Math.floor(rnd(w) * ziele.length)];
+  w.voelker[id].droht = { von, tag: w.tag + K.tributDrohTage };
+  bus.melde('tribut-bedroht', { volk: id, von, tage: K.tributDrohTage });
+}
+
 function werdenFeindlich(z, w) {
   const K = WELT.ki, vert = verteidigung(z).wert;
   for (const id of grenzVoelker(z)) {
@@ -764,16 +842,18 @@ function werdenFeindlich(z, w) {
 
 /** Alle Völker mit dem, was der Spieler sehen darf.
     → { voelker: [ { id, name, region, ort, haltung, herr, loyalitaet, staerkeVon, staerkeBis, bekannt, angreifbar,
-                     reisetage, richtung, tribut, eigenheit, merkmale } ],
+                     reisetage, weg ('land' | 'see' | null), erreichbarGrund (null | 'braucht-hafen' | 'nicht-erreichbar'),
+                     kueste, richtung, tribut, eigenheit, merkmale } ],
         eigenes: ['rom', …Tributpflichtige], reiche: [ { herr, mitglieder: [ids, Herr zuerst] } ], spieler: { id, name, ort } }
     bekannt = eigenes Gebiet und seine Nachbarn. Im Nebel sind nur id, name, region, ort, herr (Gerüchte) und reisetage
     gefüllt, alles andere null bzw. false. */
 export function weltInfo(z) {
-  const w = welt(z), eigen = eigenesGebiet(z), grenze = grenzVoelker(z), takt = z.zeit.takt;
+  const w = welt(z), eigen = eigenesGebiet(z), takt = z.zeit.takt;
   const voelker = VOELKER.map(def => {
-    const v = w.voelker[def.id];
-    const bekannt = eigen.includes(def.id) || grenze.has(def.id);
-    const basis = { id: def.id, name: def.name, region: def.region, ort: { ...def.ort }, herr: v.herr, bekannt, reisetage: reisetage(def.id) };
+    const v = w.voelker[def.id], er = erreichbar(z, def.id);
+    const bekannt = eigen.includes(def.id) || er.ok;
+    const basis = { id: def.id, name: def.name, region: def.region, ort: { ...def.ort }, herr: v.herr, bekannt, reisetage: er.tage,
+      weg: er.weg, erreichbarGrund: er.ok ? null : er.grund, kueste: !!def.kueste };
     if (!bekannt) {
       return { ...basis, haltung: null, loyalitaet: null, staerkeVon: null, staerkeBis: null, angreifbar: false,
         richtung: null, tribut: null, eigenheit: null, merkmale: null };
@@ -781,7 +861,7 @@ export function weltInfo(z) {
     const [von, bis] = spanne(gegnerWert(w, def.id), takt < v.erkundetBis);
     return {
       ...basis, haltung: v.haltung, loyalitaet: v.haltung === 'tribut' ? Math.round(v.loyalitaet) : null,
-      staerkeVon: von, staerkeBis: bis, angreifbar: v.haltung !== 'tribut' && grenze.has(def.id),
+      staerkeVon: von, staerkeBis: bis, angreifbar: v.haltung !== 'tribut' && er.ok,
       richtung: richtungVon(def.id), tribut: { ...def.tribut }, eigenheit: def.eigenheit, merkmale: [...def.merkmale]
     };
   });
@@ -834,7 +914,7 @@ export function feldzugInfo(z) {
   const bis = f.phase === 'hin' ? f.ankunft : f.phase === 'gefecht' ? z.zeit.takt : f.heimkehr;
   return {
     ziel: f.ziel, name: volkDef(f.ziel).name, phase: f.phase, restTakte: Math.max(0, bis - z.zeit.takt),
-    ankunftTakt: f.ankunft, heimkehrTakt: f.heimkehr, reisetage: f.reisetage, trupps: { ...f.trupps },
+    ankunftTakt: f.ankunft, heimkehrTakt: f.heimkehr, reisetage: f.reisetage, weg: f.weg === 'see' ? 'see' : 'land', trupps: { ...f.trupps },
     formation: f.formation, proviant: { ...f.proviant }, reserve: { ...(f.reserve || {}) }
   };
 }
@@ -850,16 +930,17 @@ export function armeeStaerke(z, trupps) { return armeeWert(trupps).grund; }
 export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const w = welt(z), def = volkDef(volkId);
   if (!def) return nein('unbekannt');
-  if (!eigenesGebiet(z).includes(volkId) && !grenzVoelker(z).has(volkId)) return nein('nicht-angreifbar', { reisetage: reisetage(volkId) });   // im Nebel: keine Zahlen
+  const er = erreichbar(z, volkId);
+  if (!er.ok) return nein('nicht-angreifbar', { reisetage: er.tage });   // im Nebel: keine Zahlen
   const p = FORMATIONEN[formation] ? kannAngreifen(z, volkId, trupps) : nein('formation-unbekannt');
-  const tage = reisetage(volkId), n = soldatenIn(trupps);
+  const tage = er.tage, n = soldatenIn(trupps);
   const pr = proviantFuer(z, n, tage);
   const a = armeeWert(trupps, { merkmale: def.merkmale, formation, proviant: pr.faktor });
   const [von, bis] = spanne(gegnerWert(w, volkId), z.zeit.takt < w.voelker[volkId].erkundetBis);
   const F = WELT.feldzug;
   const chance = a.wert >= bis * F.chanceGut ? 'gut' : a.wert < von * F.chanceSchlecht ? 'schlecht' : 'offen';
   const aus = { ok: p.ok, eigene: a.wert, gegnerVon: von, gegnerBis: bis, chance, bonus: a.bonus,
-    proviant: { bedarf: pr.bedarf, vorhanden: pr.vorhanden, faktor: pr.faktor, winter: pr.winter }, reisetage: tage, soldaten: n };
+    proviant: { bedarf: pr.bedarf, vorhanden: pr.vorhanden, faktor: pr.faktor, winter: pr.winter }, reisetage: tage, weg: er.weg, soldaten: n };
   if (!p.ok) { aus.grund = p.grund; if (p.fehlt) aus.fehlt = p.fehlt; if (p.abForum) aus.abForum = p.abForum; }
   return aus;
 }

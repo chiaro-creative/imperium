@@ -104,6 +104,40 @@ export const VOELKER = [
     merkmale: ['reiter', 'bogen'], haltung: 'neutral' }
 ];
 
+/* Küste und Handel (KONZEPT 13.7, 13.8) – als Felder an jedes Volk gehängt:
+     kueste               true = liegt am Meer; mit einem fertigen Hafen im Dorf über See erreichbar
+     handel { bietet, sucht }   bietet = Waren, die man dort kaufen kann (typisch für das Volk, auch solche, die der
+                          Spieler erst spät selbst macht); sucht = 2–3 Waren, die das Volk dir abkauft.
+                          Jede Ware aus einem Tribut wird von mindestens einem Volk gesucht (Test handel.test.js).
+                          Preise und Tagesmengen: daten/handel.js. */
+const BINNENVOELKER = ['germanen', 'daker', 'armenier', 'skythen', 'perser', 'nabataeer'];
+const HANDELSWAREN = {
+  etrusker:   { bietet: ['weizen', 'ton', 'wein'],             sucht: ['bretter', 'eisen', 'oel'] },
+  roemer:     { bietet: ['brot', 'bretter', 'ziegel'],         sucht: ['weizen', 'waffen', 'toga'] },
+  illyrer:    { bietet: ['holz', 'fisch', 'schafe'],           sucht: ['wein', 'waffen', 'brot'] },
+  gallier:    { bietet: ['weizen', 'holz', 'eisenerz', 'schafe'], sucht: ['wein', 'oel', 'ton'] },
+  iberer:     { bietet: ['eisenerz', 'eisen', 'oliven'],       sucht: ['stoff', 'wein', 'rinder'] },
+  britannier: { bietet: ['stein', 'eisenerz', 'wolle'],        sucht: ['wein', 'oel', 'toga'] },
+  numider:    { bietet: ['pferde', 'weizen', 'oliven'],        sucht: ['waffen', 'stoff', 'holz'] },
+  thraker:    { bietet: ['wein', 'pferde', 'holz'],            sucht: ['schilde', 'eisen', 'toga'] },
+  phoenizier: { bietet: ['stoff', 'toga', 'duftoel'],          sucht: ['holz', 'golderz', 'wolle'] },
+  germanen:   { bietet: ['holz', 'rinder', 'eisenerz'],        sucht: ['wein', 'waffen', 'gold'] },
+  daker:      { bietet: ['golderz', 'eisenerz', 'holz'],       sucht: ['wein', 'oel', 'stoff'] },
+  griechen:   { bietet: ['oel', 'wein', 'quader', 'duftoel'],  sucht: ['weizen', 'holz', 'eisenerz'] },
+  nabataeer:  { bietet: ['duftoel', 'gold'],                   sucht: ['pferde', 'stoff', 'quader'] },
+  karthager:  { bietet: ['oel', 'wein', 'garum'],              sucht: ['pferde', 'quader', 'bretter'] },
+  makedonen:  { bietet: ['waffen', 'quader', 'pferde'],        sucht: ['weizen', 'bogen', 'rinder'] },
+  nubier:     { bietet: ['gold', 'golderz', 'bogen'],          sucht: ['weizen', 'stoff', 'brot'] },
+  armenier:   { bietet: ['eisenerz', 'pferde', 'kaese'],       sucht: ['oel', 'wein', 'werkzeug'] },
+  skythen:    { bietet: ['pferde', 'wolle', 'schafe'],         sucht: ['wein', 'gold', 'waffen'] },
+  aegypter:   { bietet: ['weizen', 'brot', 'stoff'],           sucht: ['holz', 'stein', 'bretter'] },
+  perser:     { bietet: ['gold', 'stoff', 'pferde', 'duftoel'], sucht: ['waffen', 'wein', 'golderz'] }
+};
+for (const v of VOELKER) {
+  v.kueste = !BINNENVOELKER.includes(v.id);
+  v.handel = HANDELSWAREN[v.id];
+}
+
 export const VOLK_IDS = VOELKER.map(v => v.id);
 
 const NACH_ID = Object.fromEntries(VOELKER.map(v => [v.id, v]));

@@ -34,6 +34,9 @@ import { aktionenHaken } from './aktionen.js';
 import { tutorialLaeuft } from './tutorial.js';
 import { tutorialHaken, tutorialErlaubt } from './tutorial-haken.js';
 import { kampfschirmOffen } from './kampfschirm.js';
+import { starteHandel, wegText, handelTeil, zielInhalt, handelSig, schliesseHandel } from './handel.js';
+import { starteSpielende } from './spielende.js';
+import { hatHafen } from '../welt/welt.js';
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -89,6 +92,8 @@ export function starteWeltschirm(uiEl) {
   aktionenHaken.push((z, g) => g.typ === 'kaserne' ? [{ symbol: 'weltkarte', text: 'Karte', tun: () => oeffne() }] : []);
 
   haengeEreignisseAn();
+  starteHandel(uiEl);          // Handelsfenster, Meldungen zu bedrohten Tributpflichtigen (ui/handel.js)
+  starteSpielende(uiEl);       // Siegbild (ui/spielende.js)
   setInterval(takt, 250);
 
   /* Prüfen: ?pruef&welt (Karte offen), &welt=etrusker (Volk gewählt), &weltmodus=angriff|berichte */
@@ -134,6 +139,7 @@ function oeffne(auswahl = null) {
 }
 
 function schliesse() {
+  schliesseHandel();
   offen = false;
   schirm.hidden = true;
   hud.classList.remove('welt-offen');
@@ -264,10 +270,11 @@ function baueLage(z, info) {
     const hin = f.phase !== 'zurueck';
     const anteil = f.phase === 'gefecht' ? 1 : Math.max(0, Math.min(1, 1 - f.restTakte / gesamt));
     marsch = hin ? { von: SPIELER.id, nach: f.ziel, anteil, eigen: true } : { von: f.ziel, nach: SPIELER.id, anteil, eigen: true };
+    marsch.weg = f.weg;
   } else if (u) {
     marsch = { von: u.von, nach: SPIELER.id, anteil: Math.max(0, Math.min(1, 1 - u.restTakte / 2400)), eigen: false };
   }
-  return { siedlungen, wege, marsch };
+  return { siedlungen, wege, marsch, hafen: hatHafen(z) };
 }
 
 /* ------------------------------------------------------------------ Zeichnen */
@@ -321,7 +328,7 @@ function takt() {
   const info = weltInfo(z);
   lage = baueLage(z, info);
   const tribut = info.voelker.filter(v => v.haltung === 'tribut' || v.herr === SPIELER.id).length;
-  setzeText(zielEl, 'Ziel: alle Völker tributpflichtig · ' + tribut + ' von ' + info.voelker.length);
+  zielInhalt(zielEl, z, tribut, info.voelker.length);
   baueTafel(z, info, u);
 }
 
@@ -333,7 +340,7 @@ function baueTafel(z, info, u) {
   const sol = soldaten(z);
   const sig = JSON.stringify([modus, gewaehlt, v && [v.haltung, v.herr, v.bekannt, v.staerkeVon, v.staerkeBis, v.angreifbar, v.loyalitaet], trupps, formation, sol,
     u && [u.von, Math.ceil(u.restTakte / 100)], f && [f.ziel, f.phase, Math.ceil(f.restTakte / 100)], berichtId, berichte(z).length, z.forum.stufe,
-    modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0]);
+    modus === 'angriff' ? Math.floor(z.lager?.brot || 0) : 0, handelSig(z), v && [v.weg, v.reisetage]]);
   if (sig === tafelSig) return;
   tafelSig = sig;
   tafel.textContent = '';
@@ -369,7 +376,7 @@ function baueTafel(z, info, u) {
 
   tafel.append(el('div', 'welt-titel', v.name), zeile('leise', v.region || ''));
   if (!v.bekannt) {
-    tafel.append(zeile('', TW('karte.nebel')), zeile('leise', marschText(v.reisetage)));
+    tafel.append(zeile('', TW('karte.nebel')), zeile('leise', wegText(v)));
     return;
   }
   const herrName = v.herr && v.herr !== SPIELER.id ? volkDef(v.herr)?.name : null;
@@ -379,7 +386,7 @@ function baueTafel(z, info, u) {
   if (herrName) marken.appendChild(el('span', 'welt-marke', TW('karte.untertan', { herr: herrName })));
   tafel.appendChild(marken);
   if (v.eigenheit) tafel.appendChild(zeile('', v.eigenheit));
-  tafel.appendChild(zeile('zahl', TW('karte.staerke', { von: rund(v.staerkeVon), bis: rund(v.staerkeBis) }) + ' · ' + marschText(v.reisetage)));
+  tafel.appendChild(zeile('zahl', TW('karte.staerke', { von: rund(v.staerkeVon), bis: rund(v.staerkeBis) }) + ' · ' + wegText(v)));
   for (const m of v.merkmale || []) {
     const z2 = zeile('merkmal', '');
     z2.append(el('b', '', TW('merkmal.' + m) + ': '), document.createTextNode(TW('merkmal.' + m + '.satz')));
@@ -399,6 +406,8 @@ function baueTafel(z, info, u) {
   } else {
     tafel.appendChild(zeile('warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
   }
+  const handel = handelTeil(z, v);
+  if (handel) tafel.appendChild(handel);
 }
 
 function marschText(tage) { return tage === 1 ? TW('karte.reisetag') : TW('karte.reisetage', { zahl: tage }); }
