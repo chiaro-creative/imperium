@@ -756,6 +756,8 @@
 /* ---------------- Weltkarte (weltschirm.js) ---------------- */
 .hud .weltschirm { position: absolute; inset: 0; z-index: 40; background: #2f5f7a; pointer-events: auto; overflow: hidden; }
 .hud .weltschirm[hidden] { display: none; }
+/* Meldungen liegen über der Weltkarte und ihren Fenstern (Geschenk 45), sonst sieht man Absagen, Bündnis und Rivale nicht */
+.hud.welt-offen .meldungen { z-index: 47; }
 .hud .welt-bild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; }
 .hud .welt-namen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .hud .welt-name {
@@ -809,7 +811,7 @@
 .hud .welt-trupp { display: flex; align-items: center; gap: 6px; }
 .hud .welt-trupp-name { flex: 1 1 auto; font-size: 14px; }
 .hud .welt-trupp-zahl { min-width: 52px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
-.hud .welt-stufe { min-width: 40px; min-height: 40px; padding: 0; font-size: 20px; }
+.hud .welt-stufe { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
 .hud .welt-formen { display: flex; flex-wrap: wrap; gap: 4px; }
 .hud .welt-form {
   flex: 1 1 78px; min-width: 0; min-height: 62px; padding: 3px 2px 2px; font-size: 12px; background: var(--stein-hell);

@@ -33,7 +33,7 @@ export function starteHandel(uiEl) {
   const hud = uiEl.querySelector('.hud') || uiEl;
   ebene = el('div', 'handel-ebene');
   hud.appendChild(ebene);
-  bus.an('tribut-bedroht', d => melde(text('meldung.tribut-bedroht', { volk: name(d.volk), von: name(d.von), tage: d.tage }), 'schlecht', { symbol: 'weltkarte' }));
+  bus.an('tribut-bedroht', d => (spiel.z && spiel.z.welt && spiel.z.welt.rivale && spiel.z.welt.rivale.volk === d.von) ? null : melde(text('meldung.tribut-bedroht', { volk: name(d.volk), von: name(d.von), tage: d.tage }), 'schlecht', { symbol: 'weltkarte' }));
   bus.an('tribut-gehalten', d => melde(text('meldung.tribut-gehalten', { volk: name(d.volk), von: name(d.von) }), 'gut', { symbol: 'weltkarte' }));
   bus.an('tribut-verloren', d => melde(text('meldung.tribut-verloren', { volk: name(d.volk), herr: name(d.herr) }), 'schlecht', { symbol: 'weltkarte' }));
   bus.an('spiel-geladen', () => schliesseHandel());

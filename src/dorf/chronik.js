@@ -172,7 +172,7 @@ const LAUSCHER = {
   /* KONZEPT 14.9 – melden andere Teile (Diplomatie, Rivale, Roden, Jahreszeiten, Dorf-Ereignisse) */
   buendnis: (z, d) => schreibe(z, 'buendnis', { volk: d.volk }),
   frieden: (z, d) => schreibe(z, 'frieden', { volk: d.volk }),
-  'rivale-tat': (z, d) => schreibe(z, 'rivale-tat', { art: d.art, volk: d.volk }),
+  'rivale-tat': (z, d) => schreibe(z, 'rivale-tat', d.rivale ? { art: d.art, volk: d.volk, rivale: d.rivale } : { art: d.art, volk: d.volk }),
   'rivale-besiegt': (z, d) => schreibe(z, 'rivale-besiegt', { volk: d.volk }),
   gerodet: (z, d) => schreibe(z, 'gerodet', { seite: d.seite, nummer: d.nummer }),
   erntefest: (z, d) => schreibe(z, 'erntefest', { jahr: d.jahr }),

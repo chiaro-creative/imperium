@@ -16,7 +16,7 @@ export const TEXTE_DIPLOMATIE = {
   'gunst.balken-frieden': 'Gunst {gunst} von {schwelle} · Frieden ab {frieden}',
   'gunst.sinkt': 'Sinkt jeden Morgen um {zahl}.',
   'gunst.knopf': 'Geschenk',
-  'gunst.knopf-heute': 'Heute schon beschenkt',
+  'gunst.knopf-heute': 'Morgen wieder',
   'haltung.verbuendet': 'verbündet',
 
   /* ---------- Bündnis ---------- */
@@ -34,7 +34,7 @@ export const TEXTE_DIPLOMATIE = {
   'buendnis.grund.schon-tribut': 'Sie zahlen dir schon Tribut.',
   'buendnis.grund.verbuendet': 'Ihr seid schon verbündet.',
   'buendnis.grund.unbekannt': 'Das geht gerade nicht.',
-  'buendnis.geschlossen': 'Bündnis mit den {volk}! Sie zahlen dir ab jetzt Tribut.',
+  'buendnis.geschlossen': 'Bündnis mit den {volkDat}! Sie zahlen dir ab jetzt Tribut.',
   'buendnis.und': ' und ',
 
   /* ---------- Geschenk-Fenster ---------- */
@@ -70,6 +70,9 @@ export const TEXTE_DIPLOMATIE = {
   'rivale.kopf': 'Rivale: {name} · {zahl}',
   'rivale.kopf-besiegt': 'Rivale {name} besiegt',
   'rivale.ein-volk': '1 Volk',
+  'rivale.kein-volk': 'noch allein',
+  'rivale.frist-1': 'Morgen entscheidet es sich – nur ihre Treue zu dir hält sie.',
+  'rivale.frist': 'In {tage} Tagen entscheidet es sich – nur ihre Treue zu dir hält sie.',
   'rivale.voelker': '{zahl} Völker',
   'rivale.tafel-titel': 'Dein Rivale',
   'rivale.tafel-name': '{name} {beiname}, an der Spitze der {volk}',

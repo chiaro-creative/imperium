@@ -11,6 +11,7 @@ import { spiel } from '../kern/aktuell.js';
 import { PAL } from '../grafik/palette.js';
 import { ZEIT } from '../daten/zeit.js';
 import { volkDef } from '../daten/voelker.js';
+import { ANFUEHRER } from '../daten/diplomatie.js';
 import { text, hatText } from '../texte.js';
 import { eintraege, jahre, GEWICHT, namenAus } from '../dorf/chronik.js';
 import { vollerName } from '../dorf/veteranen.js';
@@ -98,6 +99,9 @@ function gefallenTeil(w) {
   return '';
 }
 
+/* Der Rivale beim Namen seines Anführers; alte Einträge ohne das Feld: „Der Rivale“. */
+const rivaleName = id => (id && ANFUEHRER[id] && ANFUEHRER[id].name) || text('chronik.der-rivale');
+
 /** Der Satz zu einem Eintrag der Chronik. */
 export function eintragText(e) {
   const w = e && e.werte || {};
@@ -122,8 +126,8 @@ export function eintragText(e) {
     }
     case 'buendnis': return text('chronik.buendnis', werte);
     case 'frieden': return text('chronik.frieden', werte);
-    case 'rivale-tat': return text(hatText('chronik.rivale-tat.' + w.art) ? 'chronik.rivale-tat.' + w.art : 'chronik.rivale-tat', werte);
-    case 'rivale-besiegt': return text('chronik.rivale-besiegt', werte);
+    case 'rivale-tat': return text(hatText('chronik.rivale-tat.' + w.art) ? 'chronik.rivale-tat.' + w.art : 'chronik.rivale-tat', { ...werte, wer: rivaleName(w.rivale) });
+    case 'rivale-besiegt': return text('chronik.rivale-besiegt', { ...werte, wer: rivaleName(w.volk) });
     case 'gerodet': {
       const s = SEITE[String(w.seite ?? '').toLowerCase()];
       return s ? text('chronik.gerodet', { seite: text('chronik.seite.' + s) }) : text('chronik.gerodet-ohne');

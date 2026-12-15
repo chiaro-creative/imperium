@@ -76,6 +76,7 @@ export const TEXTE_KAMPFBILD = {
   'ueberfall.kosten-haeuser': 'In die Häuser: Niemand ist mehr gestorben, aber du hast verloren.',
   'ueberfall.heim': 'Zurück ins Dorf',
   'ueberfall.weitere': ' und {zahl} weitere Waren',
+  'ueberfall.weitere-1': ' und 1 weitere Ware',
 
   /* Gründe und Ereignisse, die von vorhandenen Stellen über ihren Vorsatz gelesen werden */
   'ereignis.miliz-kommt': 'Die Leute aus dem Dorf kommen an die Mauer.',

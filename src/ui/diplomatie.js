@@ -19,6 +19,7 @@ import { bus } from '../kern/bus.js';
 import { text } from '../texte.js';
 import { volkDef } from '../daten/voelker.js';
 import { DIPLOMATIE } from '../daten/diplomatie.js';
+import { WELT } from '../daten/welt.js';
 import {
   diplomatieInfo, geschenkListe, kannSchenken, schenke, bieteBuendnis, mengeFuer, gunst as gunstVon, istVerbuendet, stand as diploStand
 } from '../welt/diplomatie.js';
@@ -41,6 +42,8 @@ function namenListe(ids) {
   return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + text('buendnis.und') + n[n.length - 1];
 }
 
+const dativ = n => (String(n).endsWith('n') ? String(n) : n + 'n');
+
 function anfuehrerName(volkId) {
   const r = rivaleInfo(spiel.z);
   return r.volk === volkId ? r.anfuehrer.name : name(volkId);
@@ -51,13 +54,14 @@ export function starteDiplomatie(uiEl) {
   const hud = uiEl.querySelector('.hud') || uiEl;
   ebene = el('div', 'diplo-ebene');
   hud.appendChild(ebene);
-  bus.an('buendnis', d => { melde(text('buendnis.geschlossen', { volk: name(d.volk) }), 'gut', { symbol: 'weltkarte' }); spiele('sieg'); });
+  bus.an('buendnis', d => { melde(text('buendnis.geschlossen', { volk: name(d.volk), volkDat: dativ(name(d.volk)) }), 'gut', { symbol: 'weltkarte' }); spiele('sieg'); });
   bus.an('frieden', d => melde(text('gunst.frieden', { volk: name(d.volk) }), 'gut', { symbol: 'weltkarte' }));
   bus.an('rivale-tat', d => {
     if (!d.spricht || !spiel.z) return;
     const a = anfuehrerName(d.rivale);
     const k = d.art === 'unterwirft' ? (text('rivale.sagt.unterwirft-' + d.anzahl) !== 'rivale.sagt.unterwirft-' + d.anzahl ? 'rivale.sagt.unterwirft-' + d.anzahl : 'rivale.sagt.unterwirft') : 'rivale.sagt.' + d.art;
-    melde(text(k, { anfuehrer: a, volk: name(d.volk), zahl: d.anzahl || 0 }), d.art === 'unterwirft' ? 'info' : 'schlecht', { symbol: 'weltkarte' });
+    const frist = d.art === 'droht' ? ' ' + text(WELT.ki.tributDrohTage === 1 ? 'rivale.frist-1' : 'rivale.frist', { tage: WELT.ki.tributDrohTage }) : '';
+    melde(text(k, { anfuehrer: a, volk: name(d.volk), zahl: d.anzahl || 0 }) + frist, d.art === 'unterwirft' ? 'info' : 'schlecht', { symbol: 'weltkarte' });
   });
   bus.an('rivale-besiegt', d => {
     const a = anfuehrerName(d.volk), n = (d.befreit || []).length;
@@ -168,7 +172,8 @@ export function gunstTeil(z, v, nachher = () => {}) {
   reihe.append(geschenk, bund);
   teil.appendChild(reihe);
   teil.appendChild(el('p', 'welt-zeile ' + (i.buendnis.ok ? 'gut' : 'leise') + ' gunst-grund', i.buendnis.ok ? text('buendnis.satz') : buendnisGrund(i)));
-  if (!i.schenken.ok && i.schenken.grund !== 'schon-heute' && i.schenken.grund !== 'gunst-voll') {
+  if (!i.schenken.ok && i.schenken.grund !== 'schon-heute' && i.schenken.grund !== 'gunst-voll'
+    && !(!i.buendnis.ok && i.buendnis.grund === i.schenken.grund && i.schenken.grund === 'zugefroren')) {
     teil.appendChild(el('p', 'welt-zeile leise', schenkGrund(i.schenken)));
   }
   return teil;
@@ -196,7 +201,8 @@ export function rivaleKopf(knopfEl, z) {
     bild.setAttribute('aria-hidden', 'true');
     knopfEl.append(bild, el('span', 'rivale-text'));
   }
-  const zahl = r.voelker === 1 ? text('rivale.ein-volk') : text('rivale.voelker', { zahl: r.voelker });
+  const unter = Math.max(0, r.voelker - 1);            // ohne seine Hauptstadt – so viele nennt auch die Tafel
+  const zahl = unter === 0 ? text('rivale.kein-volk') : unter === 1 ? text('rivale.ein-volk') : text('rivale.voelker', { zahl: unter });
   setzeText(knopfEl.lastChild, r.besiegt ? text('rivale.kopf-besiegt', { name: r.anfuehrer.name }) : text('rivale.kopf', { name: r.anfuehrer.name, zahl }));
   setzeKlasse(knopfEl, 'besiegt', r.besiegt);
   return r;
@@ -342,7 +348,9 @@ function aktualisiere() {
   let vorschau = 0;
   for (const zl of offen.zeilen) {
     const r = liste.find(x => x.ware === zl.ware);
-    const bestand = r ? r.bestand : 0, n = offen.mengen[zl.ware] || 0;
+    const bestand = r ? r.bestand : 0;
+    let n = offen.mengen[zl.ware] || 0;
+    if (n > bestand) n = offen.mengen[zl.ware] = Math.max(0, Math.floor(bestand));
     setzeText(zl.menge, String(n));
     const p = n > 0 ? kannSchenken(z, offen.volk, zl.ware, n) : null;
     const knapp = p && !p.ok && p.grund === 'zu-wenig' ? ' · ' + text('gunst.zeile-zu-wenig', { zahl: p.preis ?? 1 }) : '';   // Absage mit Grund
@@ -352,7 +360,7 @@ function aktualisiere() {
     setzeKlasse(zl.weniger, 'aus', n <= 0);
     setzeKlasse(zl.mehr, 'aus', n >= bestand);
     setzeKlasse(zl.zeile, 'gewaehlt', offen.gewaehlt === zl.ware);
-    if (p && p.ok && (offen.gewaehlt === zl.ware || (!offen.gewaehlt && zl.ware === 'muenzen'))) vorschau = p.plus;
+    if (p && p.ok && (offen.gewaehlt ? offen.gewaehlt === zl.ware : p.plus > vorschau)) vorschau = p.plus;
   }
   setzeText(offen.zahl, text(i.feindlich ? 'gunst.balken-frieden' : 'gunst.balken', { gunst: i.gunst, schwelle: i.schwelle, frieden: i.friedenAb }));
   offen.balken.setze(i.gunst, ziel, i.schenken.ok ? vorschau : 0);

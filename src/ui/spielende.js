@@ -15,6 +15,7 @@ import { kampfschirmOffen } from './kampfschirm.js';
 import { spiele } from '../ton/ton.js';
 import { setzeUi } from './uizustand.js';
 import { chronikVonVorn } from './fenster-chronik.js';
+import { schliesseWeltschirm } from './weltschirm.js';
 
 const BB = 200, BH = 112;           // Bild in Pixeln (wird ganzzahlig vergrößert)
 const STRASSE_Y = 78;               // Fußlinie des Zugs
@@ -62,7 +63,7 @@ export function zeigeSiegbild() {
     zahlen.appendChild(z2);
   }
   const weiter = knopf('knopf-haupt sieg-weiter', text('sieg.weiter'), null, schliesse);
-  const chronik = knopf('sieg-chronik', text('chronik.lesen'), 'auftraege', () => { schliesse(); chronikVonVorn(); setzeUi({ menue: 'chronik' }); });
+  const chronik = knopf('sieg-chronik', text('chronik.lesen'), 'auftraege', () => { schliesse(); schliesseWeltschirm(); chronikVonVorn(); setzeUi({ menue: 'chronik' }); });
   seite.append(zahlen, el('p', 'sieg-hinweis', text('sieg.hinweis')), weiter, chronik);
   karte.append(leinwand, seite);
   schirm.appendChild(karte);

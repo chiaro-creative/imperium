@@ -616,7 +616,7 @@ function zeigeUeberfallErgebnis() {
   if (b.gepluendert && Object.keys(b.gepluendert).length) {
     /* höchstens fünf Waren (die größten Mengen), der Rest als Zahl – sonst wird die Karte zu lang */
     const liste = Object.entries(b.gepluendert).sort((a, c) => c[1] - a[1]);
-    const waren = warenText(Object.fromEntries(liste.slice(0, 5))) + (liste.length > 5 ? T('ueberfall.weitere', { zahl: liste.length - 5 }) : '');
+    const waren = warenText(Object.fromEntries(liste.slice(0, 5))) + (liste.length > 6 ? T('ueberfall.weitere', { zahl: liste.length - 5 }) : liste.length === 6 ? T('ueberfall.weitere-1') : '');
     karte.append(el('p', 'kampf-zeile schlecht', TW('bericht.gepluendert', { waren })));
   }
   if (b.beschaedigt && b.beschaedigt.length) karte.append(el('p', 'kampf-zeile schlecht', T('ueberfall.beschaedigt', { liste: gebaeudeListe(b.beschaedigt) })));

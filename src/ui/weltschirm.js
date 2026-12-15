@@ -43,6 +43,7 @@ import { WELT } from '../daten/welt.js';
 import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
 import { starteDiplomatie, gunstTeil, gunstSig, haltungText, rivaleKopf, rivaleSig, rivaleTeil, schliesseGeschenk } from './diplomatie.js';
 import { rivaleInfo } from '../welt/rivale.js';
+import { istVerbuendet } from '../welt/diplomatie.js';
 import { istWinter } from '../welt/winter.js';                         // Jahreszeiten (KONZEPT 14.8)
 
 
@@ -164,6 +165,8 @@ function schliesse() {
 }
 
 export function weltschirmOffen() { return offen; }
+/** Die Karte von außen schließen (Siegbild → Chronik lesen). */
+export function schliesseWeltschirm() { if (offen) schliesse(); }
 
 /* ------------------------------------------------------------------ Ansicht */
 
@@ -438,7 +441,9 @@ function baueTafel(z, info, u) {
       tafel.appendChild(reihe);
     }
   } else {
-    tafel.appendChild(zeile(p.grund === 'schon-tribut' ? 'leise' : 'warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
+    if (!(p.grund === 'schon-tribut' && istVerbuendet(z, v.id))) {      // Verbündete: das sagt schon der Satz „Ihr seid verbündet“
+      tafel.appendChild(zeile(p.grund === 'schon-tribut' ? 'leise' : 'warn', TW('grund.' + p.grund, { abForum: p.abForum ?? 2 })));
+    }
   }
   /* Späher: Knopf mit Preis und Dauer, unterwegs die Rückkehr, danach wie lange erkundet (ui/planer.js) */
   const spaeher = spaeherTeil(z, v, 'welt-breit');
@@ -452,7 +457,7 @@ function baueTafel(z, info, u) {
   if (handel) tafel.appendChild(handel);
 }
 
-function marschText(tage) { return tage === 1 ? TW('karte.reisetag') : TW('karte.reisetage', { zahl: String(tage).replace('.5', 'Â½') }); }   // halbe Tage: See, Winter
+function marschText(tage) { return tage === 1 ? TW('karte.reisetag') : TW('karte.reisetage', { zahl: String(tage).replace('.5', '\u00BD') }); }   // halbe Tage: See, Winter
 
 function rund(n) { return Math.round(n || 0); }
 
