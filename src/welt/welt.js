@@ -60,6 +60,9 @@ const zahl = v => typeof v === 'number' && Number.isFinite(v);
 const zwei = w => Math.round(w * 100) / 100;
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 const HALTUNGEN = ['feindlich', 'neutral', 'tribut'];
+/* Nur eigene Schlüssel: 'constructor' oder 'toString' sind keine Einheit und keine Formation (Prüfung 15.12.) */
+const istEinheit = id => Object.prototype.hasOwnProperty.call(EINHEITEN, id);
+const istFormation = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(FORMATIONEN, id);
 
 /* ================================================================== Zustand anlegen und nachrüsten */
 
@@ -162,13 +165,13 @@ export function richteWeltEin(z) {
     else {
       f.leute = f.leute.filter(e => obj(e) && zahl(e.id));
       if (!obj(f.trupps)) f.trupps = zaehleLeute(f.leute);
-      if (!FORMATIONEN[f.formation]) f.formation = 'linie';
+      if (!istFormation(f.formation)) f.formation = 'linie';
       if (!zahl(f.ankunft)) f.ankunft = z.zeit.takt;
       if (f.phase === 'zurueck' && !zahl(f.heimkehr)) f.heimkehr = z.zeit.takt;
       if (!obj(f.proviant)) f.proviant = { bedarf: 0, mit: 0, faktor: 1 };
       if (f.weg !== 'see') f.weg = 'land';
       f.reserve = reserveAus(f.trupps, soldatenIn(obj(f.reserve) ? f.reserve : {}));
-      if (!gruppenPassen(f)) f.gruppen = alteGruppen(f.trupps, f.reserve, f.formation, zugewandteSeite(f.ziel));
+      if (!gruppenPassen(f, f.phase !== 'zurueck')) f.gruppen = alteGruppen(f.trupps, f.reserve, f.formation, zugewandteSeite(f.ziel));
       if (!obj(f.wissen)) f.wissen = { erkundet: false, seiten: { n: null, o: null, s: null, w: null } };
       if (f.phase === 'gefecht' && !zahl(f.kampfSaat)) f.kampfSaat = (w.saat ^ z.zeit.takt) | 0;
     }
@@ -630,7 +633,7 @@ export function kannAngreifen(z, volkId, trupps) {
   if (trupps === undefined) return { ok: true };
   if (!obj(trupps)) return nein('keine-truppen');
   for (const id in trupps) {
-    if (!EINHEITEN[id] || !(typeof trupps[id] === 'number' && trupps[id] >= 0)) return nein('unbekannt');
+    if (!istEinheit(id) || !(typeof trupps[id] === 'number' && trupps[id] >= 0)) return nein('unbekannt');
   }
   if (soldatenIn(trupps) === 0) return nein('keine-truppen');
   const da = soldaten(z), fehlt = {};
@@ -667,17 +670,18 @@ function alteGruppen(trupps, reserve, formation, seite) {
   return g;
 }
 
-/* Passen die gespeicherten Gruppen zu den Truppen des Feldzugs? */
-function gruppenPassen(f) {
+/* Passen die gespeicherten Gruppen zu den Truppen des Feldzugs? Auf dem Rückweg (vergleiche = false) nur, ob sie
+   gültig sind: Nach dem Kampf zählen trupps die Überlebenden, die Gruppen bleiben, wie sie losgezogen sind. */
+function gruppenPassen(f, vergleiche = true) {
   if (!obj(f.gruppen)) return false;
   let alle = {};
   for (const n in f.gruppen) {
     const g = f.gruppen[n];
-    if (!GRUPPEN.includes(n) || !obj(g) || !obj(g.trupps) || !FORMATIONEN[g.formation] || !SEITEN.includes(g.seite)) return false;
-    for (const id in g.trupps) if (!EINHEITEN[id] || !(Number.isInteger(g.trupps[id]) && g.trupps[id] > 0)) return false;
+    if (!GRUPPEN.includes(n) || !obj(g) || !obj(g.trupps) || !istFormation(g.formation) || !SEITEN.includes(g.seite)) return false;
+    for (const id in g.trupps) if (!istEinheit(id) || !(Number.isInteger(g.trupps[id]) && g.trupps[id] > 0)) return false;
     alle = plus(alle, g.trupps);
   }
-  return gleich(alle, f.trupps) && gleich(f.gruppen.reserve?.trupps || {}, f.reserve || {});
+  return !vergleiche || (gleich(alle, f.trupps) && gleich(f.gruppen.reserve?.trupps || {}, f.reserve || {}));
 }
 
 /* Bringt einen Angriffsplan in die Form { gruppen: { name: { trupps, formation, seite } } } – neue Form oder alte
@@ -693,11 +697,11 @@ function planAus(ziel, plan) {
       if (g == null) continue;
       if (!obj(g) || !obj(g.trupps)) return nein('keine-truppen');
       const formation = g.formation ?? 'linie', seite = g.seite ?? zugewandteSeite(ziel);
-      if (!FORMATIONEN[formation]) return nein('formation-unbekannt');
+      if (!istFormation(formation)) return nein('formation-unbekannt');
       if (!SEITEN.includes(seite)) return nein('seite-unbekannt');
       const t = {};
       for (const id in g.trupps) {
-        if (!EINHEITEN[id] || !(typeof g.trupps[id] === 'number' && g.trupps[id] >= 0)) return nein('unbekannt');
+        if (!istEinheit(id) || !(typeof g.trupps[id] === 'number' && g.trupps[id] >= 0)) return nein('unbekannt');
         const k = Math.floor(g.trupps[id]);
         if (k > 0) t[id] = k;
       }
@@ -710,11 +714,11 @@ function planAus(ziel, plan) {
     return { ok: true, gruppen, trupps: alle, formation: (gruppen.haupt || gruppen.vorhut).formation };
   }
   const formation = plan.formation ?? 'linie';
-  if (!FORMATIONEN[formation]) return nein('formation-unbekannt');
+  if (!istFormation(formation)) return nein('formation-unbekannt');
   if (!obj(plan.trupps)) return nein('keine-truppen');
   const t = {};
   for (const id in plan.trupps) {
-    if (!EINHEITEN[id] || !(typeof plan.trupps[id] === 'number' && plan.trupps[id] >= 0)) return nein('unbekannt');
+    if (!istEinheit(id) || !(typeof plan.trupps[id] === 'number' && plan.trupps[id] >= 0)) return nein('unbekannt');
     const k = Math.floor(plan.trupps[id]);
     if (k > 0) t[id] = k;
   }

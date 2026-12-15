@@ -365,7 +365,7 @@ function abgleich(z, d, takt) {
   /* Einwohner: Arbeitsplatz und Haus müssen noch stehen. */
   let freie = null, heimlos = false;
   for (const e of z.einwohner) {
-    if (e.bis === undefined) richteEin(z, e, takt);
+    if (e.bis === undefined || !Number.isFinite(e.versatz)) richteEin(z, e, takt);   // ohne versatz: Späher, der vor seinem ersten Takt losging (sonst NaN)
     if (e.rolle === 'arbeiter') {
       const g = d.nachId.get(e.arbeit);
       if (!g || !g.arbeiter.includes(e.id)) macheFrei(e);
