@@ -45,6 +45,7 @@ import {
 } from '../grafik/kampfszene.js';
 import { el, knopf, setzeText, setzeKlasse } from './dom.js';
 import { warenText } from './format.js';
+import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
 
 const TW = textWelt;
 const RUNDE_S = 10;          // Sekunden je Runde
@@ -362,8 +363,9 @@ function zeigeErgebnis() {
   karte.className = 'kampf-karte ergebnis ' + K.ausgang;
   karte.append(el('div', 'kampf-titel', TW('kampf.' + K.ausgang)));
   karte.append(el('p', 'kampf-zeile', TW('kampf.' + K.ausgang + '-satz', { volk: L.name })));
-  const tote = b.verluste || {};
-  karte.append(el('p', 'kampf-zeile', soldatenIn(tote) ? TW('kampf.gefallen', { text: truppenText(tote) }) : TW('kampf.niemand-gefallen')));
+  const tote = b.verluste || {}, namentlich = gefallenSatz(b.gefallene);         // Veteranen beim Namen (KONZEPT 14.5)
+  karte.append(el('p', 'kampf-zeile', namentlich ? T('veteranen.kampf-gefallen', { satz: namentlich }) : soldatenIn(tote) ? TW('kampf.gefallen', { text: truppenText(tote) }) : TW('kampf.niemand-gefallen')));
+  for (const satz of befoerdertSaetze(b.befoerdert)) karte.append(el('p', 'kampf-zeile befoerdert', satz));
   const gruppen = Object.keys(b.gruppen || {}).filter(n => NAMEN.includes(n));
   if (gruppen.length > 1 && soldatenIn(tote)) {
     const liste = NAMEN.filter(n => b.gruppen[n]).map(n => TW('kampfbild.gruppe-tote', { gruppe: TW('gruppe.' + n), zahl: soldatenIn(b.gruppen[n].verluste || {}) })).join(' · ');
@@ -607,8 +609,9 @@ function zeigeUeberfallErgebnis() {
   karte.append(el('div', 'kampf-titel', T(b.sieg ? 'ueberfall.gehalten' : 'ueberfall.gepluendert')));
   const satz = b.sieg ? 'ueberfall.gehalten-satz' : K.ausgang === 'haeuser' ? 'ueberfall.haeuser-satz' : 'ueberfall.gepluendert-satz';
   karte.append(el('p', 'kampf-zeile', T(satz, { volk: L.name })));
-  const tote = b.verluste || {};
-  karte.append(el('p', 'kampf-zeile', soldatenIn(tote) ? T('ueberfall.gefallen', { text: truppenText(tote) }) : T('ueberfall.niemand-gefallen')));
+  const tote = b.verluste || {}, namentlich = gefallenSatz(b.gefallene);         // Veteranen beim Namen (KONZEPT 14.5)
+  karte.append(el('p', 'kampf-zeile', namentlich ? T('veteranen.ueberfall-gefallen', { satz: namentlich }) : soldatenIn(tote) ? T('ueberfall.gefallen', { text: truppenText(tote) }) : T('ueberfall.niemand-gefallen')));
+  for (const satz of befoerdertSaetze(b.befoerdert)) karte.append(el('p', 'kampf-zeile befoerdert', satz));
   if (b.toteEinwohner && b.toteEinwohner.length) karte.append(el('p', 'kampf-zeile schlecht', T('ueberfall.einwohner-gefallen', { namen: b.toteEinwohner.join(', ') })));
   if (b.gepluendert && Object.keys(b.gepluendert).length) {
     /* höchstens fünf Waren (die größten Mengen), der Rest als Zahl – sonst wird die Karte zu lang */

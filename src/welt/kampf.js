@@ -81,15 +81,16 @@ export function mauerAufgehoben(trupps) {
         bonus (mittlerer Zuschlag), soldaten (Einheiten), leute (Einwohner), mauerAuf (0 … 1, siehe mauerAufgehoben) }
     optionen: { merkmale = [], formation = 'linie', proviant = 1 (Faktor), seite = 1 (Verteidigungsfaktor der Seite,
                 teilt den Wert), front = 1 (Faktor aus zwei Fronten), zangeSoldaten (Zahl für die Zangen-Regel, sonst
-                die eigenen) } */
-export function armeeWert(trupps, { merkmale = [], formation = 'linie', proviant = 1, seite = 1, front = 1, zangeSoldaten } = {}) {
+                die eigenen),
+                erfahrung = { einheit: Faktor } (Veteranen, dorf/veteranen.js; fehlt = 1) } */
+export function armeeWert(trupps, { merkmale = [], formation = 'linie', proviant = 1, seite = 1, front = 1, zangeSoldaten, erfahrung = null } = {}) {
   const soldaten = soldatenIn(trupps);
   const fb = formationsBonus(formation, merkmale, zangeSoldaten ?? soldaten);
   let grund = 0, wert = 0;
   for (const id in trupps || {}) {
     const def = EINHEITEN[id], n = Math.floor(trupps[id]);
     if (!def || !(n > 0)) continue;
-    const roh = n * (def.angriff || 0);
+    const roh = n * (def.angriff || 0) * erfahrungsFaktor(erfahrung, id);
     grund += roh;
     wert += roh * (1 + begrenze(fb + bonusGegen(def.gegen, merkmale), WELT.feldzug.bonusSpanne));
   }
@@ -102,14 +103,21 @@ export function armeeWert(trupps, { merkmale = [], formation = 'linie', proviant
     leute: leuteIn(trupps), mauerAuf: Math.round(mauerAuf * 100) / 100 };
 }
 
+/** Stärke-Faktor der Veteranen für eine Einheit (KONZEPT 14.5): erfahrung[einheit], sonst 1. */
+export function erfahrungsFaktor(erfahrung, id) {
+  const f = erfahrung ? erfahrung[id] : null;
+  return typeof f === 'number' && f > 0 && Number.isFinite(f) ? f : 1;
+}
+
 /** Die Werte der Gruppen eines Angriffs (reine Rechnung, auch für die Vorschau).
     plan = { gruppen: { vorhut?, haupt, reserve? } mit je { trupps, formation, seite }, merkmale, proviant (Faktor),
-             seiten: { n, o, s, w } (Verteidigungsfaktor je Seite; fehlt oder null je Seite = 1) }
+             seiten: { n, o, s, w } (Verteidigungsfaktor je Seite; fehlt oder null je Seite = 1),
+             erfahrung: { einheit: Faktor } (Veteranen, für alle Gruppen gleich; fehlt = 1) }
     → { gruppen: { name: { wert, grund, soldaten, leute, formation, seite, seitenFaktor, front: 'zwei' | 'aufgerieben' | null,
                            bonus, mauerAuf, trupps } }, zweiFronten (bool), eigene (Vorhut + Hauptheer), reserve, gesamt }
     Ohne Vorhut und mit der Reserve in gleicher Formation an gleicher Seite wird wie früher die ganze Armee auf einmal
     gerechnet und nach Angriffswerten geteilt (gleiche Zahlen wie vor den Gruppen). */
-export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten = null } = {}) {
+export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten = null, erfahrung = null } = {}) {
   const G = WELT.gruppen;
   const faktor = s => { const f = seiten ? seiten[s] : null; return typeof f === 'number' && f > 0 ? f : 1; };
   const aus = { gruppen: {}, zweiFronten: false, eigene: 0, reserve: 0, gesamt: 0 };
@@ -135,14 +143,14 @@ export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten
   if (!v && h && (!r || (r.formation === h.formation && r.seite === h.seite))) {
     /* wie früher: alles auf einmal, die Reserve ist der Anteil ihrer Angriffswerte */
     const alle = r ? summe(h.trupps, r.trupps) : sauber(h.trupps);
-    const ganz = armeeWert(alle, { merkmale, formation: h.formation, proviant, seite: faktor(h.seite) });
-    const anteil = r && ganz.grund > 0 ? armeeWert(r.trupps).grund / ganz.grund : 0;
-    eintrag('haupt', h, { ...armeeWert(h.trupps, { merkmale, formation: h.formation, proviant, seite: faktor(h.seite), zangeSoldaten: ganz.soldaten }), wert: ganz.wert * (1 - anteil) });
-    if (r) eintrag('reserve', r, { ...armeeWert(r.trupps, { merkmale, formation: r.formation, proviant, seite: faktor(r.seite), zangeSoldaten: ganz.soldaten }), wert: ganz.wert * anteil });
+    const ganz = armeeWert(alle, { erfahrung, merkmale, formation: h.formation, proviant, seite: faktor(h.seite) });
+    const anteil = r && ganz.grund > 0 ? armeeWert(r.trupps, { erfahrung }).grund / ganz.grund : 0;
+    eintrag('haupt', h, { ...armeeWert(h.trupps, { erfahrung, merkmale, formation: h.formation, proviant, seite: faktor(h.seite), zangeSoldaten: ganz.soldaten }), wert: ganz.wert * (1 - anteil) });
+    if (r) eintrag('reserve', r, { ...armeeWert(r.trupps, { erfahrung, merkmale, formation: r.formation, proviant, seite: faktor(r.seite), zangeSoldaten: ganz.soldaten }), wert: ganz.wert * anteil });
   } else {
-    if (v) eintrag('vorhut', v, armeeWert(v.trupps, { merkmale, formation: v.formation, proviant, seite: faktor(v.seite), front: front.vorhut }));
-    if (h) eintrag('haupt', h, armeeWert(h.trupps, { merkmale, formation: h.formation, proviant, seite: faktor(h.seite), front: front.haupt }));
-    if (r) eintrag('reserve', r, armeeWert(r.trupps, { merkmale, formation: r.formation, proviant, seite: faktor(r.seite) }));
+    if (v) eintrag('vorhut', v, armeeWert(v.trupps, { erfahrung, merkmale, formation: v.formation, proviant, seite: faktor(v.seite), front: front.vorhut }));
+    if (h) eintrag('haupt', h, armeeWert(h.trupps, { erfahrung, merkmale, formation: h.formation, proviant, seite: faktor(h.seite), front: front.haupt }));
+    if (r) eintrag('reserve', r, armeeWert(r.trupps, { erfahrung, merkmale, formation: r.formation, proviant, seite: faktor(r.seite) }));
   }
   for (const n in aus.gruppen) {
     if (n === 'reserve') aus.reserve += aus.gruppen[n].wert; else aus.eigene += aus.gruppen[n].wert;

@@ -25,6 +25,7 @@ import { hafenVon, hatHafen } from '../dorf/hafen.js';
 import { hatMarkt, handelInfo } from '../welt/handel.js';
 import { weltInfo, ueberfallInfo } from '../welt/welt.js';
 import { warenName, warenNamenText } from './format.js';
+import { VETERANEN, rangVon, kaempfeVon, anzeigeName } from '../dorf/veteranen.js';
 
 /* Pausen in echten Millisekunden */
 export const HINWEIS_PAUSE = {
@@ -142,6 +143,19 @@ export const HINWEISE = [
     ]
   },
   {
+    /* Veteranen (KONZEPT 14.5): beim ersten Veteranen im Dorf */
+    id: 'veteran',
+    wann: z => !!ersterVeteran(z),
+    zeilen: z => {
+      const e = ersterVeteran(z);
+      return [
+        { schluessel: 'hinweis.veteran-1', werte: { name: e.name || '', zahl: kaempfeVon(e), voll: anzeigeName(e), prozent: prozent(VETERANEN.veteranBonus) } },
+        { schluessel: 'hinweis.veteran-2', werte: { ab: VETERANEN.erfahrenAb, prozent: prozent(VETERANEN.erfahrenBonus) } },
+        { schluessel: 'hinweis.veteran-3', zeigeAuf: '.leiste-knopf[data-id="menue"]' }
+      ];
+    }
+  },
+  {
     id: 'triumphbogen',
     wann: z => !!GEBAEUDE.triumphbogen && z.forum.stufe >= GEBAEUDE.triumphbogen.abForum && !zahl(z, 'triumphbogen'),
     zeilen: () => [
@@ -197,6 +211,15 @@ export function forumSpanne(z) {
   const bis = z.forum.stufe, gezeigt = z.statistik?.bedienung?.forumGezeigt;
   const von = Number.isInteger(gezeigt) && gezeigt < bis ? Math.max(2, gezeigt + 1) : bis;
   return { von, bis };
+}
+
+/** Der Veteran mit den meisten Kämpfen, der gerade als Soldat im Dorf ist, oder null. */
+export function ersterVeteran(z) {
+  let best = null;
+  for (const e of z.einwohner || []) {
+    if (e && e.rolle === 'soldat' && !e.fort && rangVon(e) === 'veteran' && (!best || kaempfeVon(e) > kaempfeVon(best))) best = e;
+  }
+  return best;
 }
 
 /** Das erste Volk, mit dem man jetzt handeln könnte (bekannt, erreichbar, nicht feindlich). → { id, name } | null */

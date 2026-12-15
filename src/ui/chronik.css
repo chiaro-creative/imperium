@@ -1,0 +1,47 @@
+/* Chronik (ui/fenster-chronik.js) und Rangzeichen der Veteranen. Farben aus stil.css: Pergament, 2 px dunkler Rand,
+   harte Schatten, keine Verläufe, kein Glanz, keine runden Ecken, Überschriften nicht fett. */
+
+/* Das Fenster ist breiter als die anderen: ein aufgeschlagenes Buch */
+.hud .fenster-chronik { width: 100%; max-width: min(720px, calc(100% - 16px)); }
+.hud .fenster-chronik .fenster-inhalt { padding: 6px 8px 10px; }
+
+.hud .chronik-buch { display: flex; flex-direction: column; gap: 6px; }
+.hud .chronik-kopf { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.hud .knopf.chronik-blaettern { min-width: 52px; min-height: 44px; font-size: 22px; line-height: 1; padding: 0 10px; }
+.hud .knopf.chronik-blaettern.aus { opacity: 0.4; }
+.hud .chronik-jahr { min-width: 96px; text-align: center; font-size: 18px; font-weight: 400; }
+
+/* Zwei Seiten mit dem Falz in der Mitte */
+.hud .chronik-seiten {
+  column-count: 2; column-gap: 26px;
+  column-rule: 2px solid var(--perg-schatten);
+  background: var(--perg-hell);
+  border: var(--rand); box-shadow: var(--schatten);
+  padding: 8px 12px 10px;
+}
+@media (max-width: 560px) { .hud .chronik-seiten { column-count: 1; } }
+.hud .chronik-zeit { break-inside: avoid-column; margin-bottom: 6px; }
+.hud .chronik-zeit-titel {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 14px; font-weight: 400; color: var(--text-leise);
+  border-bottom: 1px solid var(--perg-schatten); padding-bottom: 1px; margin: 0 0 3px;
+}
+.hud .chronik-zeit-titel .sym { width: 16px; height: 16px; }
+.hud .chronik-zeile { display: flex; gap: 8px; font-size: 14px; line-height: 1.3; margin: 0 0 4px; break-inside: avoid; }
+.hud .chronik-tag { flex: none; width: 16px; text-align: right; color: var(--text-leise); font-size: 13px; padding-top: 1px; }
+.hud .chronik-satz { flex: 1 1 auto; min-width: 0; }
+.hud .chronik-zeile.wichtig .chronik-satz { color: var(--holz); }
+.hud .chronik-leer { font-size: 14px; color: var(--text-leise); }
+
+/* Rangzeichen: 10 × 10 Pixel, doppelt groß und scharf */
+.hud .rang-zeichen {
+  display: inline-block; flex: none; vertical-align: -3px;
+  width: 20px; height: 20px;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+}
+.hud .leute-name-reihe { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.hud .kaserne-raenge { font-size: 13px; color: var(--text-leise); white-space: nowrap; }
+.hud .kampf-zeile.befoerdert { color: var(--holz); }
+
+/* Knopf „Chronik lesen“ im Siegbild */
+.hud .knopf.sieg-chronik { margin-top: 6px; }

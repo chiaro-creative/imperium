@@ -19,6 +19,8 @@ import { text } from '../texte.js';
 import { ui } from './uizustand.js';
 import { el, knopf, symbolBild, gebaeudeBildEl } from './dom.js';
 import { melde } from './meldungen.js';
+import { rangVon, kaempfeVon, anzeigeName, VETERANEN } from '../dorf/veteranen.js';      // Veteranen (KONZEPT 14.5)
+import { rangZeichen } from './fenster-chronik.js';
 
 /* Eigene Stile: hängen sich selbst ein, solange index.html leute.css noch nicht lädt. */
 if (typeof document !== 'undefined' && !document.querySelector('link[href$="leute.css"]')) {
@@ -52,6 +54,23 @@ function figurBild(aussehen, einheit) {
     if (g) zeichneFigurBau(g, { typ: einheit || 'volk', aussehen: aussehen | 0 }, 7, 18);
   } catch { /* ohne Bild geht es auch */ }
   return c;
+}
+
+/* Rang und Name samt Beiname (Veteranen, KONZEPT 14.5) an die Zeile der Liste hängen. */
+function mitRang(z, p) {
+  const e = einwohnerNachId(z, p.id);
+  const rang = e ? rangVon(e) : null;
+  return rang ? { ...p, rang, kaempfe: kaempfeVon(e), name: anzeigeName(e) } : p;
+}
+
+/* Name mit kleinem Rangzeichen davor */
+function nameMitRang(p, klasse = 'leute-name') {
+  const n = el('span', klasse, p.name);
+  const zeichen = p.rang ? rangZeichen(p.rang) : null;
+  if (!zeichen) return n;
+  const reihe = el('span', 'leute-name-reihe');
+  reihe.append(zeichen, n);
+  return reihe;
 }
 
 /* Marke „passt“ / „passt nicht“ / „eingeteilt“ */
@@ -108,13 +127,13 @@ export const LEUTE_FENSTER = {
       b.addEventListener('click', e => { e.stopPropagation(); beiTipp(); });
       b.appendChild(figurBild(p.aussehen, p.rolle === 'soldat' ? p.einheit : null));
       const mitte = el('span', 'spalte leute-mitte');
-      mitte.appendChild(el('span', 'leute-name', p.name));
+      mitte.appendChild(nameMitRang(p));
       const st = el('span', 'zeile-klein leute-staerke');
       if (p.staerke && STAERKEN[p.staerke]) st.append(symbolBild(STAERKEN[p.staerke].symbol, 16), el('span', '', staerkeName(p.staerke)));
       mitte.appendChild(st);
       const rechts = el('span', 'spalte leute-rechts');
       let ort;
-      if (p.rolle === 'soldat') ort = text('leute.soldat');
+      if (p.rolle === 'soldat') ort = p.rang ? text('rang.' + p.rang) : text('leute.soldat');
       else if (p.rolle === 'rekrut') ort = text('leute.rekrut');
       else if (p.arbeit != null) ort = betriebName(z, gebaeudeNachId(z, p.arbeit)) || p.arbeitName;
       else ort = text('leute.ohne-arbeit');
@@ -124,7 +143,7 @@ export const LEUTE_FENSTER = {
       if (p.fest) marken.appendChild(marke('fest', text('leute.fest')));
       if (marken.childNodes.length) rechts.appendChild(marken);
       b.append(mitte, rechts);
-      b.setAttribute('aria-label', [p.name, staerkeName(p.staerke), ort, p.arbeit != null ? (p.passt ? text('leute.passt') : text('leute.passt-nicht')) : ''].filter(Boolean).join(', '));
+      b.setAttribute('aria-label', [p.name, staerkeName(p.staerke), ort, p.rang ? text('rang.' + p.rang + '-satz', { zahl: p.kaempfe, prozent: Math.round(100 * (p.rang === 'veteran' ? VETERANEN.veteranBonus : VETERANEN.erfahrenBonus)) }) : '', p.arbeit != null ? (p.passt ? text('leute.passt') : text('leute.passt-nicht')) : ''].filter(Boolean).join(', '));
       return b;
     }
 
@@ -153,7 +172,7 @@ export const LEUTE_FENSTER = {
       const kopf = el('div', 'leute-kopf');
       kopf.appendChild(figurBild(p.aussehen, null));
       const sp = el('div', 'spalte leute-mitte');
-      sp.appendChild(el('span', 'leute-name gross', p.name));
+      sp.appendChild(nameMitRang(p, 'leute-name gross'));
       const st = el('span', 'zeile-klein leute-staerke');
       if (p.staerke && STAERKEN[p.staerke]) st.append(symbolBild(STAERKEN[p.staerke].symbol, 16), el('span', '', staerkeName(p.staerke)));
       sp.append(st, el('span', 'leute-satz', staerkeSatz(p.staerke)));
@@ -250,7 +269,7 @@ export const LEUTE_FENSTER = {
 
     function aktualisiere(z) {
       if (!z) return;
-      const leute = leuteListe(z);
+      const leute = leuteListe(z).map(p => mitRang(z, p));
       let neu, bauen;
       if (ansicht === 'wahl') {
         const p = leute.find(q => q.id === wahlId);

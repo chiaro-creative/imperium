@@ -31,6 +31,7 @@ import { sicht } from './ui/kamera.js';
 import { starteEntwickler } from './ui/entwickler.js';
 import { starteTon } from './ton/ton.js';
 import { schliesseAlleAn } from './dorf/bauen.js';
+import { starteChronik } from './dorf/chronik.js';
 
 const param = new URLSearchParams(location.search);
 const PRUEF = param.has('pruef');
@@ -121,4 +122,5 @@ function bild(jetzt) {
 /* Zum Nachschauen in der Konsole und für Prüfläufe */
 window.spiel = { get z() { return spiel.z; }, ui, setzeUi, kamera, bus, spuleVor: n => spuleVor(spiel.z, n), speichere: () => speichere(spiel.z) };
 
+starteChronik();                 // schreibt mit, was dem Dorf geschieht (KONZEPT 14.6) – vor dem Laden, damit sie 'spiel-geladen' hört
 start().catch(fehler => console.error('Start fehlgeschlagen:', fehler));

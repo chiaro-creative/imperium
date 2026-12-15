@@ -18,6 +18,8 @@ import { rueckfrage } from './fenster.js';
 import { setzeUi } from './uizustand.js';
 import { aktionenHaken } from './aktionen.js';
 import { armeeStaerke, verteidigungInfo } from '../welt/welt.js';
+import { raengeJeEinheit } from '../dorf/veteranen.js';            // Veteranen (KONZEPT 14.5)
+import { rangZeichen } from './fenster-chronik.js';
 
 /* Stall und Belagerungswerkstatt öffnen beim Antippen dasselbe Fenster. */
 aktionenHaken.push((z, g) => (g.typ === 'stall' || g.typ === 'werkstatt') && g.status !== 'bau'
@@ -172,7 +174,7 @@ export const KASERNE_FENSTER = {
       });
       setzeVerborgen(schlangeTitel, !liste.length);
 
-      const s = soldaten(z);
+      const s = soldaten(z), raenge = raengeJeEinheit(z);
       const dsig = EINHEITEN_IDS.filter(id => s[id] > 0).join(',');
       if (dsig !== dienstSig) {
         dienstSig = dsig;
@@ -187,12 +189,24 @@ export const KASERNE_FENSTER = {
             if (r.ok) melde(text('meldung.entlassen'), 'info');
             else melde(grundText(r), 'info');
           });
-          zeile.append(symbolBild(EINHEIT_SYMBOL[id] || 'armee', 32), el('span', 'einheit-name', EINHEITEN[id].name), n, weg);
+          const name = el('span', 'spalte');
+          const raengeEl = el('span', 'kaserne-raenge');
+          name.append(el('span', 'einheit-name', EINHEITEN[id].name), raengeEl);
+          zeile.append(symbolBild(EINHEIT_SYMBOL[id] || 'armee', 32), name, n, weg);
           dienst.appendChild(zeile);
-          return { id, n };
+          return { id, n, raengeEl, rsig: null };
         });
       }
-      for (const t of dienstTeile) setzeText(t.n, s[t.id]);
+      for (const t of dienstTeile) {
+        setzeText(t.n, s[t.id]);
+        /* „davon 2 Veteranen, 3 erfahren“ mit Zeichen (gezählt in Einwohnern) */
+        const r = raenge[t.id] || { erfahren: 0, veteran: 0 }, rsig = r.veteran + ',' + r.erfahren;
+        if (rsig === t.rsig) continue;
+        t.rsig = rsig;
+        t.raengeEl.textContent = '';
+        if (r.veteran) t.raengeEl.append(rangZeichen('veteran') || '', ' ' + (r.veteran === 1 ? text('veteranen.davon-veteran-1') : text('veteranen.davon-veteran', { zahl: r.veteran })));
+        if (r.erfahren) t.raengeEl.append(r.veteran ? ' · ' : '', rangZeichen('erfahren') || '', ' ' + text(r.veteran ? 'veteranen.davon-erfahren' : 'veteranen.davon-nur-erfahren', { zahl: r.erfahren }));
+      }
       setzeVerborgen(keine, dienstTeile.length > 0);
     }
     return { aktualisiere };

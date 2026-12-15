@@ -49,6 +49,7 @@ import { LAGER_FENSTER } from './fenster-lager.js';
 import { VOLK_FENSTER } from './fenster-volk.js';
 import { KASERNE_FENSTER, EINHEIT_SYMBOL } from './fenster-kaserne.js';
 import { MENUE_FENSTER, HILFE_FENSTER, BEGRUESSUNG_FENSTER, FORUM_FENSTER, bedienStand } from './fenster-menue.js';
+import { CHRONIK_FENSTER } from './fenster-chronik.js';
 import { spieleVorgeschichte, introLaeuft } from '../intro/intro.js';
 
 const FENSTER = {
@@ -57,6 +58,7 @@ const FENSTER = {
   bericht: BERICHT_FENSTER, wirtschaft: WIRTSCHAFT_FENSTER, leute: LEUTE_FENSTER,
   aufstellung: AUFSTELLUNG_FENSTER
 };
+FENSTER.chronik = CHRONIK_FENSTER;          // Chronik (KONZEPT 14.6)
 
 /* Symbole zu den Meldungs-Codes der Spiellogik */
 const MELDUNG_SYMBOL = {

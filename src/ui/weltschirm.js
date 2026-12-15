@@ -40,6 +40,7 @@ import { hatHafen } from '../welt/welt.js';
 import { startePlaner, oeffnePlaner, schliessePlaner, spaeherTeil, spaeherSig } from './planer.js';
 import { text } from '../texte.js';
 import { WELT } from '../daten/welt.js';
+import { gefallenSatz, befoerdertSaetze } from './fenster-chronik.js';    // Veteranen (KONZEPT 14.5)
 
 const MEER = '#2f5f7a';
 /* Auf der Karte stehen Rom und die Etrusker sonst übereinander (nur 17 Kartenpixel Abstand): Die Etrusker rücken
@@ -552,7 +553,10 @@ export function fuelleBericht(ziel, b, ablauf) {
   if (b.sieg != null) ziel.appendChild(el('div', 'welt-ausgang ' + (b.sieg ? 'gut' : 'schlecht'), b.sieg ? TW('bericht.sieg') : TW('bericht.niederlage')));
   const danach = el('div', 'welt-danach');
   const fakten = [];
-  if (b.verluste != null) { const n = typeof b.verluste === 'number' ? b.verluste : Object.values(b.verluste || {}).reduce((s, x) => s + (x || 0), 0); fakten.push(n > 0 ? TW('bericht.verluste', { zahl: n }) : TW('bericht.keine-verluste')); }
+  const namentlich = gefallenSatz(b.gefallene);                                  // Veteranen beim Namen (KONZEPT 14.5)
+  if (namentlich) fakten.push(namentlich);
+  else if (b.verluste != null) { const n = typeof b.verluste === 'number' ? b.verluste : Object.values(b.verluste || {}).reduce((s, x) => s + (x || 0), 0); fakten.push(n > 0 ? TW('bericht.verluste', { zahl: n }) : TW('bericht.keine-verluste')); }
+  fakten.push(...befoerdertSaetze(b.befoerdert));
   if (b.toteEinwohner?.length) fakten.push(TW('bericht.einwohner-gefallen', { namen: b.toteEinwohner.join(', ') }));
   if (b.befehle?.mauer) fakten.push(TW('bericht.mauer', { zahl: b.miliz?.leute ?? 0 }));
   if (b.befehle?.haeuser) fakten.push(TW('bericht.haeuser'));

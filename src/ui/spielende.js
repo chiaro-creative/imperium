@@ -13,6 +13,8 @@ import { spielStand } from '../welt/handel.js';
 import { el, knopf } from './dom.js';
 import { kampfschirmOffen } from './kampfschirm.js';
 import { spiele } from '../ton/ton.js';
+import { setzeUi } from './uizustand.js';
+import { chronikVonVorn } from './fenster-chronik.js';
 
 const BB = 200, BH = 112;           // Bild in Pixeln (wird ganzzahlig vergrößert)
 const STRASSE_Y = 78;               // Fußlinie des Zugs
@@ -60,7 +62,8 @@ export function zeigeSiegbild() {
     zahlen.appendChild(z2);
   }
   const weiter = knopf('knopf-haupt sieg-weiter', text('sieg.weiter'), null, schliesse);
-  seite.append(zahlen, el('p', 'sieg-hinweis', text('sieg.hinweis')), weiter);
+  const chronik = knopf('sieg-chronik', text('chronik.lesen'), 'auftraege', () => { schliesse(); chronikVonVorn(); setzeUi({ menue: 'chronik' }); });
+  seite.append(zahlen, el('p', 'sieg-hinweis', text('sieg.hinweis')), weiter, chronik);
   karte.append(leinwand, seite);
   schirm.appendChild(karte);
   schirm.hidden = false;

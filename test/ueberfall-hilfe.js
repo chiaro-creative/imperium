@@ -67,4 +67,6 @@ export function spieleFall(name, saat) {
   };
 }
 
-export function abdruck(daten) { return createHash('sha1').update(JSON.stringify(daten)).digest('hex').slice(0, 12); }
+/* Ohne die Felder der Veteranen (KONZEPT 14.5: Namen der Gefallenen, Beförderte) – sie ändern am Ausgang nichts. */
+const VETERANEN_FELDER = new Set(['gefallene', 'befoerdert']);
+export function abdruck(daten) { return createHash('sha1').update(JSON.stringify(daten, (k, v) => VETERANEN_FELDER.has(k) ? undefined : v)).digest('hex').slice(0, 12); }

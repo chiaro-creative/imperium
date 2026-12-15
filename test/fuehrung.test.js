@@ -31,6 +31,7 @@ function vollesDorf() {
   z.lager.kaese = 3;
   erzeugeGebaeude(z, 'hafen', 24, 48, 'aktiv');
   erzeugeGebaeude(z, 'marktplatz', 30, 30, 'aktiv');
+  Object.assign(z.einwohner[0], { rolle: 'soldat', einheit: 'wache', kaempfe: 5, beiname: 'Standhafte' });   // ein Veteran (KONZEPT 14.5)
   return z;
 }
 

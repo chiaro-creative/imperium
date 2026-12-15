@@ -48,6 +48,7 @@ import { gebaeudeMitte } from '../kern/raster.js';
 import { menge, nimm, gib } from '../dorf/lager.js';
 import { soldaten } from '../dorf/militaer.js';
 import { leuteJe } from '../daten/einheiten.js';
+import { zaehleUeberlebt, meldeBefoerderte, erfahrungVon, erfahrungImDorf, erfahrungFuerTrupps, gefalleneAus } from '../dorf/veteranen.js';   // KONZEPT 14.5
 import {
   kaempfe, armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis,
   gruppenWerte, GRUPPEN, SEITEN
@@ -350,9 +351,9 @@ function einwohnerZahl(z) { let n = 0; for (const e of z.einwohner) if (!e.fort)
 /* Verteidigungswert und seine Teile. */
 function verteidigung(z) {
   const V = WELT.verteidigung;
-  const s = soldaten(z);
+  const s = soldaten(z), erf = erfahrungImDorf(z);                  // erf: Veteranen (KONZEPT 14.5), je Einheit der Durchschnitt
   let soldatenWert = 0, soldatenZahl = 0;
-  for (const id in s) { soldatenZahl += s[id]; soldatenWert += s[id] * (EINHEITEN[id]?.verteidigung || 0); }
+  for (const id in s) { soldatenZahl += s[id]; soldatenWert += s[id] * (EINHEITEN[id]?.verteidigung || 0) * (erf[id] || 1); }
   let tuerme = 0, turmWert = 0, graeben = 0, ballisten = 0, fallen = 0;
   for (const g of z.gebaeude) {
     if (!inBetrieb(g)) continue;
@@ -657,11 +658,18 @@ export function beendeUeberfall(z, G) {
   const k = gefechtErgebnis(G);
   const haeuser = !!G.haeuser, mauer = !!G.miliz && G.miliz.stand === 'da';
   const toteAnteil = (1 - k.eigeneAnteil) * (haeuser ? U.haeuser.verlust : k.sieg ? 0.3 : 0.5);
+  const imDorf = () => z.einwohner.filter(e => e.rolle === 'soldat' && !e.fort);
+  const vorher = imDorf();                                                     // Veteranen: wer fällt, wer überlebt
   const verluste = verliereSoldaten(z, Math.round(v.soldatenZahl * toteAnteil));
+  const ueberlebt = imDorf(), bleibt = new Set(ueberlebt);
+  const gefallene = gefalleneAus(vorher.filter(e => !bleibt.has(e)));
+  const befoerdert = zaehleUeberlebt(z, ueberlebt);
   const bericht = {
     art: 'ueberfall', takt, volk: u.von, richtung: u.richtung, sieg: k.sieg, verlauf: k.verlauf, verluste,
     verteidigung: v.wert, angriff: u.staerke, beute: null, gepluendert: {}, beschaedigt: [], ernteVerloren: []
   };
+  if (gefallene) bericht.gefallene = gefallene;                                // Veteranen: { namen, uebrige }
+  if (befoerdert.length) bericht.befoerdert = befoerdert.map(b => ({ ...b.teile, rang: b.rang }));
   if (G.gesehen) {
     const M = U.mauer;
     let tote = [];
@@ -714,6 +722,7 @@ export function beendeUeberfall(z, G) {
   }
   const fertig = neuerBericht(w, bericht);
   bus.melde('ueberfall-vorbei', { bericht });
+  meldeBefoerderte(befoerdert);
   return fertig;
 }
 
@@ -894,7 +903,7 @@ export function beginneGefecht(z) {
   const w = welt(z), f = w.feldzug;
   if (!f || f.phase !== 'gefecht') return null;
   const def = volkDef(f.ziel), v = w.voelker[f.ziel];
-  const gw = gruppenWerte({ gruppen: f.gruppen, merkmale: def.merkmale, proviant: f.proviant.faktor, seiten: v.seiten });
+  const gw = gruppenWerte({ gruppen: f.gruppen, merkmale: def.merkmale, proviant: f.proviant.faktor, seiten: v.seiten, erfahrung: erfahrungVon(f.leute) });
   const gegner = gegnerWert(w, f.ziel);
   const ein = {}, lageGruppen = {};
   let rammbock = false, katapult = false;
@@ -939,7 +948,7 @@ export function beendeGefecht(z, G) {
   /* Verluste je Gruppe: ein Teil ihrer Kampfverluste stirbt, der Rest kommt verwundet heim. Beim Rückzug sterben am
      wenigsten. Eine Reserve, die nicht gekämpft hat, verliert niemanden; eine Vorhut, die den ersten Stoß abfängt, viel. */
   const faktor = k.rueckzug ? F.verlustRueckzug : k.sieg ? F.verlustSieg : F.verlustNiederlage;
-  const verluste = {}, gruppen = {};
+  const verluste = {}, gruppen = {}, vorher = f.leute.slice();                 // vorher: Veteranen (wer fällt)
   for (const n of GRUPPEN) {
     const g = f.gruppen?.[n];
     if (!g) continue;
@@ -957,6 +966,9 @@ export function beendeGefecht(z, G) {
       stand: gk ? gk.stand : 'kaempft', anteil: gk ? gk.anteil : 1 };
   }
   const reserveZahl = soldatenIn(f.reserve || {});
+  const bleibt = new Set(f.leute);
+  const gefallene = gefalleneAus(vorher.filter(e => !bleibt.has(e)));
+  const befoerdert = zaehleUeberlebt(z, f.leute);
   f.trupps = zaehleLeute(f.leute);
   f.reserve = {};
 
@@ -964,6 +976,8 @@ export function beendeGefecht(z, G) {
     eigene: G.lage ? G.lage.eigene : k.eigeneStart, gegner: G.lage ? G.lage.gegner : k.gegnerStart, beute: null, herr: v.herr,
     rueckzug: k.rueckzug, reserve: k.reserve, reserveZahl, reserveSelbst: k.reserveSelbst,
     gruppen, zweiFronten: !!G.lage?.zweiFronten, wissen: G.lage?.wissen || null, feindlich: false, seitenNeu: false };
+  if (gefallene) bericht.gefallene = gefallene;                                // Veteranen: { namen, uebrige }
+  if (befoerdert.length) bericht.befoerdert = befoerdert.map(b => ({ ...b.teile, rang: b.rang }));
   if (k.sieg) {
     const beute = { muenzen: Math.round(v.staerke * F.beuteMuenzen) };
     for (const ware in def.tribut) beute[ware] = (beute[ware] || 0) + def.tribut[ware] * F.beuteTribut;
@@ -988,6 +1002,7 @@ export function beendeGefecht(z, G) {
   f.heimkehr = takt + f.reisetage * TPT;
   bus.melde('feldzug-kampf', { bericht });
   if (k.sieg) bus.melde('volk-tributpflichtig', { volk: f.ziel });
+  meldeBefoerderte(befoerdert);
   w.kaempfe = (zahl(w.kaempfe) ? w.kaempfe : 0) + 1;
   if (k.sieg) pruefeGeeint(z, w);
   if (f.leute.length === 0) heimkehr(z, w);
@@ -1332,8 +1347,8 @@ export function feldzugInfo(z) {
   };
 }
 
-/** Angriffswert von Truppen ohne Formation und Gegner (Summe der Angriffswerte). */
-export function armeeStaerke(z, trupps) { return armeeWert(trupps).grund; }
+/** Angriffswert von Truppen ohne Formation und Gegner (Summe der Angriffswerte, mit den Veteranen, die mitzögen). */
+export function armeeStaerke(z, trupps) { return armeeWert(trupps, { erfahrung: erfahrungFuerTrupps(z, trupps, leuteJe) }).grund; }
 
 /** Vorschau eines Angriffs, verändert nichts. Aufruf wie bisher vorschauAngriff(z, volk, trupps, formation) oder mit
     einem Plan wie für schickeArmee: vorschauAngriff(z, volk, { gruppen: { vorhut, haupt, reserve } }).
@@ -1358,12 +1373,13 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const pr = proviantFuer(z, leute, tage);
   const erkundet = z.zeit.takt < w.voelker[volkId].erkundetBis;
   const seiten = seitenInfo(z, volkId);
+  const erfahrung = erfahrungFuerTrupps(z, alle, leuteJe);                 // Veteranen, die mitzögen (KONZEPT 14.5)
   const gw = gruppenWerte({ gruppen: plan.ok ? plan.gruppen : { haupt: { trupps: alle, formation: FORMATIONEN[formation] ? formation : 'linie', seite: zugewandteSeite(volkId) } },
-    merkmale: def.merkmale, proviant: pr.faktor, seiten });
+    merkmale: def.merkmale, proviant: pr.faktor, seiten, erfahrung });
   const [von, bis] = spanne(gegnerWert(w, volkId), erkundet);
   const F = WELT.feldzug;
   const eigene = Math.round(gw.gesamt * 10) / 10;
-  const grund = armeeWert(alle).grund;
+  const grund = armeeWert(alle, { erfahrung }).grund;
   const chance = eigene >= bis * F.chanceGut ? 'gut' : eigene < von * F.chanceSchlecht ? 'schlecht' : 'offen';
   const gruppen = {};
   for (const name in gw.gruppen) {
@@ -1384,6 +1400,8 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
     ueberfall: sieg, richtung, verlauf, verluste { einheit: n }, beute | null, gepluendert { ware: n }, beschaedigt [Gebäude-IDs],
                ernteVerloren [IDs], verteidigung, angriff, pluenderAnteil?, geschuetzt?
     feldzug:   sieg, formation, verlauf, verluste, beute | null, eigene, gegner, herr
+    beide zusätzlich (Veteranen, KONZEPT 14.5): gefallene { namen: [ { name, beiname?, w?, rang } ], uebrige } (nur wenn jemand
+               fiel; uebrige = Einwohner ohne Rang), befoerdert [ { name, beiname?, w?, rang } ] (nur wenn jemand aufstieg)
     tribut:    liste [ { volk, waren } ], waren (Summe), verfallen; volk = das Volk, wenn es nur eins ist, sonst null
     unterwerfung: volk, herr (KI-Völker untereinander)
     abfall:    volk */

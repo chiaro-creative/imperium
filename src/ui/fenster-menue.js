@@ -33,6 +33,7 @@ import { rueckfrage } from './fenster.js';
 import { spieleVorgeschichte } from '../intro/intro.js';
 import { tonStand, setzeTon } from '../ton/ton.js';
 import { schalteEntwickler } from './entwickler.js';
+import { VETERANEN } from '../dorf/veteranen.js';
 
 /* ------------------------------------------------------------------ Menü */
 
@@ -48,6 +49,7 @@ export const MENUE_FENSTER = {
     );
     /* Drei Aufstellungen des Dorfs speichern und laden (fenster-aufstellung.js) */
     hilfe.append(knopf('', text('aufstellung.titel'), 'versetzen', () => setzeUi({ menue: 'aufstellung' })));
+    hilfe.append(knopf('', text('chronik.titel'), 'auftraege', () => setzeUi({ menue: 'chronik' })));      // KONZEPT 14.6
 
     /* Ton: Musik und Geräusche getrennt an und aus (ton/ton.js, gemerkt je Gerät) */
     const tonTeil = el('section', 'abschnitt');
@@ -221,7 +223,9 @@ const HILFE = [
       schwach: Math.round((1 - WELT.gruppen.seiteSchwach) * 100), stark: Math.round((WELT.gruppen.seiteStark - 1) * 100) }) },
     { id: 'gruppen', sym: 'schilde', ab: WELT.feldzug.abForum, werte: () => ({ front: Math.round(WELT.gruppen.zweiFronten * 100),
       mindest: WELT.gruppen.frontMindestLeute, runde: WELT.feldzug.reserveSelbstNach }), mehr: () => el('p', 'abschnitt-text', text('hilfe.formationen')) },
-    { id: 'ueberfall', sym: 'sicherheit', ab: 1 }
+    { id: 'ueberfall', sym: 'sicherheit', ab: 1 },
+    { id: 'veteranen', sym: 'armee', ab: 2, werte: () => ({ erfahren: VETERANEN.erfahrenAb, veteran: VETERANEN.veteranAb,
+      pErfahren: Math.round(VETERANEN.erfahrenBonus * 100), pVeteran: Math.round(VETERANEN.veteranBonus * 100) }) }
   ] }
 ];
 
