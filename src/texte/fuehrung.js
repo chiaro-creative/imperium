@@ -39,7 +39,7 @@ export const TEXTE_FUEHRUNG = {
   'hinweis.kampf-1': 'Deine Gruppen greifen an zwei Seiten an. Zieh das Bild mit dem Finger, um die andere Front zu sehen.',
   'hinweis.kampf-2': 'Oder tippe unten auf „Vorhut“ oder „Hauptheer“. Das Bild springt dann zu ihrer Front.',
 
-  'hinweis.stadtkampf-1': 'Das Tor ist nur der Anfang. Deine Leute kämpfen sich durch die Stadt bis zum Sitz des Anführers. Fällt er, hast du gewonnen.',
+  'hinweis.stadtkampf-1': 'Das Tor ist nur der Anfang: Deine Leute müssen durch die Stadt bis zum Sitz des Anführers. Fällt er, hast du gewonnen.',
   'hinweis.stadtkampf-2': 'Unten zeigt dir „Übersicht“ die ganze Stadt. Oben steht, wie weit es noch ist.',
   'hinweis.dorfkampf-1': 'Sie suchen sich den leichtesten Weg zu unserem Forum. Was daran liegt, plündern und beschädigen sie.',
   'hinweis.dorfkampf-2': 'Sind sie durch die Mauer, kämpfen unsere Leute im Dorf weiter. Verloren ist erst, wenn das Forum fällt oder niemand mehr kämpft.',
