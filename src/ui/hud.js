@@ -164,6 +164,12 @@ export function starteHud(uiEl) {
     else if (art === 'ausbau' && g.typ !== 'forum') melde(text('meldung.gebaeude-ausgebaut', { name: name(g), stufe: g.stufe }), 'gut', { schluessel: 'ausbau-' + g.typ, symbol: 'ausbau' });
     else if (art === 'umzug' && def && def.gruppe !== 'deko') melde(text(brauchtWeg(g.typ) && !hatWegAnschluss(spiel.z, g) ? 'meldung.gebaeude-umgezogen-ohne-weg' : 'meldung.gebaeude-umgezogen', { name: name(g) }), 'info', { schluessel: 'umzug-' + g.typ, symbol: 'versetzen' });
   });
+  /* Versetzen hält nichts an (KONZEPT 15.2): War eine Straße im Weg, hat bauen.js neu angeschlossen, wer sie braucht */
+  bus.an('gebaeude-versetzt', ({ strassen }) => {
+    const namen = ids => { const l = [...new Set(ids.map(id => name(spiel.z?.gebaeude.find(g => g.id === id))))]; return l.length > 3 ? l.slice(0, 3).join(', ') + ' …' : l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l.at(-1) : l[0] || ''; };
+    if (strassen?.ohne.length) melde(text('meldung.strassen-fehlt', { namen: namen(strassen.ohne) }), 'schlecht', { schluessel: 'strassen', symbol: 'weg' });
+    else if (strassen?.betriebe.length) melde(text(strassen.betriebe.length > 1 ? 'meldung.strassen-neu' : 'meldung.strassen-neu-1', { namen: namen(strassen.betriebe) }), 'info', { schluessel: 'strassen', symbol: 'weg' });
+  });
   bus.an('forum-ausgebaut', ({ stufe }) => {
     /* Mehrere Stufen kurz nacheinander: eine Meldung mit der letzten Stufe; das offene Fenster nimmt sie dazu (fenster-menue.js) */
     melde(text('meldung.forum-ausgebaut', { stufe }), 'gut', { symbol: 'ausbau', schluessel: 'forum-ausgebaut' });
@@ -171,10 +177,11 @@ export function starteHud(uiEl) {
   });
   bus.an('feld-reif', ({ gebaeude: g }) => melde(text('meldung.feld-reif', { name: name(g) }), 'gut', { schluessel: 'reif-' + g?.typ, symbol: 'ernten' }));
   bus.an('ernte-verloren', ({ gebaeude: g, anlass }) => {
-    const schluessel = anlass === 'winter' ? 'meldung.ernte-verloren-winter' : anlass === 'umzug' ? 'meldung.ernte-verloren-umzug' : 'meldung.ernte-verloren';
+    const schluessel = anlass === 'winter' ? 'meldung.ernte-verloren-winter' : 'meldung.ernte-verloren';
     melde(text(schluessel, { name: name(g) }), 'schlecht', { schluessel: 'verloren-' + g?.typ, symbol: 'winter' });
   });
-  bus.an('gesaet', ({ gebaeude: g }) => melde(text('meldung.gesaet', { name: name(g) }), 'gut', { schluessel: 'gesaet-' + g?.typ, symbol: 'saeen' }));
+  /* Säen die Felder von selbst (KONZEPT 15.2), bleibt es still: Das Feld zeigt es */
+  bus.an('gesaet', ({ gebaeude: g, selbst }) => !selbst && melde(text('meldung.gesaet', { name: name(g) }), 'gut', { schluessel: 'gesaet-' + g?.typ, symbol: 'saeen' }));
   bus.an('geerntet', ({ ware, menge }) => {
     if (!(menge > 0)) return;
     melde(text('meldung.geerntet', { menge, ware: warenName(ware) }), 'gut', {

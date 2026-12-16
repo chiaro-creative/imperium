@@ -18,6 +18,8 @@
      Erzeugnis zuerst (Most → Wein), der Anfang der Kette zuletzt (Trauben → Most).
    - Ist eine Zutat knapp, die mehrere Betriebe brauchen (Holz!), kommen zuerst die mit kleinem def.vorrang dran
      (Bäckerei vor Ziegelei, Schmelze, Schmied – und alle vor Sägewerk und Bogner). So bleibt das Brot gesichert.
+   - Felder säen sich von selbst, sobald ein Arbeiter da ist und die Jahreszeit passt (KONZEPT 15.2); geerntet wird von
+     Hand. Das Ereignis 'gesaet' trägt dann selbst: true.
    - Felder wachsen nur mit Arbeiter (Tag und Nacht gleich, Straße und Stimmung zählen nicht). Im Winter geht
      alles verloren, was noch auf dem Feld steht.
 
@@ -284,7 +286,11 @@ function taktBetrieb(z, g, def, l, kap) {
 
 function taktFeld(z, g, def, l) {
   const f = g.feld;
-  if (!f || !f.gesaet) return;
+  /* Leeres Feld: Der Arbeiter sät von selbst, sobald die Jahreszeit es zulässt (KONZEPT 15.2). Geerntet wird von Hand. */
+  if (!f || !f.gesaet) {
+    if (saeGrund(z, g, def, l.jahreszeit) === null) saeeFeld(z, g, def, true);
+    return;
+  }
   if (l.winter) {
     g.feld = frischesFeld();
     zaehler(z).verloren++;
@@ -344,14 +350,19 @@ export function kannSaeen(z, id) {
   return grund ? nein(grund) : { ok: true, ware: def.feld.ware, reifNach: def.feld.reifNach };
 }
 
-/** Sät. → { ok, ware } */
+function saeeFeld(z, g, def, selbst) {
+  g.feld = { gesaet: true, wuchs: 0, rest: 0 };
+  zaehler(z).gesaet++;
+  bus.melde('gesaet', { gebaeude: g, ware: def.feld.ware, menge: 0, selbst });
+}
+
+/** Sät sofort. Im Spiel säen die Felder von selbst (taktFeld); gebraucht wird das noch von Prüfszenen und Probespielern.
+    → { ok, ware } */
 export function saee(z, id) {
   const p = kannSaeen(z, id);
   if (!p.ok) return p;
   const g = gebaeudeNachId(z, id);
-  g.feld = { gesaet: true, wuchs: 0, rest: 0 };
-  zaehler(z).gesaet++;
-  bus.melde('gesaet', { gebaeude: g, ware: p.ware, menge: 0 });
+  saeeFeld(z, g, GEBAEUDE[g.typ], false);
   return { ok: true, ware: p.ware };
 }
 

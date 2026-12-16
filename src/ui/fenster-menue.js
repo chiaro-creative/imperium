@@ -210,6 +210,8 @@ const HILFE = [
     { id: 'arbeit', sym: 'hammer' },
     { id: 'felder', sym: 'saeen', werte: () => ({ koepfe: koepfeJeFeld() }) },
     { id: 'zufriedenheit', sym: 'zufrieden', werte: () => ({ zuzug: VOLK.zuzug.ab, langsam: REGELN.unzufriedenAb }) },
+    { id: 'uebersicht', sym: 'uebersicht' },                  // KONZEPT 15.2
+    { id: 'umstellen', sym: 'versetzen' },
     { id: 'forum', sym: 'ausbau' },
     { id: 'muenzen', sym: 'muenzen', werte: () => ({ stufe: GEBAEUDE.muenzpraegerei?.abForum ?? 5 }) },
     { id: 'auftraege', sym: 'auftraege' },

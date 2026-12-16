@@ -76,9 +76,9 @@ const betriebOk = { laeuft: true, grund: null, fehlt: [], fortschritt: 0.3, leis
 const geb = (typ, mehr = {}) => ({ id: 1, typ, x: 20, y: 20, stufe: 1, status: 'aktiv', rest: 0, an: true, arbeiter: [7], ...mehr });
 const zeichen = (g, feld, betrieb, auftrag = false) => waehleZeichen(g, GEBAEUDE[g.typ], feld, betrieb, auftrag);
 
-test('Zeichen: Felder zeigen Ernten vor Säen vor allem anderen', () => {
+test('Zeichen: Felder zeigen Ernten vor allem anderen; gesät wird von selbst, dafür gibt es kein Zeichen', () => {
   assert.equal(zeichen(geb('weizenfeld'), { ...feldLeer, phase: 'reif', kannErnten: true }, null), 'ernten');
-  assert.equal(zeichen(geb('weizenfeld'), { ...feldLeer, kannSaeen: true }, null), 'saeen');
+  assert.equal(zeichen(geb('weizenfeld'), { ...feldLeer, kannSaeen: true }, null), null);
   assert.equal(zeichen(geb('weizenfeld'), { ...feldLeer, phase: 'reif', kannErnten: true, kannSaeen: true, grund: 'keine-arbeiter' }, null), 'ernten');
   assert.equal(zeichen(geb('weinberg'), { ...feldLeer, grund: 'keine-arbeiter' }, null), 'arbeiter');
   assert.equal(zeichen(geb('olivenhain'), { ...feldLeer, phase: 'reif', grund: 'lager-voll' }, null), 'lager');

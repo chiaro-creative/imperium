@@ -33,8 +33,8 @@ const festeDa = z => festeStrasse(z).every(([x, y]) => z.wege[x + ',' + y] === 1
 test('Aufstellung laden: der Hafen bleibt an seinem festen Platz, seine Straße bleibt liegen', () => {
   const { z, hafen } = dorfMitHafen();
   assert.ok(festeStrasse(z).length > 0 && festeDa(z), 'feste Straße liegt');
-  assert.ok(speichereAufstellung(z, 1, 'mit Hafen').ok);
-  const r = ladeAufstellung(z, 1);
+  assert.ok(speichereAufstellung(z, 2, 'mit Hafen').ok);
+  const r = ladeAufstellung(z, 2);
   assert.ok(r.ok);
   assert.deepEqual([hafen.x, hafen.y], [PLATZ.x, PLATZ.y], 'Hafen nicht ins Feld gerückt');
   assert.equal(r.versetzt, 0);

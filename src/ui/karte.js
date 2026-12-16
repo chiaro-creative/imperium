@@ -13,7 +13,7 @@ import { FORUM, FORUM_MAX } from '../daten/forum.js';
 import { REGELN } from '../daten/regeln.js';
 import { kapazitaet } from '../dorf/lager.js';
 import { kannAusbauen, baueAus, kannAbreissen, reisseAb } from '../dorf/bauen.js';
-import { feldZustand, betriebZustand, kannSaeen, saee, kannErnten, ernte, setzeBetrieb } from '../dorf/produktion.js';
+import { feldZustand, betriebZustand, kannErnten, ernte, setzeBetrieb } from '../dorf/produktion.js';
 import { besetzung } from '../dorf/einwohner.js';
 import { soldaten, ausbildungsListe } from '../dorf/militaer.js';
 import { auftraege } from '../dorf/auftraege.js';
@@ -218,15 +218,11 @@ export function baueKarte(eltern) {
     const feldTyp = Object.keys(GEBAEUDE).find(k => GEBAEUDE[k] === def);
     if (wohinText(feldTyp)) zustand.appendChild(el('p', 'karte-klein', wohinText(feldTyp)));
 
-    const saeen = aktionsKnopf('saeen', text('knopf.saeen'), (z, g) => kannSaeen(z, g.id), (z, g) => {
-      const r = saee(z, g.id);
-      if (!r.ok) melde(grundText(r), 'info');
-    }, 'knopf-haupt');
     const ernten = aktionsKnopf('ernten', text('knopf.ernten'), (z, g) => kannErnten(z, g.id), (z, g) => {
       const r = ernte(z, g.id);
       if (!r.ok) melde(grundText(r), 'info');
     }, 'knopf-haupt');
-    knoepfe.append(saeen, ernten);
+    knoepfe.append(ernten);
     pauseKnopf(knoepfe);
 
     teile.push((z, g) => {
@@ -240,7 +236,6 @@ export function baueKarte(eltern) {
       } else setzeText(t, text('karte.feld-leer') + ' ' + saatZeitText(def));
       b.setze(f.fortschritt);
       setzeVerborgen(b.el, f.phase === 'leer');
-      setzeVerborgen(saeen, f.phase !== 'leer');
       setzeVerborgen(ernten, f.phase !== 'reif');
       const zeigeGrund = f.grund && !(f.phase === 'leer' && f.grund === 'schon-gesaet');
       setzeText(grundEl, zeigeGrund ? grundText({ ok: false, grund: f.grund }) : '');
@@ -510,7 +505,7 @@ function reichweite(z, g, def) {
   return { zahl, von };
 }
 
-/* „Säen im Frühling und Sommer.“ aus den Daten des Feldes. */
+/* „Gesät wird im Frühling und Sommer …“ aus den Daten des Feldes. */
 function saatZeitText(def) {
   const namen = def.feld.saeenIn.map(j => text('jahreszeit.' + j));
   const liste = namen.length > 1 ? namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1] : namen.join('');

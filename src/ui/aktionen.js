@@ -4,7 +4,7 @@
      Info        Blatt mit allen Einzelheiten (karte.js), dort auch „Abreißen“
      Ausbauen    wo es eine nächste Stufe gibt; die Kosten stehen über dem Knopf
      Forum       „Volk“  ·  Lager „Lager“  ·  Auftragstafel „Aufträge“  ·  Kaserne „Truppen“
-     Feld        „Säen“ oder „Ernten“  ·  Betrieb „Pause“
+     Feld        „Ernten“  ·  Betrieb „Pause“
 
    Versetzt wird ohne Knopf: das gewählte Gebäude mit dem Finger ziehen (eingabe.js).
    baueAktionen(eltern) → { zeige(id), aktualisiere(z) }. Neu gebaut wird nur, wenn sich das Gebäude grundlegend
@@ -15,7 +15,7 @@ import { gebaeudeNachId } from '../kern/zustand.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { FORUM, FORUM_MAX } from '../daten/forum.js';
 import { kannAusbauen, baueAus } from '../dorf/bauen.js';
-import { feldZustand, betriebZustand, kannSaeen, saee, kannErnten, ernte, setzeBetrieb } from '../dorf/produktion.js';
+import { feldZustand, betriebZustand, kannErnten, ernte, setzeBetrieb } from '../dorf/produktion.js';
 import { ui, setzeUi } from './uizustand.js';
 import { text, hatText } from '../texte.js';
 import { el, knopf, setzeText, setzeKlasse, setzeSymbol, kostenZeile } from './dom.js';
@@ -100,7 +100,7 @@ export function baueAktionen(eltern) {
       }
 
       if (g.typ === 'forum') {
-        k('lager', text('aktion.uebersicht'), () => setzeUi({ menue: 'wirtschaft', auswahl: null, info: false }), 'haupt');
+        k('uebersicht', text('aktion.uebersicht'), () => setzeUi({ menue: 'wirtschaft', auswahl: null, info: false }), 'haupt');
         k('zufrieden', text('aktion.volk'), () => setzeUi({ menue: 'volk', auswahl: null, info: false }));
         if (festZeit(z)) {                                   // Erntefest (KONZEPT 14.8): im Herbst ab Forum 2
           const b = k('wein', text('fest.knopf'), zz => {
@@ -119,15 +119,7 @@ export function baueAktionen(eltern) {
 
       if (def.feld) {
         const f = feldZustand(z, g);
-        if (f.phase === 'leer') {
-          const b = k('saeen', text('knopf.saeen'), (zz, gg) => {
-            const p = kannSaeen(zz, gg.id);
-            if (!p.ok) { melde(grundText(p), 'info'); return; }
-            const r = saee(zz, gg.id);
-            if (!r.ok) melde(grundText(r), 'info');
-          }, 'haupt');
-          teile.push((zz, gg) => setzeKlasse(b, 'aus', !kannSaeen(zz, gg.id).ok));
-        } else if (f.phase === 'reif') {
+        if (f.phase === 'reif') {                            // gesät wird von selbst (KONZEPT 15.2)
           k('ernten', text('knopf.ernten'), (zz, gg) => {
             const p = kannErnten(zz, gg.id);
             if (!p.ok) { melde(grundText(p), 'info'); return; }

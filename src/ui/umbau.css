@@ -1,0 +1,44 @@
+/* Umbau (ui/umbau.js): die Leiste unten mit Kopf (Stand und Knöpfe), Werkzeug und der Liste der Gebäude.
+   Gleiche Sprache wie die Bauleiste (ui/bau.css): Pergament, dunkler Umriss, harte Schatten, keine Verläufe.
+   Tippflächen mindestens 44 × 44 Punkte, Schrift mindestens 13 px. */
+
+.hud[data-modus="umbau"] .oben, .hud[data-modus="umbau"] .welt-warnung { display: none; }
+
+.hud .umbau-leiste {
+  display: none; position: absolute; z-index: 14; left: 0; right: 0; bottom: 0; box-sizing: border-box;
+  padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 6px) max(8px, env(safe-area-inset-left, 0px));
+  background: var(--perg); border-top: var(--rand); color: var(--text);
+  pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.hud .umbau-leiste.an { display: block; }
+
+.hud .umbau-kopf { display: flex; align-items: center; gap: 6px; }
+.hud .umbau-worte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.hud .umbau-titel { font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .umbau-lage { font-size: 13px; line-height: 1.25; color: var(--text-leise); max-height: 2.5em; overflow: hidden; }
+.hud .umbau-knopf { flex: none; min-height: 44px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+.hud .umbau-knopf[hidden] { display: none; }
+
+.hud .umbau-reihe { display: flex; gap: 8px; margin-top: 8px; }
+.hud .umbau-werkzeug { flex: none; display: flex; gap: 6px; padding-right: 8px; border-right: 2px solid var(--perg-schatten); }
+.hud .umbau-liste {
+  flex: 1 1 auto; min-width: 0; display: flex; gap: 6px;
+  overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none;
+}
+.hud .umbau-liste::-webkit-scrollbar { display: none; }
+
+.hud .umbau-karte {
+  position: relative; flex: none; min-width: 76px; height: 62px; margin: 0; padding: 2px 5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px;
+  background: var(--perg-hell); color: var(--text); border: var(--rand); border-radius: 0;
+  font: 400 13px/1.2 var(--schrift); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.hud .umbau-karte.gewaehlt { background: var(--gold); }
+.hud .umbau-karte:focus-visible { outline: 2px solid var(--gold-dunkel); outline-offset: 1px; }
+.hud .umbau-karte-bild { display: flex; align-items: flex-end; justify-content: center; height: 36px; }
+.hud .umbau-karte-bild img { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.hud .umbau-karte-name { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .umbau-karte-zahl {
+  position: absolute; top: -2px; right: -2px; min-width: 20px; padding: 1px 4px; box-sizing: border-box;
+  background: var(--holz); color: var(--perg-hell); font-size: 13px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums;
+}

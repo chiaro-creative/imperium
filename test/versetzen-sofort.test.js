@@ -4,7 +4,39 @@ import assert from 'node:assert/strict';
 import { REGELN } from '../src/daten/regeln.js';
 import { kannVersetzen, versetze } from '../src/dorf/bauen.js';
 import { menge } from '../src/dorf/lager.js';
-import { dorf, stelle, lausche } from './dorf-a-hilfe.js';
+import { feldZustand, betriebZustand } from '../src/dorf/produktion.js';
+import { dorf, stelle, lausche, besetze, arbeite, strasseZumLager } from './dorf-a-hilfe.js';
+
+test('versetze im laufenden Betrieb: Durchgang, Arbeiter und Ertrag laufen weiter, als stünde die Mühle still', () => {
+  const ertrag = mitUmzug => {
+    const z = dorf(), m = besetze(z, stelle(z, 'muehle', 16, 16));
+    strasseZumLager(z, m);
+    const arbeiter = [...m.arbeiter];
+    arbeite(z, 70);
+    const fort = m.prod.fort;
+    if (mitUmzug) {
+      assert.equal(versetze(z, m.id, 16, 20).ok, true);
+      assert.equal(m.prod.fort, fort, 'der Durchgang bleibt angefangen');
+      assert.deepEqual(m.arbeiter, arbeiter);
+    }
+    arbeite(z, 600);
+    assert.equal(betriebZustand(z, m).laeuft, true);
+    return menge(z, 'mehl');
+  };
+  assert.equal(ertrag(true), ertrag(false));
+});
+
+test('versetze ein gesätes Feld: Die Saat wächst ohne Pause weiter', () => {
+  const z = dorf(), f = besetze(z, stelle(z, 'weizenfeld', 16, 16));
+  arbeite(z, 500);
+  const wuchs = f.feld.wuchs;
+  assert.ok(wuchs > 0);
+  versetze(z, f.id, 16, 20);
+  assert.equal(f.feld.wuchs, wuchs);
+  arbeite(z, 1);
+  assert.ok(f.feld.wuchs > wuchs);
+  assert.equal(feldZustand(z, f).phase, 'waechst');
+});
 
 test('Regeln: Versetzen kostet keine Zeit', () => {
   assert.equal(REGELN.umzugTakte, 0);

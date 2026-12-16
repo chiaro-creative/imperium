@@ -32,7 +32,7 @@ if (typeof document !== 'undefined' && !document.querySelector('link[href$="leut
 
 /* ------------------------------------------------------------------ kleine Helfer */
 
-const staerkeName = id => (id && STAERKEN[id] ? text('staerke.' + id) : '');
+export const staerkeName = id => (id && STAERKEN[id] ? text('staerke.' + id) : '');
 const staerkeSatz = id => (id && STAERKEN[id] ? text('staerke.' + id + '-satz') : '');
 const prozent = b => Math.round(b * 100);
 
@@ -45,7 +45,7 @@ export function betriebName(z, g) {
 }
 
 /* Kleines Bild der Figur (Pixel 2-fach), gezeichnet mit grafik/figuren.js. */
-function figurBild(aussehen, einheit) {
+export function figurBild(aussehen, einheit) {
   const c = el('canvas', 'leute-figur');
   c.width = 14; c.height = 19;
   c.setAttribute('aria-hidden', 'true');
@@ -64,7 +64,7 @@ function mitRang(z, p) {
 }
 
 /* Name mit kleinem Rangzeichen davor */
-function nameMitRang(p, klasse = 'leute-name') {
+export function nameMitRang(p, klasse = 'leute-name') {
   const n = el('span', klasse, p.name);
   const zeichen = p.rang ? rangZeichen(p.rang) : null;
   if (!zeichen) return n;

@@ -14,6 +14,7 @@ export const ui = {
   menue: null,        // offenes Menü: 'bau' | 'lager' | 'auftraege' | 'kaserne' | 'menue' | 'bericht' | … | null
   bericht: null,      // ID des Berichts, den das Fenster 'bericht' zeigt (weltschirm.js)
   leuteFuer: null,    // Fenster „Leute“ (menue 'leute') für diesen Betrieb öffnen (Gebäude-ID); null = alle Leute
+  uebersicht: null,   // Reiter, mit dem die Übersicht (menue 'wirtschaft') aufgeht: 'gebaeude' | 'waren' | 'engpass'; null = der letzte
   tempo: 1,           // Spielgeschwindigkeit
   pause: false
 };

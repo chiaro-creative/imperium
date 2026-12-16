@@ -1,0 +1,16 @@
+/* Kaserne: Auswahl, wer ausgebildet wird (ui/fenster-kaserne.js). Die Zeilen sind die des Fensters „Leute“ (ui/leute.css). */
+
+.hud .kaserne-teil { display: contents; }
+.hud .kaserne-teil[hidden] { display: none; }
+.hud .rekrut-kopf {
+  position: sticky; top: -10px; z-index: 2; display: flex; align-items: center; gap: 8px;
+  margin: -10px -10px 0; padding: 8px 10px; background: var(--perg); border-bottom: 2px solid var(--perg-schatten);
+}
+.hud .rekrut-titel { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 1.25; }
+.hud .rekrut-kopf .knopf { flex: none; min-height: 44px; }
+.hud .rekrut-liste { display: flex; flex-direction: column; gap: 6px; }
+.hud .rekrut-haken { flex: none; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--umriss); background: var(--perg-hell); }
+.hud .rekrut-zeile.gewaehlt { background: var(--gold); }
+.hud .rekrut-zeile.gewaehlt .rekrut-haken { background: var(--umriss); box-shadow: inset 0 0 0 3px var(--perg-hell); }
+.hud .rekrut-zeile.gewaehlt .zeile-klein { color: var(--text); }
+.hud .rekrut-mehr { min-height: 44px; justify-content: center; }
