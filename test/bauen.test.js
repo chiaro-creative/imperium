@@ -16,7 +16,7 @@ REGELN.umzugTakte = 1200;
 REGELN.umzugMauerTakte = 2400;
 import {
   kannBauen, baue, kannVersetzen, versetze, kannAbreissen, reisseAb, kannWegLegen, legeWeg, kannWegEntfernen, entferneWeg,
-  kannAusbauen, baueAus, kannForumAusbauen, baueForumAus, hatWegAnschluss, taktBauen, gibArbeiterFrei
+  kannAusbauen, baueAus, kannForumAusbauen, baueForumAus, hatWegAnschluss, taktBauen, gibArbeiterFrei, kannAlleAbreissen, reisseAlleAb
 } from '../src/dorf/bauen.js';
 import { saee } from '../src/dorf/produktion.js';
 import { dorf, stelle, besetze, takte, arbeite, lausche, kopie, strasseZumLager } from './dorf-a-hilfe.js';
@@ -227,12 +227,12 @@ test('versetze: die eigene alte Fläche zählt als frei', () => {
   assert.equal(gebaeudeAuf(z, 19, 19), g);
 });
 
-test('kannVersetzen: unbekannt, im-bau, ausserhalb, belegt, nicht-moeglich (gleicher Ort)', () => {
+test('kannVersetzen: unbekannt, im-bau (nur im Umzug), ausserhalb, belegt, nicht-moeglich (gleicher Ort)', () => {
   const z = dorf(), f = baufeld(z);
   assert.equal(kannVersetzen(z, 99999, 16, 16).grund, 'unbekannt');
   assert.equal(kannVersetzen(z, undefined, 16, 16).grund, 'unbekannt');
   const baustelle = baue(z, 'muehle', 16, 16).gebaeude;
-  assert.equal(kannVersetzen(z, baustelle.id, 20, 16).grund, 'im-bau');
+  assert.deepEqual(kannVersetzen(z, baustelle.id, 20, 16), { ok: true, takte: 0 }, 'Baustellen ziehen um (KONZEPT 15.2)');
   const g = stelle(z, 'haus', 16, 20);
   assert.equal(kannVersetzen(z, g.id, f.x1, f.y1).grund, 'ausserhalb');
   assert.equal(kannVersetzen(z, g.id, 16.5, 20).grund, 'ausserhalb');
@@ -276,7 +276,7 @@ test('versetze: das Forum darf versetzt werden', () => {
   assert.equal(gebaeudeAuf(z, 19, 19), forum);
 });
 
-test('versetze: Arbeiter werden frei, das Feld verliert seine Saat (ernte-verloren)', () => {
+test('versetze mit Umzugszeit: Arbeiter werden frei, das Feld behält seine Saat', () => {
   const z = dorf();
   const feld = besetze(z, stelle(z, 'weizenfeld', 16, 16));
   const arbeiter = z.einwohner.find(e => e.id === feld.arbeiter[0]);
@@ -285,9 +285,46 @@ test('versetze: Arbeiter werden frei, das Feld verliert seine Saat (ernte-verlor
   const gehoert = lausche(['ernte-verloren'], () => versetze(z, feld.id, 16, 20));
   assert.deepEqual(feld.arbeiter, []);
   assert.deepEqual([arbeiter.arbeit, arbeiter.rolle, arbeiter.aktion, arbeiter.sichtbar], [null, 'frei', 'steht', true]);
-  assert.equal(feld.feld.gesaet, false);
-  assert.equal(gehoert.length, 1);
-  assert.equal(gehoert[0].daten.gebaeude, feld);
+  assert.equal(feld.feld.gesaet, true);
+  assert.equal(gehoert.length, 0);
+});
+
+test('versetze: Bau und Ausbau laufen am neuen Platz mit derselben Restzeit weiter', () => {
+  const z = dorf();
+  const bau = baue(z, 'muehle', 16, 16).gebaeude;
+  arbeite(z, 50);
+  const rest = bau.rest;
+  assert.equal(versetze(z, bau.id, 20, 16).ok, true);
+  assert.deepEqual([bau.x, bau.y, bau.status, bau.rest], [20, 16, 'bau', rest]);
+  arbeite(z, rest);
+  assert.equal(bau.status, 'aktiv');
+  const haus = stelle(z, 'haus', 16, 20);
+  z.forum.stufe = 8;
+  Object.assign(z.lager, { bretter: 90, ziegel: 90, quader: 90, muenzen: 90 });
+  assert.equal(baueAus(z, haus.id).ok, true);
+  arbeite(z, 10);
+  const r2 = haus.rest;
+  assert.equal(versetze(z, haus.id, 16, 22).ok, true);
+  assert.deepEqual([haus.status, haus.rest], ['ausbau', r2]);
+  arbeite(z, r2);
+  assert.deepEqual([haus.status, haus.stufe], ['aktiv', 2]);
+});
+
+test('versetze: wer schon an der Straße hing, hängt auch danach dran – der versetzte und seine Nachbarn', () => {
+  const z = dorf();
+  const a = besetze(z, stelle(z, 'muehle', 16, 16)), b = besetze(z, stelle(z, 'baeckerei', 16, 22));
+  assert.ok(strasseZumLager(z, a) >= 0 && strasseZumLager(z, b) >= 0);
+  const c = stelle(z, 'saegewerk', 30, 16);                    // hing noch nie dran: bleibt so, gemeldet wird es nicht
+  for (const g of z.gebaeude) if (g.id !== a.id && g.id !== b.id && g.id !== c.id) assert.ok(g);
+  const wege = z.statistik.bau.wege;
+  /* quer über die Straße des Nachbarn stellen */
+  const k = Object.keys(z.wege).map(s => s.split(',').map(Number)).find(([x, y]) => kannVersetzen(z, a.id, x, y).ok);
+  const r = versetze(z, a.id, k[0], k[1]);
+  assert.equal(r.ok, true);
+  assert.equal(hatWegAnschluss(z, a), true);
+  assert.equal(hatWegAnschluss(z, b), true);
+  assert.deepEqual(r.strassen.ohne, []);
+  assert.equal(z.statistik.bau.wege, wege, 'zählt nicht als selbst gelegte Straße');
 });
 
 test('versetze: Wege unter dem neuen Ort verschwinden', () => {
@@ -409,6 +446,73 @@ test('Kein Gewinn durch Bauen und Abreißen: Die Rückgabe ist nie größer als 
     const zurueck = kannAbreissen(z, g.id).zurueck;
     for (const ware in zurueck) assert.ok(zurueck[ware] <= GEBAEUDE[typ].kosten[ware], typ + ': ' + ware);
   }
+});
+
+/* ------------------------------------------------------------------ Vieles auf einmal (KONZEPT 15.2) */
+
+/* Der angekündigte Ertrag muss genau dem entsprechen, was ins Lager kommt. */
+function pruefeAbriss(z, auswahl) {
+  const vorher = kopie(z), p = kannAlleAbreissen(z, auswahl);
+  assert.deepEqual(z, vorher, 'kannAlleAbreissen verändert nichts');
+  const r = reisseAlleAb(z, auswahl);
+  assert.deepEqual([r.ok, r.gebaeude, r.wege, r.zurueck, r.verloren], [p.ok, p.gebaeude, p.wege, p.zurueck, p.verloren]);
+  for (const ware in { ...vorher.lager, ...p.zurueck }) {
+    assert.equal(menge(z, ware), (vorher.lager[ware] || 0) + (p.zurueck[ware] || 0), ware);
+  }
+  return p;
+}
+
+test('reisseAlleAb: Mauer, Graben, Gebäude und Straße zusammen; jedes nur einmal, das Forum bleibt stehen', () => {
+  const z = dorf();
+  const teile = [stelle(z, 'palisade', 16, 16), stelle(z, 'palisade', 17, 16), stelle(z, 'graben', 18, 16), stelle(z, 'muehle', 16, 20)];
+  const weg = Object.keys(z.wege)[0].split(',').map(Number);
+  const forum = forumVon(z), anzahl = z.gebaeude.length;
+  const ids = [...teile.map(g => g.id), teile[0].id, forum.id, 987654];
+  const p = pruefeAbriss(z, { ids, wege: [weg, weg, [16, 30]] });
+  assert.deepEqual([p.gebaeude, p.wege], [4, 1]);
+  assert.deepEqual(p.bleiben, [{ id: forum.id, grund: 'forum' }]);
+  assert.equal(z.gebaeude.length, anzahl - 4);
+  assert.ok(forumVon(z));
+  assert.equal(hatWeg(z, weg[0], weg[1]), false);
+  assert.equal(p.zurueck.holz, 2 * Math.ceil(GEBAEUDE.palisade.kosten.holz / 2) + Math.ceil((GEBAEUDE.graben.kosten.holz || 0) / 2) + Math.ceil(GEBAEUDE.muehle.kosten.holz / 2));
+});
+
+test('reisseAlleAb: nur das Forum oder nichts gewählt → nicht ok, nichts geschieht', () => {
+  const z = dorf(), vorher = kopie(z);
+  assert.equal(reisseAlleAb(z, { ids: [forumVon(z).id], wege: [] }).grund, 'forum');
+  for (const leer of [{ ids: [], wege: [] }, {}, null, undefined]) assert.equal(reisseAlleAb(z, leer).ok, false);
+  assert.deepEqual(z, vorher);
+});
+
+test('reisseAlleAb: mitten im Bau gibt es alles zurück, sonst die Hälfte', () => {
+  const z = dorf();
+  Object.assign(z.lager, { holz: 60, stein: 60 });
+  const fertig = stelle(z, 'muehle', 16, 16), bau = baue(z, 'muehle', 20, 16).gebaeude;
+  arbeite(z, 60);
+  const k = GEBAEUDE.muehle.kosten, p = pruefeAbriss(z, { ids: [fertig.id, bau.id] });
+  for (const ware in k) assert.equal(p.zurueck[ware], k[ware] + Math.ceil(k[ware] / 2), ware);
+});
+
+test('reisseAlleAb: volles Lager – was nicht passt, steht in verloren; ein Lagerhaus kommt zuletzt dran', () => {
+  const z = dorf();
+  const b1 = stelle(z, 'baeckerei', 16, 16), b2 = stelle(z, 'baeckerei', 20, 16), lager = z.gebaeude.find(g => g.typ === 'lager');
+  z.lager.holz = kapazitaet(z) - 3;
+  z.lager.stein = kapazitaet(z) - GEBAEUDE.lager.lager;
+  const halb = w => Math.ceil(GEBAEUDE.baeckerei.kosten[w] / 2);
+  const p = pruefeAbriss(z, { ids: [lager.id, b1.id, b2.id] });
+  assert.equal(p.zurueck.holz, 3);
+  assert.equal(p.verloren.holz, 2 * halb('holz') + Math.ceil(GEBAEUDE.lager.kosten.holz / 2) - 3);
+  assert.equal(p.zurueck.stein, 2 * halb('stein'), 'Stein passt noch in den größeren Platz');
+});
+
+test('reisseAlleAb: angefangener Durchgang und Arbeiter wie beim einzelnen Abriss', () => {
+  const z = dorf(), muehle = besetze(z, stelle(z, 'muehle', 16, 16));
+  strasseZumLager(z, muehle);
+  const weizen = menge(z, 'weizen'), arbeiter = z.einwohner.find(e => e.id === muehle.arbeiter[0]);
+  arbeite(z, 10);
+  pruefeAbriss(z, { ids: [muehle.id] });
+  assert.equal(menge(z, 'weizen'), weizen);
+  assert.equal(arbeiter.arbeit, null);
 });
 
 /* ------------------------------------------------------------------ Wege */

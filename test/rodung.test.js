@@ -304,20 +304,20 @@ test('Aufstellung auf gerodetem Land: lädt, solange das Land da ist; fehlt es, 
   rodeFertig(z, 'westen');
   const haus = stelle(z, 'haus', 8, 20);                         // ganz auf gerodetem Land (x 8–9 und 10)
   assert.ok(imBaufeld(z, 8, 20));
-  speichereAufstellung(z, 1);
-  assert.deepEqual(z.aufstellungen[1].feld, [8, 10, 41, 41]);
+  speichereAufstellung(z, 2);
+  assert.deepEqual(z.aufstellungen[2].feld, [8, 10, 41, 41]);
   versetze(z, haus.id, 30, 30);
   spuleVor(z, 20);
-  assert.equal(kannLaden(z, 1).ok, true);
-  assert.equal(ladeAufstellung(z, 1).ok, true);
+  assert.equal(kannLaden(z, 2).ok, true);
+  assert.equal(ladeAufstellung(z, 2).ok, true);
   assert.deepEqual([haus.x, haus.y], [8, 20], 'zurück auf dem gerodeten Land');
   /* das Land fehlt (Stand von anderswo, von Hand verkleinert): Absage mit Grund, nichts wird verschoben */
   z.rodung.westen = 0;
   versetze(z, haus.id, 30, 30);
   spuleVor(z, 20);
-  const k = kannLaden(z, 1);
+  const k = kannLaden(z, 2);
   assert.deepEqual(k, { ok: false, grund: 'land-fehlt', id: haus.id });
-  assert.equal(ladeAufstellung(z, 1).grund, 'land-fehlt');
+  assert.equal(ladeAufstellung(z, 2).grund, 'land-fehlt');
   assert.deepEqual([haus.x, haus.y], [30, 30]);
   /* Plan (Umbau): auf gerodetes Land geht, daneben ist draußen */
   z.rodung.westen = 1;

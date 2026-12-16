@@ -530,7 +530,7 @@ test('Weinberg und Olivenhain sind Felder mit eigener Ware und Reifezeit', () =>
 
 /* ------------------------------------------------------------------ Abläufe */
 
-test('Ablauf über ein ganzes Jahr mit spuleVor: säen, wachsen, ernten, Herbst, Winter, neuer Frühling', () => {
+test('Ablauf über ein ganzes Jahr mit spuleVor: Das Feld sät selbst, wächst, wird geerntet; Herbst, Winter, neuer Frühling', () => {
   const z = dorf();
   z.zeit.takt = 0;
   z.lager.brot = 250;                                          // damit unterwegs niemand hungert
@@ -548,8 +548,9 @@ test('Ablauf über ein ganzes Jahr mit spuleVor: säen, wachsen, ernten, Herbst,
     /* drei Ernten: gesät an Tag 0, 4 und 8 → reif nach je 4 Tagen */
     for (let runde = 0; runde < 3; runde++) {
       sichereArbeiter(z, feld);
-      assert.equal(saee(z, feld.id).ok, true, 'Säen in Runde ' + runde + ' an Tag ' + tag().toFixed(2));
       const start = z.zeit.takt;
+      spuleVor(z, 1);
+      assert.equal(feldZustand(z, feld).phase, 'waechst', 'sät von selbst in Runde ' + runde + ' an Tag ' + tag().toFixed(2));
       spule(start + TAKTE_PRO_TAG * 3.9);
       assert.equal(feldZustand(z, feld).phase, 'waechst', 'nach 3,9 Tagen noch nicht reif');
       assert.equal(feldZustand(z, feld).wachstum, 2);
@@ -562,15 +563,16 @@ test('Ablauf über ein ganzes Jahr mit spuleVor: säen, wachsen, ernten, Herbst,
       assert.equal(menge(z, 'weizen'), vorher + e.menge);
       assert.equal(e.menge + e.rest, WEIZEN.ertrag);
     }
-    /* jetzt ist Herbst: säen geht nicht mehr */
+    /* jetzt ist Herbst: gesät wird nicht mehr, auch nicht im Winter */
     assert.equal(zeitInfo(z).jahreszeit, 2, 'Tag ' + tag().toFixed(2));
     assert.equal(saee(z, feld.id).grund, 'falsche-jahreszeit');
-    /* nächstes Jahr: im Sommer säen, reif werden lassen, NICHT ernten → der Winter nimmt die Ernte */
-    spule(TAKTE_PRO_TAG * 24);
+    spule(TAKTE_PRO_TAG * 24 - 10);
+    assert.equal(feldZustand(z, feld).phase, 'leer', 'im Herbst und Winter bleibt das Feld leer');
+    z.welt.ruheBis = Infinity;                                 // kein Überfall: Er nähme dem Feld die Ernte vor dem Winter
+    /* nächstes Jahr: der erste Frühlingstag sät; reif werden lassen, NICHT ernten → der Winter nimmt die Ernte */
+    spule(TAKTE_PRO_TAG * 24 + 10);
     assert.equal(zeitInfo(z).jahr, 2);
-    spule(TAKTE_PRO_TAG * 35.5);                               // letzter Sommertag
-    sichereArbeiter(z, feld);
-    assert.equal(saee(z, feld.id).ok, true);
+    assert.equal(feldZustand(z, feld).phase, 'waechst', 'mit dem Frühling sät es von selbst');
     spule(TAKTE_PRO_TAG * 42 - 10);
     assert.ok(reif(), 'vor dem Winter reif');
     const vorher = menge(z, 'weizen');
@@ -580,15 +582,42 @@ test('Ablauf über ein ganzes Jahr mit spuleVor: säen, wachsen, ernten, Herbst,
     assert.ok(menge(z, 'weizen') <= vorher, 'aus der verlorenen Ernte kommt nichts ins Lager');
     assert.equal(saee(z, feld.id).grund, 'falsche-jahreszeit');
     spule(TAKTE_PRO_TAG * 48 + 10);
-    sichereArbeiter(z, feld);
-    assert.equal(saee(z, feld.id).ok, true, 'im neuen Frühling geht es weiter');
+    assert.equal(feldZustand(z, feld).phase, 'waechst', 'im neuen Frühling geht es weiter');
   });
   for (const e of gehoert) if (e.daten.gebaeude === feld) ereignisse.push(e.name);
   assert.deepEqual(ereignisse, [
     'gesaet', 'feld-reif', 'geerntet', 'gesaet', 'feld-reif', 'geerntet', 'gesaet', 'feld-reif', 'geerntet',
     'gesaet', 'feld-reif', 'ernte-verloren', 'gesaet'
   ]);
+  z.welt.ruheBis = 0;
   assert.deepEqual(JSON.parse(JSON.stringify(z)), z, 'der Zustand ist nach zwei Jahren noch reines JSON');
+});
+
+test('Feld ohne Arbeiter sät nicht; kommt einer, sät es im nächsten Takt und meldet selbst: true', () => {
+  const z = dorf(), feld = stelle(z, 'weizenfeld', 16, 16);
+  feld.arbeiter = [];
+  arbeite(z, 50);
+  assert.equal(feldZustand(z, feld).phase, 'leer');
+  besetze(z, feld);
+  const gehoert = lausche(['gesaet'], () => arbeite(z, 1));
+  assert.equal(gehoert.length, 1);
+  assert.equal(gehoert[0].daten.selbst, true);
+  assert.equal(gehoert[0].daten.gebaeude, feld);
+  assert.equal(z.statistik.produktion.gesaet, 1, 'zählt für den Auftrag „Säe ein Weizenfeld“');
+});
+
+test('Feld im Bau oder im Winter sät nicht', () => {
+  const z = dorf(), feld = besetze(z, stelle(z, 'weizenfeld', 16, 16));
+  feld.status = 'bau'; feld.rest = 1000;
+  arbeite(z, 5);
+  assert.equal(feldZustand(z, feld).phase, 'leer');
+  feld.status = 'aktiv'; feld.rest = 0;
+  stelleUhr(z, 19);
+  arbeite(z, 5);
+  assert.equal(feldZustand(z, feld).phase, 'leer');
+  stelleUhr(z, 13);
+  arbeite(z, 5);
+  assert.equal(feldZustand(z, feld).phase, 'leer', 'im Herbst wird es bis zum Winter nichts mehr');
 });
 
 test('Ablauf: Weizen → Mehl → Brot über zwei Spieltage, Tag und Nacht', () => {
