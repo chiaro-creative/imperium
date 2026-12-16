@@ -55,7 +55,6 @@ export function waehleZeichen(geb, def, feld, betrieb, auftragBereit = false) {
 
   if (def.feld) {
     if (feld?.kannErnten) return 'ernten';
-    if (feld?.kannSaeen) return 'saeen';
     if (geb.an === false) return 'pausiert';
     return zeichenZuGrund(feld?.grund, false);
   }

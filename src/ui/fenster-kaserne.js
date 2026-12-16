@@ -1,13 +1,15 @@
 /* Fenster „Kaserne“ (ui.menue === 'kaserne', auch über „Armee“ unten, über Stall und Belagerungswerkstatt):
    Einheiten ausbilden, die Warteschlange mit Abbrechen und die Soldaten im Dienst mit Entlassen. Jeder Soldat fehlt
    als Arbeiter. Alle sieben Einheiten stehen da; was nicht geht, sagt in einem Satz warum („Braucht einen Stall.“).
+   „Ausbilden“ öffnet im selben Fenster die Auswahl, wer Soldat wird (KONZEPT 15.2): Leute ohne Arbeit zuerst, wer schon
+   gekämpft hat mit Rang und Zahl der Kämpfe; vorgewählt sind die Besten.
    Je Einheit steht, wogegen sie stark und schwach ist (aus EINHEITEN[…].gegen, in Worten). */
 
 import { spiel } from '../kern/aktuell.js';
 import { EINHEITEN, EINHEITEN_IDS, leuteJe } from '../daten/einheiten.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import {
-  kannAusbilden, bildeAus, ausbildungsListe, brichAusbildungAb, soldaten, entlasse, soldatenGrenze, unterWaffen, soldatenAnteilJetzt
+  kannAusbilden, bildeAus, rekrutKandidaten, ausbildungsListe, brichAusbildungAb, soldaten, entlasse, soldatenGrenze, unterWaffen, soldatenAnteilJetzt
 } from '../dorf/militaer.js';
 import { text } from '../texte.js';
 import { textWelt } from '../welt/texte-welt.js';
@@ -18,7 +20,9 @@ import { rueckfrage } from './fenster.js';
 import { setzeUi } from './uizustand.js';
 import { aktionenHaken } from './aktionen.js';
 import { armeeStaerke, verteidigungInfo } from '../welt/welt.js';
-import { raengeJeEinheit } from '../dorf/veteranen.js';            // Veteranen (KONZEPT 14.5)
+import { raengeJeEinheit, anzeigeName } from '../dorf/veteranen.js';            // Veteranen (KONZEPT 14.5)
+import { einwohnerNachId, gebaeudeNachId } from '../kern/zustand.js';
+import { figurBild, nameMitRang, staerkeName, betriebName } from './fenster-leute.js';
 import { rangZeichen } from './fenster-chronik.js';
 
 /* Stall und Belagerungswerkstatt öffnen beim Antippen dasselbe Fenster. */
@@ -57,11 +61,90 @@ export function stelleVon(z, wer, alteStelle) {
 /* Symbol je Einheit */
 export const EINHEIT_SYMBOL = { wache: 'armee', bogenschuetze: 'bogen', speertraeger: 'waffen', legionaer: 'schilde', reiter: 'pferde', rammbock: 'bretter', katapult: 'quader' };
 
+const ARBEITER_ZEIGEN = 6;             // so viele mit Arbeit stehen gleich da, der Rest hinter „Alle zeigen“
+
+/** Wen die Auswahl vorschlägt: die Besten ohne Arbeit, reicht das nicht, die Besten mit Arbeit. */
+export function vorwahl(kandidaten, leute) { return kandidaten.slice(0, leute).map(k => k.id); }
+
+/** Antippen in der Auswahl: nimmt heraus oder dazu; ist schon genug gewählt, geht der zuerst Gewählte wieder heraus. */
+export function waehleUm(gewaehlt, id, leute) {
+  if (gewaehlt.includes(id)) return gewaehlt.filter(x => x !== id);
+  return [...gewaehlt, id].slice(-leute);
+}
+
+/* Die Auswahl: wer wird ausgebildet? Steht im selben Fenster anstelle der Einheiten. */
+function baueAuswahl(wurzel, zurueck) {
+  let einheit = null, leute = 1, gewaehlt = [], alle = false, sig = '';
+  const kopf = el('div', 'rekrut-kopf'), titel = el('span', 'rekrut-titel'), liste = el('div', 'rekrut-liste'), zeilen = new Map();
+  const los = knopf('knopf-haupt rekrut-los', text('knopf.ausbilden'), null, () => {
+    const z = spiel.z, r = bildeAus(z, einheit, gewaehlt);
+    if (!r.ok) { melde(grundText(r), 'info'); return; }
+    melde(text('rekruten.begonnen', { namen: gewaehlt.map(id => anzeigeName(einwohnerNachId(z, id))).join(', ') }), 'gut', { symbol: EINHEIT_SYMBOL[einheit] });
+    /* gleich der Nächste, solange noch einer geht – sonst zurück zu den Einheiten */
+    if (kannAusbilden(z, einheit).ok) { gewaehlt = vorwahl(rekrutKandidaten(z), leute); sig = ''; aktualisiere(z); } else zurueck();
+  });
+  kopf.append(knopf('rekrut-zurueck', text('rekruten.zurueck'), null, zurueck), titel, los);
+  wurzel.append(kopf, liste);
+
+  function zeile(z, k) {
+    const e = einwohnerNachId(z, k.id), b = el('button', 'knopf leute-zeile rekrut-zeile'), mitte = el('span', 'spalte leute-mitte');
+    b.type = 'button';
+    b.addEventListener('click', ev => { ev.stopPropagation(); gewaehlt = waehleUm(gewaehlt, k.id, leute); zeigeWahl(); });
+    mitte.append(nameMitRang({ name: anzeigeName(e), rang: k.rang }),
+      el('span', 'zeile-klein', k.kaempfe ? text(k.kaempfe === 1 ? 'rekruten.kaempfe-1' : 'rekruten.kaempfe', { zahl: k.kaempfe }) : text('rekruten.neu')));
+    const rechts = el('span', 'spalte leute-rechts'), ort = k.arbeit != null ? betriebName(z, gebaeudeNachId(z, k.arbeit)) : '';
+    if (ort) rechts.appendChild(el('span', 'leute-ort', ort));
+    if (k.staerke) rechts.appendChild(el('span', 'zeile-klein', staerkeName(k.staerke)));
+    b.append(el('span', 'rekrut-haken'), figurBild(e.aussehen, null), mitte, rechts);
+    zeilen.set(k.id, b);
+    return b;
+  }
+
+  function zeigeWahl() {
+    for (const [id, b] of zeilen) { const an = gewaehlt.includes(id); setzeKlasse(b, 'gewaehlt', an); b.setAttribute('aria-pressed', String(an)); }
+    setzeText(titel, text('rekruten.titel', { einheit: EINHEITEN[einheit].name }) + (leute > 1 ? ' ' + text('rekruten.anzahl', { zahl: gewaehlt.length, soll: leute }) : ''));
+    const ok = kannAusbilden(spiel.z, einheit, gewaehlt).ok;
+    setzeKlasse(los, 'aus', !ok);
+    los.setAttribute('aria-disabled', String(!ok));
+  }
+
+  function aktualisiere(z) {
+    const k = rekrutKandidaten(z), neu = JSON.stringify([k, alle]);
+    gewaehlt = gewaehlt.filter(id => k.some(x => x.id === id));            // inzwischen weggezogen oder schon Rekrut
+    if (neu !== sig) {
+      sig = neu;
+      liste.textContent = '';
+      zeilen.clear();
+      const frei = k.filter(x => x.frei), arbeit = k.filter(x => !x.frei);
+      liste.appendChild(el('h3', 'lager-bereich', text('rekruten.frei')));
+      if (!frei.length) liste.appendChild(el('p', 'fenster-hinweis', text('rekruten.frei-keine')));
+      for (const x of frei) liste.appendChild(zeile(z, x));
+      if (arbeit.length) {
+        liste.appendChild(el('h3', 'lager-bereich', text('rekruten.arbeit')));
+        for (const x of alle ? arbeit : arbeit.slice(0, ARBEITER_ZEIGEN)) liste.appendChild(zeile(z, x));
+        if (!alle && arbeit.length > ARBEITER_ZEIGEN) liste.appendChild(knopf('rekrut-mehr', text('rekruten.mehr', { zahl: arbeit.length }), null, () => { alle = true; aktualisiere(spiel.z); }));
+      }
+    }
+    zeigeWahl();
+  }
+
+  return {
+    oeffne(id) { einheit = id; leute = leuteJe(id); alle = false; sig = ''; gewaehlt = vorwahl(rekrutKandidaten(spiel.z), leute); aktualisiere(spiel.z); },
+    aktualisiere
+  };
+}
+
 export const KASERNE_FENSTER = {
   titel: () => text('fenster.kaserne'),
   symbol: 'armee',
   gross: true,
-  baue(inhalt) {
+  baue(fenster) {
+    const inhalt = el('div', 'kaserne-teil'), wahlEl = el('div', 'kaserne-teil');
+    fenster.append(inhalt, wahlEl);
+    wahlEl.hidden = true;
+    let haupt = 0;                                  // Rollstand der Einheiten, damit man nach der Auswahl an derselben Stelle weitermacht
+    const wahl = baueAuswahl(wahlEl, () => { wahlEl.hidden = true; inhalt.hidden = false; fenster.scrollTop = haupt; aktualisiere(spiel.z); });
+
     /* Stärke der Armee: Angriff (alle Soldaten auf dem Feld) und Verteidigung des Dorfs */
     const staerke = el('div', 'welt-werte');
     const wertFeld = name => { const w = el('div', 'welt-wert'); const zahl = el('span', 'welt-wert-zahl', '0'); w.append(zahl, el('span', 'welt-wert-name', name)); staerke.appendChild(w); return zahl; };
@@ -91,9 +174,11 @@ export const KASERNE_FENSTER = {
       k.el.appendChild(plus);
       spalte.appendChild(k.el);
       const los = knopf('knopf-haupt', text('knopf.ausbilden'), null, () => {
-        const r = bildeAus(spiel.z, id);
-        if (r.ok) melde(text('meldung.ausbildung-begonnen'), 'gut', { symbol: EINHEIT_SYMBOL[id] });
-        else melde(grundText(r), 'info');
+        const p = kannAusbilden(spiel.z, id);
+        if (!p.ok) { melde(grundText(p), 'info'); return; }
+        haupt = fenster.scrollTop;
+        inhalt.hidden = true; wahlEl.hidden = false; fenster.scrollTop = 0;
+        wahl.oeffne(id);
       });
       kopf.append(symbolBild(EINHEIT_SYMBOL[id] || 'armee', 32), spalte, los);
       const grund = el('p', 'karte-grund');
@@ -117,6 +202,7 @@ export const KASERNE_FENSTER = {
     let dienstSig = null, dienstTeile = [];
 
     function aktualisiere(z) {
+      if (!wahlEl.hidden) { wahl.aktualisiere(z); return; }
       const kas = z.gebaeude.find(g => g.typ === 'kaserne');
       const mehrMoeglich = !!kas && (kas.stufe || 1) <= (GEBAEUDE.kaserne.stufen || []).length;
       setzeText(grenze, text('fenster.kaserne-grenze', { ist: unterWaffen(z), grenze: soldatenGrenze(z) }) + ' – ' +

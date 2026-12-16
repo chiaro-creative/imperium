@@ -4,7 +4,8 @@
 import { WAREN, WAREN_IDS } from '../daten/waren.js';
 import { menge, kapazitaet } from '../dorf/lager.js';
 import { text } from '../texte.js';
-import { el, symbolBild, setzeText, setzeKlasse, balken } from './dom.js';
+import { setzeUi } from './uizustand.js';
+import { el, knopf, symbolBild, setzeText, setzeKlasse, balken } from './dom.js';
 import { ganz } from './format.js';
 
 const BEREICHE = [
@@ -31,7 +32,7 @@ export const LAGER_FENSTER = {
     const platz = el('p', 'fenster-hinweis');
     const liste = el('div', 'lager-liste');
     const fuss = el('p', 'fenster-fuss', text('fenster.lager-voll-hinweis'));
-    inhalt.append(platz, liste, fuss);
+    inhalt.append(knopf('lager-uebersicht', text('uebersicht.aus-lager'), 'uebersicht', () => setzeUi({ menue: 'wirtschaft', uebersicht: 'waren' })), platz, liste, fuss);
     let sig = null, zeilen = [];
 
     function baueListe(z) {

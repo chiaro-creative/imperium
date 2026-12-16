@@ -80,7 +80,7 @@ export const ERSTE_SCHRITTE = [
   {
     schluessel: 'es-saeen', art: 'erreichen',
     titel: 'Die erste Saat',
-    text: 'Tippe das Weizenfeld an und wähle „Säen“. Das geht nur im Frühling und Sommer. Ist der Weizen reif, tippst du das Feld zum Ernten an – was im Winter noch steht, geht verloren.',
+    text: 'Sobald jemand auf dem Weizenfeld arbeitet, sät er es ein – im Frühling und Sommer. Ist der Weizen reif, tippst du das Feld zum Ernten an. Was im Winter noch steht, geht verloren.',
     ziele: [{ art: 'gesaet', typ: 'weizenfeld' }],
     belohnung: { weizen: 10 },
     nurInSaatzeit: 'weizenfeld'          // außerhalb der Saatzeit wird dieser Schritt übersprungen

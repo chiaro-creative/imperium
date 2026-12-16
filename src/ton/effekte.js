@@ -87,7 +87,7 @@ export const EREIGNIS_EFFEKT = {
   'gebaeude-fertig': 'fertig',
   'forum-ausgebaut': 'forum',
   'gebaeude-abgerissen': 'abriss',
-  'gesaet': 'saat',
+  'gesaet': d => d?.selbst ? null : 'saat',         // von selbst gesät: still
   'geerntet': 'ernte',
   'auftrag-erfuellt': 'auftrag',
   'tribut-erhalten': 'muenzen',

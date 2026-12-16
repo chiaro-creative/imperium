@@ -1045,6 +1045,25 @@ export const KARTEN = {
     '................'
   ],
 
+  uebersicht: [ // Tafel mit drei Zeilen: grün, gelb, rot (Urteil je Ware)
+    '................',
+    '..nnnnnnnnnnnn..',
+    '..nppppppppppn..',
+    '..npggpTTTTTpn..',
+    '..npggpppppppn..',
+    '..nppppppppppn..',
+    '..npaapTTTTppn..',
+    '..npaapppppppn..',
+    '..nppppppppppn..',
+    '..npmmpTTTTTpn..',
+    '..npmmpppppppn..',
+    '..nppppppppppn..',
+    '..nnnnnnnnnnnn..',
+    '................',
+    '................',
+    '................'
+  ],
+
   menue: [ // drei Balken
     '................',
     '................',
@@ -1392,7 +1411,7 @@ export const ERSATZ = [
 /* Die Bedien-Symbole, die ARCHITEKTUR.md 5.10 verlangt (die Waren kommen aus daten/waren.js). */
 export const BEDIEN_SYMBOLE = ['hilfe', 
   'einwohner', 'zufrieden', 'neutral', 'unzufrieden', 'essen', 'sicherheit', 'vergnuegen',
-  'sonne', 'mond', 'fruehling', 'sommer', 'herbst', 'winter', 'bauen', 'weltkarte', 'armee', 'auftraege', 'menue', 'lager',
+  'sonne', 'mond', 'fruehling', 'sommer', 'herbst', 'winter', 'bauen', 'weltkarte', 'armee', 'auftraege', 'menue', 'lager', 'uebersicht',
   'hammer', 'versetzen', 'abriss', 'ausbau', 'pause', 'weiter', 'tempo1', 'tempo2', 'schlafen', 'ok', 'abbruch', 'schloss',
   'weg', 'saeen', 'ernten', 'zeit'
 ];

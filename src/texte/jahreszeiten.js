@@ -30,14 +30,14 @@ export const TEXTE_JAHRESZEITEN = {
   'zgrund.erntefest': 'Erntefest (+{punkte})',
 
   /* ---------- Zeitanzeige oben: ein Wort, beim Antippen ein Satz ---------- */
-  'jz.wort-0': 'Säen',
-  'jz.wort-1': 'Säen',
+  'jz.wort-0': 'Saat',
+  'jz.wort-1': 'Saat',
   'jz.wort-2': 'Ernte',
   'jz.wort-3': 'Frost',
-  'jz.satz-0': 'Frühling: Säe deine Felder. Weizen ist nach etwa vier Tagen reif.',
-  'jz.satz-1': 'Sommer: Säen geht noch. Ernte alles vor dem Winter.',
-  'jz.satz-2': 'Herbst: letzte Ernte, nicht mehr säen. Am Forum kannst du das Erntefest feiern.',
-  'jz.satz-2-ohne-fest': 'Herbst: letzte Ernte, nicht mehr säen. Was im Winter noch auf dem Feld steht, verdirbt.',
+  'jz.satz-0': 'Frühling: Auf leeren Feldern wird gesät. Weizen ist nach etwa vier Tagen reif.',
+  'jz.satz-1': 'Sommer: Gesät wird noch. Ernte alles vor dem Winter.',
+  'jz.satz-2': 'Herbst: letzte Ernte, gesät wird nicht mehr. Am Forum kannst du das Erntefest feiern.',
+  'jz.satz-2-ohne-fest': 'Herbst: letzte Ernte, gesät wird nicht mehr. Was im Winter noch auf dem Feld steht, verdirbt.',
   'jz.satz-3': 'Winter: Die Felder ruhen, dein Volk isst mehr. Armeen marschieren langsamer, der Fluss ist zugefroren.',
 
   /* ---------- Hinweise am Ort (ui/hinweise.js) ---------- */
@@ -50,5 +50,5 @@ export const TEXTE_JAHRESZEITEN = {
 
   /* ---------- Hilfe (ui/fenster-menue.js) ---------- */
   'hilfe.jahreszeiten-titel': 'Jahreszeiten',
-  'hilfe.jahreszeiten': 'Frühling und Sommer: säen. Herbst: letzte Ernte; ab Forum {stufe} einmal im Jahr das Erntefest am Forum – es kostet Brot und Wein und gibt {tage} Tage lang +{punkte} Zufriedenheit. Winter: Die Felder ruhen, dein Volk isst mehr. Armeen und Späher marschieren über Land nur mit zwei Dritteln des Tempos. Der Fluss friert zu: kein Fisch, kein Aufbruch über See (wer schon fährt, kommt an). Dafür beginnt im Winter kein Überfall. Oben neben der Uhr steht, was die Jahreszeit gerade bedeutet – antippen für einen Satz.'
+  'hilfe.jahreszeiten': 'Frühling und Sommer: Die Felder werden eingesät. Herbst: letzte Ernte; ab Forum {stufe} einmal im Jahr das Erntefest am Forum – es kostet Brot und Wein und gibt {tage} Tage lang +{punkte} Zufriedenheit. Winter: Die Felder ruhen, dein Volk isst mehr. Armeen und Späher marschieren über Land nur mit zwei Dritteln des Tempos. Der Fluss friert zu: kein Fisch, kein Aufbruch über See (wer schon fährt, kommt an). Dafür beginnt im Winter kein Überfall. Oben neben der Uhr steht, was die Jahreszeit gerade bedeutet – antippen für einen Satz.'
 };

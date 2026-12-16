@@ -66,7 +66,7 @@ const SCHRITTE = [
   { art: 'lesen', zeilen: ['tut.hallo-1', 'tut.hallo-2', 'tut.hallo-3'] },
   { art: 'bauen', typ: 'holzfaeller', lage: 'aussen-links', vorher: ['tut.holz-1', 'tut.holz-2'], platz: 'tut.holz-platz', strasse: ['tut.strasse-1', 'tut.strasse-2'] },
   { art: 'bauen', typ: 'weizenfeld', lage: 'aussen-rechts', vorher: ['tut.feld-1'], platz: 'tut.feld-platz' },
-  { art: 'saeen', typ: 'weizenfeld' },
+  { art: 'saeen', typ: 'weizenfeld', zeilen: ['tut.saat-1', 'tut.saat-2'] },
   { art: 'bauen', typ: 'muehle', lage: 'innen', vorher: ['tut.muehle-1', 'tut.muehle-2'], platz: 'tut.muehle-platz' },
   { art: 'lesen', zeilen: ['tut.zeichen-1', 'tut.zeichen-2', 'tut.zeichen-3'], zeichen: true },
   { art: 'karte', vorher: ['tut.ziel-1'], zeilen: ['tut.karte-1', 'tut.karte-2', 'tut.karte-3', 'tut.karte-4'] },
@@ -80,6 +80,7 @@ const KAPITEL = {
 };
 const KARTEN_KNOPF = '.leiste-knopf[data-id="weltkarte"]';
 const ABBRUCH = { abbruch: true };
+const SAAT_WARTEN = 600;        // Takte (1 Minute), dann geht es auch ohne Saat weiter
 
 /* ------------------------------------------------------------------ Zustand */
 
@@ -95,6 +96,7 @@ let zeile = 0;          // gelesene Zeilen im Schritt (lesen und „vorher“)
 let phase = null;       // { art, … } – siehe oben
 let phaseSchluessel = '';
 let ort = null;         // { x, y, b, t } – markiertes Feld des laufenden Bau-Schritts
+let saatSeit = null;    // Takt, ab dem das erste Feld fertig war (Schritt „saeen“)
 let falsch = 0;         // Zeitpunkt des letzten Hakens am falschen Platz
 let pauseVorher = null;
 let hinweis = null;     // laufender Hinweis am Ort: { id, hoch, zeilen }
@@ -474,13 +476,13 @@ function bestimmePhase(z) {
       const def = GEBAEUDE[feld.typ];
       const flaeche = { x: feld.x, y: feld.y, b: def.b, t: def.t };
       if (feld.status !== 'aktiv') return { art: 'warten', schluessel: 'tut.warten', feld: flaeche, sieh: feld };
+      /* Das Feld sät sich selbst, sobald jemand dort arbeitet. Kurz darauf warten, aber nie hängen bleiben */
       const f = feldZustand(z, feld);
-      if (f.phase !== 'leer' || !f.kannSaeen) { weiter(z); continue; }     // schon gesät oder keine Saatzeit
-      if (ui.auswahl === feld.id) {
-        return { art: 'aktion', gebaeude: feld.id, schluessel: 'tut.tippe-saeen',
-          durch: ['.knopf-aktion[data-aktion="saeen"]'], zeigeAuf: '.knopf-aktion[data-aktion="saeen"]' };
+      if (saatSeit === null) saatSeit = z.zeit.takt;
+      if (f.phase === 'leer' && (f.kannSaeen || f.grund === 'keine-arbeiter') && z.zeit.takt - saatSeit < SAAT_WARTEN) {
+        return { art: 'warten', schluessel: 'tut.warten-saat', feld: flaeche, sieh: feld };
       }
-      return { art: 'antippen', gebaeude: feld.id, schluessel: 'tut.tippe-feld', feld: flaeche, sieh: feld };
+      if (zeile < s.zeilen.length) return { art: 'lesen', schluessel: s.zeilen[zeile], sieh: feld };
     }
     weiter(z);
   }
@@ -517,6 +519,7 @@ function weiter(z) {
   nr++;
   zeile = 0;
   ort = null;
+  saatSeit = null;
   if (kapitel !== 'dorf') return;
   try {
     for (const a of auftraege(z)) {

@@ -8,7 +8,7 @@ import { baufeld } from '../src/kern/raster.js';
 import { kannBauen } from '../src/dorf/bauen.js';
 import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
 import {
-  linieKacheln, planeLinie, findePlatz, insFeld, strasseDaneben, dauerText, grundText, warenText, wort
+  abrissAuf, abrissListe, linieKacheln, planeLinie, findePlatz, insFeld, strasseDaneben, dauerText, grundText, warenText, wort
 } from '../src/ui/baumodus.js';
 
 test('Linie: waagerecht, senkrecht, schräg wird gerade, rückwärts, Höchstlänge', () => {
@@ -115,4 +115,17 @@ test('Worte: Dauer, Waren, Gründe mit Werten, Rückfall ohne Text', () => {
   assert.equal(grundText({ ok: true }), '');
   assert.equal(wort('bauleiste.gibt-es-nicht'), 'bauleiste.gibt-es-nicht');
   assert.equal(wort('bauleiste.stueck', { zahl: 4 }), '4 Stück');
+});
+
+test('Sammelabriss: Was liegt unter dem Strich? Gebäude je einmal, dazu Straßen; die Aufzählung lässt weg, was bleibt', () => {
+  const z = neuerZustand();
+  z.gebaeude = []; z.wege = {}; z.forum.stufe = 5; geaendert(z);
+  const forum = erzeugeGebaeude(z, 'forum', 24, 24, 'aktiv'), haus = erzeugeGebaeude(z, 'haus', 20, 24, 'aktiv');
+  const p1 = erzeugeGebaeude(z, 'palisade', 18, 25, 'aktiv'), p2 = erzeugeGebaeude(z, 'palisade', 19, 25, 'aktiv');
+  z.wege['23,25'] = 1; geaendert(z);
+  const a = abrissAuf(z, linieKacheln(17, 25, 26, 25, 60));
+  assert.deepEqual(a.ids, [p1.id, p2.id, haus.id, forum.id]);
+  assert.deepEqual(a.wege, ['23,25']);
+  assert.equal(abrissListe(z, a.ids, a.wege).replace(/\u00a0/g, ' '), '2 × Palisade, 1 × Haus, 1 × ' + wort('bauleiste.weg'));
+  assert.deepEqual(abrissAuf(z, [[14, 14]]), { ids: [], wege: [] });
 });

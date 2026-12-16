@@ -28,7 +28,7 @@
      hauptZutat          welche Zutat in der Warenkette (daten/ketten.js) die Hauptzutat ist (Gerberei: Rinder, nicht Bretter)
      vorrang             Reihenfolge, in der Betriebe knappe Zutaten bekommen (kleiner = zuerst, ohne Angabe 5).
                          Betriebe, die Holz nur nebenbei brauchen, kommen vor denen, die Holz selbst verarbeiten.
-     feld                { ware, ertrag, saeenIn: [Jahreszeiten], reifNach: Takte } – Spieler sät und erntet selbst.
+     feld                { ware, ertrag, saeenIn: [Jahreszeiten], reifNach: Takte } – sät sich selbst, der Spieler erntet.
                          Wächst nur mit Arbeiter. 9600 Takte = 4 Tage, 12000 = 5, 14400 = 6.
      wohnplaetze         [Stufe 1, Stufe 2, …]
      lager               zusätzlicher Lagerplatz je Ware

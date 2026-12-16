@@ -141,25 +141,30 @@ export function baue(z, typ, x, y) {
 
 /* ------------------------------------------------------------------ Versetzen */
 
-/** Darf das Gebäude auf Kachel x, y umziehen? Die eigene alte Fläche zählt als frei. → { ok, takte } (takte = Ausfallzeit) */
+/** Darf das Gebäude auf Kachel x, y umziehen? Die eigene alte Fläche zählt als frei. → { ok, takte } (takte = Ausfallzeit)
+    Auch Baustellen und Ausbauten ziehen um: Die Restzeit läuft am neuen Platz weiter (KONZEPT 15.2). */
 export function kannVersetzen(z, id, x, y) {
   const g = gebaeudeNachId(z, id);
   if (!g) return nein('unbekannt');
-  if (g.status !== 'aktiv') return nein('im-bau');
+  if (g.status !== 'aktiv' && g.status !== 'bau' && g.status !== 'ausbau') return nein('im-bau');
   const def = GEBAEUDE[g.typ];
   if (def.festerPlatz) return nein('fester-platz');            // Hafen: bleibt an seinem Platz
   const platz = pruefeFlaeche(z, def, x, y, g);
   if (platz) return nein(platz);
   if (g.x === x && g.y === y) return nein('nicht-moeglich');     // steht schon dort
-  return { ok: true, takte: umzugTakte(def) };
+  return { ok: true, takte: g.status === 'aktiv' ? umzugTakte(def) : 0 };
 }
 
-/** Versetzt: Das Gebäude steht sofort am neuen Ort, ist aber für die Umzugszeit außer Betrieb.
-    Arbeiter werden frei, ein Feld verliert seine Saat. → { ok, gebaeude, takte } */
+/** Versetzt: Das Gebäude steht sofort am neuen Ort, und nichts hört auf – laufender Durchgang, Arbeiter, Saat, Bau und
+    Ausbau gehen weiter (KONZEPT 15.2). Betriebe, die vorher an der Straße hingen und durch den Umzug abgeschnitten wären
+    (der versetzte selbst oder andere, deren Straße jetzt unter ihm liegt), bekommen ihre Straße von selbst zurück.
+    Nur mit REGELN.umzugTakte > 0 fällt er für diese Zeit aus, und seine Arbeiter werden frei.
+    → { ok, gebaeude, takte, strassen: { kacheln, betriebe, ohne } } (siehe schliesseWiederAn) */
 export function versetze(z, id, x, y) {
   const p = kannVersetzen(z, id, x, y);
   if (!p.ok) return p;
   const g = gebaeudeNachId(z, id), def = GEBAEUDE[g.typ];
+  const vorher = angeschlosseneBetriebe(z);
   g.x = x; g.y = y;
   raeumeWege(z, def, x, y);
   if (p.takte > 0) {
@@ -167,15 +172,16 @@ export function versetze(z, id, x, y) {
     g.rest = p.takte;
     gibArbeiterFrei(z, g);
   }
-  if (g.feld && g.feld.gesaet) {
-    g.feld = { gesaet: false, wuchs: 0, rest: 0 };
-    bus.melde('ernte-verloren', { gebaeude: g, anlass: 'umzug' });
+  /* Wer draußen an diesem Gebäude zu tun hatte, geht gleich zum neuen Platz (wer drin ist, bleibt drin) */
+  for (const e of z.einwohner) {
+    if (e.drin == null && e.ziel && e.ziel.g === g.id) { e.pfad = null; e.traegt = null; e.aktion = 'steht'; e.bis = z.zeit.takt; }
   }
   geaendert(z);
+  const strassen = schliesseWiederAn(z, vorher);
   zaehler(z).versetzt++;
-  bus.melde('gebaeude-versetzt', { gebaeude: g });
+  bus.melde('gebaeude-versetzt', { gebaeude: g, strassen });
   if (g.status === 'aktiv') bus.melde('gebaeude-fertig', { gebaeude: g, art: 'umzug' });
-  return { ok: true, gebaeude: g, takte: p.takte };
+  return { ok: true, gebaeude: g, takte: p.takte, strassen };
 }
 
 /* ------------------------------------------------------------------ Abreißen */
@@ -212,6 +218,57 @@ export function reisseAb(z, id) {
   zaehler(z).abgerissen++;
   bus.melde('gebaeude-abgerissen', { gebaeude: g });
   return { ok: true, zurueck };
+}
+
+/* ------------------------------------------------------------------ Vieles auf einmal abreißen (KONZEPT 15.2) */
+
+/* Auswahl ordnen: jedes Gebäude einmal, was nicht geht getrennt; Lagerhäuser zuletzt, damit die Rückgabe der anderen noch
+   in den größeren Platz passt. Straßen: jede Kachel einmal, keine unter oder neben dem Feld. */
+function ordneAbriss(z, auswahl) {
+  const ids = [...new Set(auswahl?.ids || [])], wege = [...new Set((auswahl?.wege || []).map(([x, y]) => x + ',' + y))];
+  const gehen = [], bleiben = [];
+  for (const id of ids) {
+    const p = kannAbreissen(z, id);
+    if (p.ok) gehen.push(gebaeudeNachId(z, id)); else if (p.grund !== 'unbekannt') bleiben.push({ id, grund: p.grund });
+  }
+  gehen.sort((a, b) => !!GEBAEUDE[a.typ].lager - !!GEBAEUDE[b.typ].lager);
+  return { gehen, bleiben, wege: wege.map(k => k.split(',').map(Number)).filter(([x, y]) => kannWegEntfernen(z, x, y).ok) };
+}
+
+/** Was geschähe, wenn man alles in der Auswahl { ids: [id], wege: [[x, y]] } auf einmal abreißt? Verändert nichts.
+    → { ok, gebaeude: n, wege: n, zurueck: { ware: n }, verloren: { ware: n }, bleiben: [{ id, grund }] }
+    zurueck passt ins Lager, verloren nicht mehr (volles Lager). ok = es ist etwas dabei, das weg kann. Gebäude, die es
+    inzwischen nicht mehr gibt, zählen nicht; das Forum steht in bleiben. */
+export function kannAlleAbreissen(z, auswahl) {
+  const { gehen, bleiben, wege } = ordneAbriss(z, auswahl);
+  /* Probe auf einer flachen Kopie: dieselbe Reihenfolge wie beim echten Abriss */
+  const probe = { gebaeude: z.gebaeude.slice(), lager: { ...z.lager } };
+  const zurueck = {}, verloren = {};
+  const verbuche = waren => {
+    for (const ware in waren) {
+      const n = gib(probe, ware, waren[ware]);
+      if (n > 0) zurueck[ware] = (zurueck[ware] || 0) + n;
+      if (n < waren[ware]) verloren[ware] = (verloren[ware] || 0) + waren[ware] - n;
+    }
+  };
+  for (const g of gehen) {
+    const def = GEBAEUDE[g.typ];
+    for (const a of Array.isArray(g.ausbildung) ? g.ausbildung : []) verbuche(a.kosten || {});
+    if (g.prod && def.rezepte?.[g.prod.rezept]) verbuche(def.rezepte[g.prod.rezept].rein);
+    probe.gebaeude.splice(probe.gebaeude.indexOf(g), 1);
+    verbuche(rueckgabe(g, def));
+  }
+  return { ok: gehen.length + wege.length > 0, gebaeude: gehen.length, wege: wege.length, zurueck, verloren, bleiben };
+}
+
+/** Reißt alles in der Auswahl ab, was weg kann. → wie kannAlleAbreissen, mit dem, was wirklich ins Lager kam. */
+export function reisseAlleAb(z, auswahl) {
+  const p = kannAlleAbreissen(z, auswahl);
+  if (!p.ok) return { ...p, grund: p.bleiben[0]?.grund || 'unbekannt' };
+  const { gehen, wege } = ordneAbriss(z, auswahl);
+  for (const g of gehen) reisseAb(z, g.id);
+  for (const [x, y] of wege) entferneWeg(z, x, y);
+  return p;
 }
 
 /* ------------------------------------------------------------------ Wege */
@@ -370,6 +427,29 @@ export function schliesseAn(z, g) {
   let n = 0;
   for (const [x, y] of kacheln) if (legeWeg(z, x, y).ok) n++;
   return n;
+}
+
+/** Betriebe, die gerade an der Straße zum Lager hängen. → [id, …] – vor einem Umbau merken, danach schliesseWiederAn. */
+export function angeschlosseneBetriebe(z) {
+  return z.gebaeude.filter(g => brauchtWeg(g.typ) && hatLagerAnschluss(z, g)).map(g => g.id);
+}
+
+/** Stellt nach einem Umbau die Straßen der Betriebe wieder her, die vorher angeschlossen waren (ids) und es jetzt nicht mehr
+    sind: jeweils die kürzeste Straße. Straßen kosten nichts; gezählt werden sie nicht (kein Auftrag „Lege Straßen“ erfüllt
+    sich so von selbst). → { kacheln: n, betriebe: [ids], ohne: [ids, zu denen kein Weg frei war] } */
+export function schliesseWiederAn(z, ids) {
+  const aus = { kacheln: 0, betriebe: [], ohne: [] };
+  for (const id of ids) {
+    const g = gebaeudeNachId(z, id);
+    if (!g || hatLagerAnschluss(z, g)) continue;
+    const kacheln = wegZumLager(z, g);
+    if (!kacheln) { aus.ohne.push(id); continue; }
+    for (const [x, y] of kacheln) z.wege[x + ',' + y] = 1;
+    geaendert(z);
+    aus.kacheln += kacheln.length;
+    aus.betriebe.push(id);
+  }
+  return aus;
 }
 
 /** Schließt alle fertigen Betriebe an, die noch keine Straße zum Lager haben. → { betriebe, kacheln, ohne }

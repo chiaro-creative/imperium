@@ -27,6 +27,7 @@ import { starteEingabe } from './ui/eingabe.js';
 import { starteTipper } from './ui/tipper.js';
 import { starteBaumodus } from './ui/baumodus.js';
 import { starteRodung } from './ui/rodung.js';
+import { umbauBild, umbauOffen } from './ui/umbau.js';                    // Dorf neu aufstellen (KONZEPT 15.2)
 import { starteHud } from './ui/hud.js';
 import { kampfschirmOffen } from './ui/kampfschirm.js';
 import { sicht } from './ui/kamera.js';
@@ -102,7 +103,7 @@ function bild(jetzt) {
   zeit += dt;
   const z = spiel.z;
 
-  if (!ui.pause && !abwesenheitHaeltAn()) {
+  if (!ui.pause && !umbauOffen() && !abwesenheitHaeltAn()) {          // im Umbau steht die Zeit
     rest += dt * TAKTE_PRO_SEKUNDE * ui.tempo;
     let n = 0;
     while (rest >= 1 && n < 30) {
@@ -119,9 +120,10 @@ function bild(jetzt) {
 
   passeAn(leinwandEl);
   begrenze(z);
-  try { aktualisiereLeben(z, ui.pause ? 0 : dt, sicht()); } catch (fehler) { console.error(fehler); }
+  const szene = umbauBild(z);                                           // der Entwurf, solange umgebaut wird
+  if (szene === z) { try { aktualisiereLeben(z, ui.pause ? 0 : dt, sicht()); } catch (fehler) { console.error(fehler); } }
   /* Läuft der Kampf als eigener Bildschirm, wird das Dorf dahinter nicht gezeichnet (Boden und Schatten gehören dann der Szene) */
-  if (!kampfschirmOffen()) { try { zeichneDorf(c, z, zeit, ui.pause ? 1 : rest, vorher); } catch (fehler) { console.error(fehler); } }
+  if (!kampfschirmOffen()) { try { zeichneDorf(c, szene, zeit, ui.pause ? 1 : rest, vorher); } catch (fehler) { console.error(fehler); } }
   requestAnimationFrame(bild);
 }
 

@@ -24,6 +24,7 @@ import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { bus } from '../kern/bus.js';
 import { gebaeudeNachId } from '../kern/zustand.js';
 import { fehlt, nimm, gib } from './lager.js';
+import { kaempfeVon, rangVon } from './veteranen.js';
 
 const nein = (grund, mehr) => ({ ok: false, grund, ...mehr });
 
@@ -100,17 +101,36 @@ export function soldatenGrenze(z) {
 export function soldatenAnteilJetzt(z) { return soldatenAnteil(z); }
 
 /** Wer kann Rekrut werden? Bevorzugt ein freier Einwohner (der erste), sonst ein Arbeiter (der zuletzt Zugezogene);
-    von Hand fest Eingeteilte (dorf/zuweisung.js) zuletzt. Innerhalb dieser Stufen geht die Stärke „Kämpfer“ vor. */
+    von Hand fest Eingeteilte (dorf/zuweisung.js) zuletzt. Innerhalb dieser Stufen geht vor, wer schon einen Rang aus Kämpfen
+    hat (dorf/veteranen.js), dann die Stärke „Kämpfer“. */
+const darfRekrutWerden = e => (e.rolle === 'frei' || e.rolle === 'arbeiter') && e.aktion !== 'zieht-weg' && !e.fort;
+const RANG_WERT = { veteran: 4, erfahren: 2 };
+const eignung = e => (e.rolle === 'frei' ? 20 : e.fest == null ? 10 : 0) + (RANG_WERT[rangVon(e)] || 0) + (e.staerke === 'kaempfer' ? 1 : 0);
+
 function findeRekrut(z, ohne) {
   let wahl = null, best = -1;
   for (const e of z.einwohner) {
     if (ohne && ohne.includes(e)) continue;
-    if (e.aktion === 'zieht-weg' || e.fort) continue;      // wer gerade wegzieht, wird kein Soldat mehr
-    if (e.rolle !== 'frei' && e.rolle !== 'arbeiter') continue;
-    const w = (e.rolle === 'frei' ? 4 : e.fest == null ? 2 : 0) + (e.staerke === 'kaempfer' ? 1 : 0);
+    if (!darfRekrutWerden(e)) continue;                    // wer gerade wegzieht, wird kein Soldat mehr
+    const w = eignung(e);
     if (e.rolle === 'frei' ? w > best : w >= best) { best = w; wahl = e; }
   }
   return wahl;
+}
+
+/** Alle, die Soldat werden können, die Geeignetsten zuerst: ohne Arbeit vor Arbeitern, Veteranen vor den anderen (KONZEPT 15.2).
+    → [{ id, frei (ohne Arbeit), arbeit (Gebäude-ID | null), fest, staerke, rang, kaempfe }] */
+export function rekrutKandidaten(z) {
+  return z.einwohner.filter(darfRekrutWerden)
+    .map(e => ({ e, w: eignung(e) })).sort((a, b) => b.w - a.w || a.e.id - b.e.id)
+    .map(({ e }) => ({ id: e.id, frei: e.rolle === 'frei', arbeit: e.arbeit ?? null, fest: e.fest != null, staerke: e.staerke ?? null, rang: rangVon(e), kaempfe: kaempfeVon(e) }));
+}
+
+/* Die Gewählten (IDs) als Einwohner – oder null, wenn es nicht genau `leute` verschiedene sind, die noch dürfen. */
+function gewaehlte(z, wer, leute) {
+  const ids = [...new Set(Array.isArray(wer) ? wer : [wer])];
+  const aus = ids.map(id => z.einwohner.find(e => e.id === id)).filter(e => e && darfRekrutWerden(e));
+  return aus.length === leute && ids.length === leute ? aus : null;
 }
 
 /** Nimmt einen Einwohner aus seinem Arbeitsplatz. */
@@ -148,8 +168,9 @@ function ortFehlt(z, def) {
     unter der Obergrenze für alle `leute` der Einheit, so viele Einwohner (frei oder Arbeiter) und die Kosten.
     → { ok, kosten, dauer, leute } oder { ok: false, grund } – Gründe: 'unbekannt', 'keine-kaserne', 'im-bau',
     'kein-stall', 'stall-im-bau', 'keine-werkstatt', 'werkstatt-im-bau', 'forum-stufe' (abForum),
-    'zu-viele-soldaten' (grenze), 'keine-einwohner' (leute), 'zu-teuer' (fehlt) */
-export function kannAusbilden(z, einheit) {
+    'zu-viele-soldaten' (grenze), 'keine-einwohner' (leute), 'zu-teuer' (fehlt)
+    wer (freiwillig): IDs der Einwohner, die es werden sollen; passt die Auswahl nicht (mehr): 'auswahl' (leute) */
+export function kannAusbilden(z, einheit, wer) {
   const def = einheitVon(einheit);
   if (!def) return nein('unbekannt');
   const k = kaserne(z);
@@ -163,17 +184,19 @@ export function kannAusbilden(z, einheit) {
   if (!findeRekruten(z, leute)) return leute > 1 ? nein('keine-einwohner', { leute }) : nein('keine-einwohner');
   const f = fehlt(z, def.kosten);
   for (const ware in f) return nein('zu-teuer', { fehlt: f });
+  if (wer !== undefined && !gewaehlte(z, wer, leute)) return nein('auswahl', { leute });
   const aus = { ok: true, kosten: def.kosten, dauer: Math.ceil(def.ausbildung / ausbildungTempo(z)) };
   if (leute > 1) aus.leute = leute;
   return aus;
 }
 
-/** Beginnt die Ausbildung: nimmt die Kosten und `leute` Einwohner (sie verlassen sofort ihre Arbeit).
+/** Beginnt die Ausbildung: nimmt die Kosten und `leute` Einwohner (sie verlassen sofort ihre Arbeit) – die mit den IDs in wer,
+    ohne Angabe die Geeignetsten (findeRekrut).
     → { ok, einwohner (der Erste), helfer [weitere] } */
-export function bildeAus(z, einheit) {
-  const p = kannAusbilden(z, einheit);
+export function bildeAus(z, einheit, wer) {
+  const p = kannAusbilden(z, einheit, wer);
   if (!p.ok) return p;
-  const def = EINHEITEN[einheit], alle = findeRekruten(z, leuteJe(einheit));
+  const def = EINHEITEN[einheit], leute = leuteJe(einheit), alle = wer !== undefined ? gewaehlte(z, wer, leute) : findeRekruten(z, leute);
   nimm(z, def.kosten);
   for (const e of alle) { nimmAusArbeit(z, e); e.rolle = 'rekrut'; }
   const [e, ...helfer] = alle;
