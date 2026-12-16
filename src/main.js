@@ -28,6 +28,7 @@ import { starteTipper } from './ui/tipper.js';
 import { starteBaumodus } from './ui/baumodus.js';
 import { starteRodung } from './ui/rodung.js';
 import { umbauBild, umbauOffen } from './ui/umbau.js';                    // Dorf neu aufstellen (KONZEPT 15.2)
+import { starteUebernahme } from './ui/uebernahme.js';                    // altes Dorf neu aufbauen (KONZEPT 15.4)
 import { starteHud } from './ui/hud.js';
 import { kampfschirmOffen } from './ui/kampfschirm.js';
 import { sicht } from './ui/kamera.js';
@@ -65,6 +66,7 @@ async function start() {
   starteTipper();
   starteBaumodus(uiEl);
   starteRodung(uiEl);
+  starteUebernahme();                  // vor starteHud: geht der Begrüßung vor
   starteHud(uiEl);
   starteEntwickler(uiEl);
   starteTon();

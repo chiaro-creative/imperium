@@ -3,7 +3,7 @@
 export const KACHEL = 32;            // Weltpixel je Kachel
 export const KARTE = 52;             // Kacheln je Seite der ganzen Dorfkarte (Baufeld liegt mittig darin)
 export const TAKTE_PRO_SEKUNDE = 10; // feste Simulation
-export const STAND_VERSION = 1;      // Version des Spielstands
+export const STAND_VERSION = 2;      // Version des Spielstands (1 = Fassung 13 und früher, siehe dorf/uebernahme.js)
 
 /* Blickrichtungen der Figuren */
 export const UNTEN = 0, LINKS = 1, RECHTS = 2, OBEN = 3;

@@ -10,6 +10,7 @@ import { FORUM_MAX } from '../daten/forum.js';
 import { neueWelt, richteWeltEin } from '../welt/welt.js';
 import { neueAufstellungen, richteAufstellungenEin } from '../dorf/aufstellung.js';
 import { richteHafenEin } from '../dorf/hafen.js';
+import { richteUebernahmeEin } from '../dorf/uebernahme.js';
 import { festerZufall } from './zufall.js';
 import { waehleName } from '../daten/namen.js';
 import { STAERKEN, STAERKEN_IDS, istStaerke } from '../daten/staerken.js';
@@ -115,7 +116,8 @@ export function neuerZustand(saat = 20261213) {
 export function gebaeudeNachId(z, id) { return z.gebaeude.find(g => g.id === id) || null; }
 export function einwohnerNachId(z, id) { return z.einwohner.find(e => e.id === id) || null; }
 
-/** Bringt einen geladenen Spielstand auf den heutigen Aufbau. Unbekannte/zu neue Stände → null. */
+/** Bringt einen geladenen Spielstand auf den heutigen Aufbau. Unbekannte/zu neue Stände → null.
+    Die Version bleibt dabei, wie sie ist: Einen Stand der Version 1 hebt erst die Übernahme an (dorf/uebernahme.js). */
 export function migriere(z) {
   const zahl = v => typeof v === 'number' && Number.isFinite(v);
   const obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -137,7 +139,6 @@ export function migriere(z) {
   const stufe = Math.round(Number(z.forum.stufe));
   z.forum.stufe = Math.max(1, Math.min(FORUM_MAX, Number.isFinite(stufe) ? stufe : 1));
   if (!zahl(z.saat)) z.saat = 20261213;
-  z.version = STAND_VERSION;
   z.rev = (zahl(z.rev) ? z.rev : 0) + 1;
   if (!obj(z.wege)) z.wege = {};
   if (!Array.isArray(z.einwohner)) z.einwohner = [];
@@ -160,6 +161,7 @@ export function migriere(z) {
   richteAufstellungenEin(z);
   /* Hafen (seit 15.12.2026): steht an seinem festen Platz und hat seine Straße; alte Stände haben keinen – der Fluss ist einfach da */
   richteHafenEin(z);
+  richteUebernahmeEin(z);
   /* Namen, Stärken und feste Einteilung (seit 14.12.2026): alte Stände bekommen Namen und Stärke nachgerüstet,
      eine feste Einteilung gilt nur für ein Gebäude, das es noch gibt */
   for (const e of alleLeute(z)) {

@@ -1,0 +1,36 @@
+/* Ein altes Dorf neu aufbauen (ui/uebernahme.js): ein Blatt über dem leeren Feld, wie „Während du weg warst“.
+   Pergament, dunkler Rand, harter Schatten, keine Verläufe. Der Knopf steht immer da, der Text darüber rollt, wenn er nicht passt.
+   Tippflächen mindestens 44 × 44 Punkte, Schrift mindestens 13 px. */
+
+.hud .uebn-ebene {
+  pointer-events: auto;
+  position: absolute; inset: 0; z-index: 41;
+  background: rgba(42, 26, 28, .45);
+  display: flex; align-items: center; justify-content: center;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+}
+.hud .uebn-kasten {
+  width: 100%; max-width: 680px; max-height: 100%; box-sizing: border-box;
+  background: var(--perg); color: var(--text);
+  border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
+  display: flex; flex-direction: column;
+}
+.hud .uebn-inhalt { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 12px 16px 10px; }
+.hud .uebn-titel { font-size: 20px; line-height: 1.2; font-weight: 400; margin: 0 0 6px; }
+.hud .uebn-text { font-size: 15px; line-height: 1.35; margin: 0; }
+.hud .uebn-teile { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; margin-top: 12px; }
+.hud .uebn-teil { min-width: 0; padding-top: 8px; border-top: 2px solid var(--perg-schatten); }
+.hud .uebn-teil-titel { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 400; margin: 0 0 4px; }
+.hud .uebn-teil-titel .sym { flex: none; image-rendering: pixelated; }
+.hud .uebn-satz { font-size: 14px; line-height: 1.3; margin: 0 0 4px; }
+.hud .uebn-fuss { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px 12px; border-top: 2px solid var(--perg-schatten); }
+.hud .uebn-klein { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--text-leise); margin: 0; }
+.hud .uebn-los { flex: none; min-height: 44px; padding: 0 14px; }
+
+@media (max-height: 400px) {
+  .hud .uebn-inhalt { padding: 10px 14px 8px; }
+  .hud .uebn-titel { font-size: 18px; margin-bottom: 4px; }
+  .hud .uebn-text { font-size: 14px; }
+  .hud .uebn-teile { margin-top: 8px; }
+  .hud .uebn-fuss { padding: 6px 14px 10px; }
+}

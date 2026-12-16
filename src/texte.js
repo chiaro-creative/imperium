@@ -31,6 +31,7 @@ import { TEXTE_EREIGNISSE } from './texte/ereignisse.js';    // kleine Ereigniss
 import { TEXTE_ABWESENHEIT } from './texte/abwesenheit.js';     // Während du weg warst (KONZEPT 14.7)
 import { TEXTE_JAHRESZEITEN } from './texte/jahreszeiten.js';   // Jahreszeiten (KONZEPT 14.8)
 import { TEXTE_MIETE } from './texte/miete.js';                   // Miete (KONZEPT 15.1)
+import { TEXTE_UEBERNAHME } from './texte/uebernahme.js';         // alte Spielstände (KONZEPT 15.4)
 import { TEXTE_DORF_BEDIENEN } from './texte/dorf-bedienen.js';   // Aufstellungen, Übersicht, Ausbilden (KONZEPT 15.2)
 
 export const TEXTE = {
@@ -599,6 +600,7 @@ Object.assign(TEXTE, TEXTE_EREIGNISSE);
 Object.assign(TEXTE, TEXTE_ABWESENHEIT);
 Object.assign(TEXTE, TEXTE_JAHRESZEITEN);
 Object.assign(TEXTE, TEXTE_MIETE);
+Object.assign(TEXTE, TEXTE_UEBERNAHME);
 Object.assign(TEXTE, TEXTE_DORF_BEDIENEN);
 
 

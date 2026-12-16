@@ -46,7 +46,7 @@ import { bus } from '../kern/bus.js';
 import { geaendert } from '../kern/zustand.js';
 import { baufeld } from '../kern/raster.js';
 import { festerPlatzAuf } from './hafen.js';
-import { angeschlosseneBetriebe, schliesseWiederAn } from './bauen.js';
+import { angeschlosseneBetriebe, schliesseWiederAn, brauchtWeg } from './bauen.js';
 
 export const AUFSTELLUNG_NUMMERN = [1, 2, 3];
 export const DORF_PLATZ = 1;                    // zeigt immer das Dorf, wie es steht
@@ -147,13 +147,13 @@ function belege(bel, def, x, y, id) {
 const STRASSE_MALUS = 2 * KARTE * KARTE;       // mehr als jede Entfernung auf der Karte
 
 /** Nächster freier Platz zu (wx, wy). Auf Straßen nur, wenn sonst nirgends Platz ist (sie würden entfallen). → [x, y] | null */
-function naechsterPlatz(bel, f, def, wx, wy, wege) {
+function naechsterPlatz(bel, f, def, wx, wy, wege, passt = null) {
   let best = null, bestWert = Infinity;
   for (let y = f.y0; y + def.t - 1 <= f.y1; y++) {
     for (let x = f.x0; x + def.b - 1 <= f.x1; x++) {
       const d = (x - wx) * (x - wx) + (y - wy) * (y - wy);
       if (d >= bestWert) continue;
-      if (!flaecheFrei(bel, f, def, x, y)) continue;
+      if (!flaecheFrei(bel, f, def, x, y) || (passt && !passt(x, y))) continue;
       let strassen = 0;
       for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) if (wege[(x + dx) + ',' + (y + dy)]) strassen++;
       const wert = d + strassen * STRASSE_MALUS;
@@ -368,6 +368,7 @@ export function planPasst(z, plan, id, x, y) {
 }
 
 /** Stellt alles aus der Ablage an den freien Platz, der dem jetzigen im Dorf am nächsten liegt (große zuerst).
+    Wer eine Straße braucht und dort eingemauert wäre, rückt an den nächsten Platz, zu dem noch ein Weg frei ist.
     → { gesetzt: n, rest: n (kein Platz frei) } */
 export function planRest(z, plan) {
   const f = baufeld(z), bel = neueBelegung(), offen = [];
@@ -389,8 +390,50 @@ export function planRest(z, plan) {
     const ort = naechsterPlatz(bel, f, GEBAEUDE[g.typ], g.x, g.y, plan.wege);
     if (ort) setze(g, ort[0], ort[1]); else rest++;
   }
+  ruecktAnDenWeg(z, plan, bel, f, offen.filter(g => brauchtWeg(g.typ) && planOrt(plan, g)[0] !== null), setze);
   for (const k in plan.wege) { const [x, y] = k.split(',').map(Number); if (bel[y * KARTE + x]) delete plan.wege[k]; }
   return { gesetzt: offen.length - rest, rest };
+}
+
+/* Versetzt Betriebe aus der Liste, zu denen kein Weg vom Lager oder Forum mehr frei ist. Ein Umzug kann andere einmauern oder
+   befreien, darum mehrere Durchgänge. Wer nirgends einen Weg bekommt, bleibt. */
+function ruecktAnDenWeg(z, plan, bel, f, liste, setze) {
+  const rand = (def, x, y) => {
+    const aus = [];
+    for (let dx = 0; dx < def.b; dx++) aus.push([x + dx, y - 1], [x + dx, y + def.t]);
+    for (let dy = 0; dy < def.t; dy++) aus.push([x - 1, y + dy], [x + def.b, y + dy]);
+    return aus;
+  };
+  const begehbar = new Set(z.gebaeude.filter(g => GEBAEUDE[g.typ].begehbar).map(g => g.id));
+  const erreichbar = () => {
+    const da = new Set(), offen = [];
+    const nimm = (x, y) => {
+      const i = y * KARTE + x;
+      if (x < f.x0 || y < f.y0 || x > f.x1 || y > f.y1 || da.has(i) || (bel[i] && !begehbar.has(bel[i]))) return;
+      da.add(i); offen.push([x, y]);
+    };
+    for (const g of z.gebaeude) {
+      const [x, y] = planOrt(plan, g);
+      if (x !== null && (g.typ === 'lager' || g.typ === 'forum')) rand(GEBAEUDE[g.typ], x, y).forEach(k => nimm(...k));
+    }
+    while (offen.length) { const [x, y] = offen.pop(); nimm(x + 1, y); nimm(x - 1, y); nimm(x, y + 1); nimm(x, y - 1); }
+    return da;
+  };
+  for (let durchgang = 0; durchgang < 4; durchgang++) {
+    let da = erreichbar(), bewegt = false;
+    const hatWeg = (def, x, y) => rand(def, x, y).some(([a, b]) => a >= f.x0 && a <= f.x1 && da.has(b * KARTE + a));
+    for (const g of liste) {
+      const def = GEBAEUDE[g.typ], [x, y] = planOrt(plan, g);
+      if (hatWeg(def, x, y)) continue;
+      const ort = naechsterPlatz(bel, f, def, x, y, plan.wege, (a, b) => hatWeg(def, a, b));
+      if (!ort) continue;
+      belege(bel, def, x, y, 0);
+      setze(g, ort[0], ort[1]);
+      da = erreichbar();
+      bewegt = true;
+    }
+    if (!bewegt) return;
+  }
 }
 
 /* ------------------------------------------------------------------ Planen (verändert z nicht) */

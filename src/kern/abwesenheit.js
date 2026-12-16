@@ -26,6 +26,7 @@ import { EINHEITEN } from '../daten/einheiten.js';
 import { volkDef } from '../daten/voelker.js';
 import { text } from '../texte.js';
 import { menge } from '../dorf/lager.js';
+import { uebernahmeLaeuft } from '../dorf/uebernahme.js';
 
 /** Die Zahlen (KONZEPT 14.7). */
 export const ABWESENHEIT = {
@@ -104,10 +105,11 @@ function imKampf(z) {
   return obj(w) && ((obj(w.ueberfall) && w.ueberfall.phase === 'gefecht') || (obj(w.feldzug) && w.feldzug.phase === 'gefecht'));
 }
 
-/** Kann jetzt nachgeholt werden? → { ok, grund?: 'tutorial' | 'kampf' | 'laeuft' } */
+/** Kann jetzt nachgeholt werden? → { ok, grund?: 'tutorial' | 'kampf' | 'laeuft' | 'uebernahme' } */
 export function kannNachholen(z) {
   if (!obj(z) || !obj(z.zeit)) return { ok: false, grund: 'kein-stand' };
   if (laufend.has(z)) return { ok: false, grund: 'laeuft' };
+  if (uebernahmeLaeuft(z)) return { ok: false, grund: 'uebernahme' };
   if (imTutorial(z)) return { ok: false, grund: 'tutorial' };
   if (imKampf(z)) return { ok: false, grund: 'kampf' };
   return { ok: true };

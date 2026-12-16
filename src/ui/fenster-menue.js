@@ -8,7 +8,7 @@ import { spiel, setzeZustand } from '../kern/aktuell.js';
 import { bus } from '../kern/bus.js';
 import { KACHEL } from '../kern/konstanten.js';
 import { neuerZustand } from '../kern/zustand.js';
-import { exportiereText, importiereText, loesche } from '../kern/speicher.js';
+import { exportiereText, ladeText as leseText, loesche } from '../kern/speicher.js';
 import { gebaeudeMitte } from '../kern/raster.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { WAREN } from '../daten/waren.js';
@@ -37,6 +37,7 @@ import { rueckfrage } from './fenster.js';
 import { spieleVorgeschichte } from '../intro/intro.js';
 import { tonStand, setzeTon } from '../ton/ton.js';
 import { schalteEntwickler } from './entwickler.js';
+import { sicherungAbschnitt } from './uebernahme.js';          // der alte Stand als Text (KONZEPT 15.4)
 import { VETERANEN } from '../dorf/veteranen.js';
 import { EREIGNIS_REGELN } from '../daten/ereignisse.js';
 import { ABWESENHEIT } from '../kern/abwesenheit.js';
@@ -126,13 +127,12 @@ export const MENUE_FENSTER = {
       tipps = tipps.filter(t => jetzt - t < 2500).concat(jetzt);
       if (tipps.length >= 5) { tipps = []; schalteEntwickler(); }
     });
-    inhalt.append(hilfe, tonTeil, sichern, laden, neu, fuss);
+    inhalt.append(hilfe, tonTeil, sichern, laden, sicherungAbschnitt({ kopiere, teile }), neu, fuss);
     return { aktualisiere() {} };
   }
 };
 
-async function kopiere(code) {
-  const t = exportiereText(spiel.z);
+async function kopiere(code, t = exportiereText(spiel.z)) {
   try {
     await navigator.clipboard.writeText(t);
     melde(text('meldung.kopiert'), 'gut', { symbol: 'ok' });
@@ -149,11 +149,10 @@ async function kopiere(code) {
   }
 }
 
-async function teile() {
-  const t = exportiereText(spiel.z);
+async function teile(t = exportiereText(spiel.z), dateiname = null) {
   const d = new Date();
   const datum = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const name = text('spielstand.dateiname', { datum });
+  const name = dateiname || text('spielstand.dateiname', { datum });
   let datei = null;
   try { datei = new File([t], name, { type: 'text/plain' }); } catch { datei = null; }
   if (datei && navigator.canShare && navigator.canShare({ files: [datei] })) {
@@ -172,7 +171,7 @@ async function teile() {
 }
 
 async function ladeText(t) {
-  const z = importiereText(t);
+  const z = await leseText(t);               // ein alter Stand wird dabei gesichert und übernommen
   if (!z) { melde(text('meldung.laden-fehler'), 'schlecht'); return; }
   const ja = await rueckfrage({ frage: text('spielstand.laden'), erklaerung: text('spielstand.laden-frage'), ja: text('spielstand.laden-ja'), nein: text('knopf.abbrechen') });
   if (!ja) return;
