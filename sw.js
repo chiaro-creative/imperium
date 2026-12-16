@@ -151,6 +151,7 @@ const DATEIEN = [
   'src/ui/jahreszeiten.css',
   'src/texte/jahreszeiten.js',
   'src/texte/miete.js',
+  'src/texte/uebernahme.js',
 
   'src/ton/ton.js',
   'src/ton/komponist.js',
@@ -172,6 +173,7 @@ const DATEIEN = [
   'src/dorf/veteranen.js',
   'src/dorf/chronik.js',
   'src/dorf/ereignisse.js',
+  'src/dorf/uebernahme.js',
   'src/daten/ereignisse.js',
   'src/grafik/ereignis-figur.js',
   'src/grafik/weltkarte.js',

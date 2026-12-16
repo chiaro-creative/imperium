@@ -12,9 +12,11 @@ import { taktMiete } from '../dorf/miete.js';
 import { taktAuftraege } from '../dorf/auftraege.js';
 import { taktRodung } from '../dorf/rodung.js';
 import { taktEreignisse } from '../dorf/ereignisse.js';
+import { uebernahmeLaeuft } from '../dorf/uebernahme.js';
 
 /** Genau ein Takt (1/10 Sekunde Spielzeit). Reihenfolge ist fest. */
 export function spielTakt(z) {
+  if (uebernahmeLaeuft(z)) return;      // ein altes Dorf wird gerade neu aufgestellt: die Zeit steht (KONZEPT 15.4)
   taktZeit(z);
   taktBauen(z);
   taktRodung(z);
