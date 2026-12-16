@@ -524,9 +524,13 @@ test('planPasst nennt den Grund; planRest findet für alles einen Platz ohne Üb
   assert.equal(planPasst(z, plan, lager.id, 0, 0).grund, 'ausserhalb');
   assert.equal(planPasst(z, plan, 99999, 17, 17).grund, 'unbekannt');
   assert.equal(planPasst(z, plan, forum.id, 17, 17).ok, true, 'das Forum darf umziehen');
-  planWeg(plan, lager.x, lager.y);                                     // Straße dort, wo das Lager hinkommt
+  planWeg(plan, lager.x, lager.y);                                     // Straße dort, wo das Lager im Dorf steht: sie bleibt, das Lager weicht aus
   assert.equal(planRest(z, plan).rest, 0);
-  assert.equal(plan.wege[lager.x + ',' + lager.y], undefined, 'keine Straße unter einem Gebäude');
+  assert.equal(plan.wege[lager.x + ',' + lager.y], 1, 'die gelegte Straße bleibt');
+  for (const g of z.gebaeude) {
+    const d = GEBAEUDE[g.typ], [x, y] = plan.gebaeude[g.id];
+    for (let dy = 0; dy < d.t; dy++) for (let dx = 0; dx < d.b; dx++) assert.ok(!plan.wege[(x + dx) + ',' + (y + dy)], 'keine Straße unter einem Gebäude');
+  }
   assert.equal(planPruefe(z, plan).ok, true);
 });
 
@@ -592,6 +596,16 @@ test('Rest aufstellen: ohne eigene Straße im Entwurf kommen die des Dorfs mit, 
   planRest(z, q);
   assert.equal(q.wege[c], 1);
   assert.equal(q.wege[a], undefined, 'wer selbst schon Straßen gelegt hat, behält genau diese');
+});
+
+test('Rest aufstellen: kein Haus landet auf einer Straße, solange daneben Platz ist', () => {
+  const z = dorf(), f = baufeld(z), haus = z.gebaeude.find(g => g.typ === 'haus');
+  const p = entwurf(z, 2);
+  /* eine Straße quer durchs ganze Feld, genau da, wo das Haus im Dorf steht */
+  for (let x = f.x0; x <= f.x1; x++) if (gebaeudeAuf(z, x, haus.y)?.typ !== 'forum') planWeg(p, x, haus.y);
+  const wege = Object.keys(p.wege).filter(k => p.wege[k]).length;
+  assert.equal(planRest(z, p).rest, 0);
+  assert.equal(Object.keys(p.wege).filter(k => p.wege[k]).length, wege, 'die gelegte Straße bleibt ganz');
 });
 
 test('Überfall angekündigt: Übernehmen wartet, der Entwurf bleibt; mit trotzUeberfall geht es (Ablauf ohne Abbrechen, KONZEPT 15.4)', () => {

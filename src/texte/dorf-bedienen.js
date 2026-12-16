@@ -138,10 +138,10 @@ export const TEXTE_DORF_BEDIENEN = {
   'hilfe.uebersicht-titel': 'Übersicht',
   'hilfe.uebersicht': 'Unten links öffnest du die Übersicht. „Gebäude“ zählt auf, was du hast, und springt beim Antippen hin. „Waren“ sagt dir je Ware, ob sie reicht, und warum nicht. „Wo hakt es?“ nennt jeden Betrieb, der steht.',
   'hilfe.umstellen-titel': 'Umstellen und abreißen',
-  'hilfe.umstellen': 'Halte ein Gebäude gedrückt und zieh es an den neuen Platz, die Arbeit läuft weiter. Zum Abreißen ziehst du über alles, was weg soll, und bestätigst einmal. Das ganze Dorf neu planst du im Menü unter „Aufstellungen“: Du beginnst mit leerem Feld, und der Entwurf bleibt gemerkt, auch halb fertig.',
+  'hilfe.umstellen': 'Tippe ein Gebäude an und zieh es an den neuen Platz, die Arbeit darin läuft weiter. Zum Abreißen ziehst du über alles, was weg soll, und bestätigst einmal. Das ganze Dorf neu planst du im Menü unter „Aufstellungen“: Du beginnst mit leerem Feld, und der Entwurf bleibt gemerkt, auch halb fertig.',
 
   /* ---------- Absagen ---------- */
-  'grund.auswahl': 'Wähle erst aus, wer ausgebildet wird.',
+  'grund.auswahl': 'Wähle erst genug Leute aus.',
   'grund.dorf': 'Dieser Platz zeigt dein Dorf, dort wird nichts gespeichert.',
   'grund.unvollstaendig': 'Es stehen noch nicht alle Gebäude.'
 };

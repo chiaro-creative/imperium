@@ -42,6 +42,7 @@ const TASTEN_TEMPO = 0.7;       // Punkte je ms beim Verschieben mit Tasten
 const geste = () => ui.modus === 'umbau' ? umbauGeste : bauGeste;
 
 const RAND = 44;                // Punkte: Rand des Bildes, an dem beim Ziehen im Baumodus die Karte mitläuft
+const RAND_HIN = 12;            // Punkte auf den Rand zu, ab denen ein Strich, der schon am Rand begann, doch rollt
 const RAND_TEMPO = 0.5;         // Punkte je ms am äußersten Rand
 
 let leinwand = null;
@@ -350,8 +351,15 @@ function schleife(jetzt) {
     weiter = true;
     /* freies Bild: unter der oberen Leiste (Bedienung B), über der Bauleiste */
     const b = kamera.breite / kamera.dpr, h = Math.min(kamera.hoehe / kamera.dpr, geste().leisteOben()), o = geste().hudUnten();
-    const kraft = (abstand) => abstand < RAND ? (1 - Math.max(0, abstand) / RAND) * RAND_TEMPO * dt : 0;
-    const dx = kraft(f.x) - kraft(b - f.x), dy = kraft(f.y - o) - kraft(h - f.y);
+    /* Wer nah am Rand ansetzt und an ihm entlang zieht, will nicht rollen (sonst reißt man Reihen ab, die man nie berührt hat):
+       Ein Rand zählt erst, wenn der Finger einmal außerhalb war oder deutlich auf ihn zu zieht. */
+    const frei = f.raender || (f.raender = {});
+    const kraft = (seite, abstand, hin) => {
+      if (abstand >= RAND || hin > RAND_HIN) frei[seite] = true;
+      return frei[seite] && abstand < RAND ? (1 - Math.max(0, abstand) / RAND) * RAND_TEMPO * dt : 0;
+    };
+    const dx = kraft('l', f.x, f.sx - f.x) - kraft('r', b - f.x, f.x - f.sx);
+    const dy = kraft('o', f.y - o, f.sy - f.y) - kraft('u', h - f.y, f.y - f.sy);
     if (dx || dy) {
       verschiebe(dx, dy);
       if (spiel.z) begrenze(spiel.z);

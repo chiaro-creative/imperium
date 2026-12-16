@@ -144,7 +144,9 @@ function belege(bel, def, x, y, id) {
   }
 }
 
-/** Nächster freier Platz zu (wx, wy). Straßen unter der Fläche zählen als Nachteil (sie würden entfallen). → [x, y] | null */
+const STRASSE_MALUS = 2 * KARTE * KARTE;       // mehr als jede Entfernung auf der Karte
+
+/** Nächster freier Platz zu (wx, wy). Auf Straßen nur, wenn sonst nirgends Platz ist (sie würden entfallen). → [x, y] | null */
 function naechsterPlatz(bel, f, def, wx, wy, wege) {
   let best = null, bestWert = Infinity;
   for (let y = f.y0; y + def.t - 1 <= f.y1; y++) {
@@ -154,7 +156,7 @@ function naechsterPlatz(bel, f, def, wx, wy, wege) {
       if (!flaecheFrei(bel, f, def, x, y)) continue;
       let strassen = 0;
       for (let dy = 0; dy < def.t; dy++) for (let dx = 0; dx < def.b; dx++) if (wege[(x + dx) + ',' + (y + dy)]) strassen++;
-      const wert = d + strassen * 6;
+      const wert = d + strassen * STRASSE_MALUS;
       if (wert < bestWert) { bestWert = wert; best = [x, y]; }
     }
   }
@@ -373,19 +375,20 @@ export function planRest(z, plan) {
     const [x, y] = planOrt(plan, g);
     if (x === null) offen.push(g); else belege(bel, GEBAEUDE[g.typ], x, y, g.id);
   }
+  /* noch keine Straße im Entwurf: die des Dorfs kommen mit, wo nichts steht */
+  const imF = k => { const [x, y] = k.split(',').map(Number); return x >= f.x0 && y >= f.y0 && x <= f.x1 && y <= f.y1; };
+  if (!Object.keys(plan.wege).some(k => plan.wege[k] && imF(k))) for (const k in z.wege) if (z.wege[k] && imF(k)) plan.wege[k] = 1;
   offen.sort((a, b) => GEBAEUDE[b.typ].b * GEBAEUDE[b.typ].t - GEBAEUDE[a.typ].b * GEBAEUDE[a.typ].t || a.id - b.id);
   /* erst alle, deren Platz im Dorf auch hier frei ist – sonst nähme ein Nachbar ihn weg */
   const spaeter = [];
   const setze = (g, x, y) => { belege(bel, GEBAEUDE[g.typ], x, y, g.id); plan.gebaeude[g.id] = [x, y, g.typ]; };
-  for (const g of offen) if (flaecheFrei(bel, f, GEBAEUDE[g.typ], g.x, g.y)) setze(g, g.x, g.y); else spaeter.push(g);
+  const aufWeg = g => { const d = GEBAEUDE[g.typ]; for (let dy = 0; dy < d.t; dy++) for (let dx = 0; dx < d.b; dx++) if (plan.wege[(g.x + dx) + ',' + (g.y + dy)]) return true; return false; };
+  for (const g of offen) if (flaecheFrei(bel, f, GEBAEUDE[g.typ], g.x, g.y) && !aufWeg(g)) setze(g, g.x, g.y); else spaeter.push(g);
   let rest = 0;
   for (const g of spaeter) {
     const ort = naechsterPlatz(bel, f, GEBAEUDE[g.typ], g.x, g.y, plan.wege);
     if (ort) setze(g, ort[0], ort[1]); else rest++;
   }
-  /* noch keine Straße im Entwurf: die des Dorfs kommen mit, wo nichts steht */
-  const imF = k => { const [x, y] = k.split(',').map(Number); return x >= f.x0 && y >= f.y0 && x <= f.x1 && y <= f.y1; };
-  if (!Object.keys(plan.wege).some(k => plan.wege[k] && imF(k))) for (const k in z.wege) if (z.wege[k] && imF(k)) plan.wege[k] = 1;
   for (const k in plan.wege) { const [x, y] = k.split(',').map(Number); if (bel[y * KARTE + x]) delete plan.wege[k]; }
   return { gesetzt: offen.length - rest, rest };
 }
