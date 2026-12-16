@@ -46,7 +46,10 @@ das ist der einfache Angriff). Ein gemerkter Plan wird an die Truppen angepasst:
 Reserve ab, dann der Vorhut, dann dem Hauptheer; neue Soldaten (und solche, die keine Gruppe hatten) kommen ins
 Hauptheer.
 
-**Vorschlag** (eine erklärbare Regel, zwei Vorschauen, keine spürbare Wartezeit):
+**Vorschlag** (eine erklärbare Regel, wenige Vorschauen, keine spürbare Wartezeit). Seit Fassung 15 richtet er sich bei einer
+erkundeten Stadt nach der Aufstellung der Wachen (siehe doku/kampf-15.md): `verteilt` alles auf die schwache Seite, `bewacht`
+zwei Fronten an anderen Seiten ohne Reserve, `leibwache` halbes Heer als Reserve an einer anderen Seite. Der passende Plan wird
+nur genommen, wenn die Vorschau damit mehr ergibt. Sonst gilt:
 1. Reserve wie beim schnellen Weg: `reserveVorschlag` (34 % der Armee), gleichmäßig aus den Feldtruppen
    (`reserveAus`); Rammbock und Katapult bleiben vorne.
 2. Hauptheer an die schwächste bekannte Seite; unerkundet an die Seite zum Dorf (sie ist immer normal).
@@ -58,10 +61,11 @@ Hauptheer.
    (bei Gleichstand Linie). Die Reserve steht an der Seite des Hauptheers.
 
 **Gründe** (Gewicht → Reihenfolge, höchstens vier): Vorhut/Hauptheer zu klein – wird aufgerieben (100) ·
+Aufstellung der Wachen (95, nur erkundet) ·
 zu wenig Brot (90) · starke Seite: Gegner +20 % (85) · Seiten unbekannt – schick einen Späher bzw. „Der Späher bringt
 bald die Seiten“ (80) · Zange braucht 10 Soldaten (72) · Formation passt schlecht (70) · „Die Seite Ost ist schwach:
-Gegner −20 %“, wenn erkundet und ungenutzt (66) · Zwei Fronten: +15 % (60) · Schwache Seite: Gegner −20 % (58) ·
-Rammbock hebt die Mauer (zum Teil) auf (55) · Formation passt (50) · „Vorhut an eine andere Seite: +15 %“, wenn das
+Gegner −20 %“, wenn erkundet und ungenutzt (66) · Zwei Fronten: +5 % (60) · Schwache Seite: Gegner −20 % (58) ·
+Rammbock hebt die Mauer (zum Teil) auf (55) · Formation passt (50) · „Vorhut an eine andere Seite: +5 %“, wenn das
 Hauptheer groß genug ist und kein Rammbock dabei verloren ginge (45) · Mauern: Keil oder Rammbock hilft (40) ·
 Gleiche Seite: Die Vorhut fängt den ersten Stoß ab (30). Prozentzahlen kommen aus `WELT.gruppen`.
 

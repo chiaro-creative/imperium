@@ -20,6 +20,7 @@ export const TEXTE_PLANER = {
   'planer.titel': 'Angriff auf die {volk}',
   'planer.seite.unbekannt': '?',
   'planer.seite.schwach': 'schwach',
+  'planer.seite.bewacht': 'bewacht',
   'planer.seite.normal': 'normal',
   'planer.seite.stark': 'stark',
   'planer.weg.satz': 'Am Weg: {liste}',

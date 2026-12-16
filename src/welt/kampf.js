@@ -15,7 +15,7 @@
    wartet. Die Rechnung bleibt dieselbe – eine eigene Stärke gegen eine gegnerische –, nur wird die eigene Stärke aus
    den Gruppen zusammengesetzt und die Verluste werden auf die Gruppen verteilt:
    - Verschiedene Seiten (zwei Fronten): die Verteidiger teilen sich nach der Stärke der Gruppen auf, beide Gruppen
-     +15 % (WELT.gruppen.zweiFronten). Hat eine der beiden weniger als 5 Mann, gibt es keine zwei Fronten: Sie wird
+     +5 % (WELT.gruppen.zweiFronten), mehr, wenn die Wachen dafür falsch stehen (WELT.gruppen.lagen). Hat eine der beiden weniger als 5 Mann, gibt es keine zwei Fronten: Sie wird
      aufgerieben (−25 %), die andere kämpft ohne Zuschlag.
    - Gleiche Seite: Verluste treffen zuerst die Vorhut, erst was sie nicht mehr tragen kann, das Hauptheer.
    - Seite: Die Verteidigung der Seite (× 0,8 / 1 / 1,2) teilt den Angriff der Gruppe (schwache Seite = × 1,25).

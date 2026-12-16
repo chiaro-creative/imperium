@@ -75,7 +75,7 @@
   /* Liegt auf dem Gerät noch eine alte Fassung, antwortet deren Service Worker bei langsamem Netz mit alten Dateien,
      während andere schon neu sind. Darum erst die neue Fassung ganz holen, dann die Seite einmal neu laden. Ohne Netz
      oder nach 90 Sekunden startet das Spiel trotzdem. FASSUNG muss zu VERSION in sw.js passen (Test: sw-fassung). */
-  const FASSUNG = 'imperium-14';
+  const FASSUNG = 'imperium-15';
   async function holeNeueFassung() {
     if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller || !('caches' in window)) return false;
     const fremd = (await caches.keys()).some(n => n.startsWith('imperium-') && n !== FASSUNG);

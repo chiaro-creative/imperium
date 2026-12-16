@@ -42,7 +42,7 @@ export function oeffneStadtansicht(volk, eltern) {
   kopf.append(el('h2', 'planer-titel', T('planer.stadt.titel', { volk: volkDef(volk).name })), el('span', 'stadtansicht-hilfe', T('planer.stadt.hilfe')), zu);
   const unten = el('div', 'stadtansicht-unten'), knoepfe = {};
   for (const s of SEITEN) {
-    const f = S.F.bauten, seite = stadtInfo(z, volk).stadt.seiten[s], wort = seite < 1 ? 'schwach' : seite > 1 ? 'stark' : 'normal';
+    const f = S.F.bauten, stadt = stadtInfo(z, volk).stadt, seite = stadt.seiten[s], wort = seite < 1 ? (stadt.lage === 'bewacht' ? 'bewacht' : 'schwach') : seite > 1 ? 'stark' : 'normal';
     const b = knopf('stadtansicht-knopf ' + wort, T('planer.stadt.seite', { seite: T('seite.' + s), wort: T('planer.seite.' + wort) }), null, () => {
       const t = f.find(x => x.seite === s && x.art === 'tor') || f.find(x => x.seite === s && x.art === 'mauer');
       szeneWeite(S, 'nah'); szeneFahre(S, t.x + 0.5 + (s === 'w' ? 3 : s === 'o' ? -3 : 0), t.y + 0.5 + (s === 'n' ? 2 : s === 's' ? -2 : 0)); A.hier = s;

@@ -260,7 +260,7 @@ export function planGruende(z, volk, plan, vorschau = vorschauAngriff(z, volk, {
     const schwach = SEITEN.find(s => seiten[s] < 1);
     const benutzt = ['haupt', 'vorhut'].some(n => vg[n] && vg[n].seite === schwach);
     /* Wo stehen die Wachen? Der wichtigste Satz nach einem Späher: Er sagt, welcher Plan hier passt. */
-    const L = G.lagen[vorschau.lage] || {}, zweiMoeglich = (v?.leute || 0) + (h?.leute || 0) + (vg.reserve?.leute || 0) >= 2 * G.frontMindestLeute;
+    const L = G.lagen[vorschau.lage] || {}, heer = (v?.leute || 0) + (h?.leute || 0) + (vg.reserve?.leute || 0), zweiMoeglich = !heer || heer >= 2 * G.frontMindestLeute;
     if (vorschau.lagePlan === 'front') dazu(95, 'gut', 'planer.lage.bewacht-gut', { zahl: prozent(L.front) });
     else if (vorschau.lagePlan === 'ruecken') dazu(95, 'gut', 'planer.lage.leibwache-gut', { zahl: prozent(L.ruecken) });
     else if (vorschau.lage === 'bewacht') dazu(95, 'tipp', zweiMoeglich ? 'planer.lage.bewacht' : 'planer.lage.bewacht-klein');
@@ -607,8 +607,9 @@ function losmarschieren() {
 
 /* ------------------------------------------------------------------ Laufend */
 
-function seitenWort(f) {
-  return typeof f !== 'number' ? T('planer.seite.unbekannt') : f < 1 ? T('planer.seite.schwach') : f > 1 ? T('planer.seite.stark') : T('planer.seite.normal');
+/* Die schwache Seite heißt „bewacht“, wenn dort die meisten Wachen stehen. */
+function seitenWort(f, lage) {
+  return typeof f !== 'number' ? T('planer.seite.unbekannt') : f < 1 && lage === 'bewacht' ? T('planer.seite.bewacht') : f < 1 ? T('planer.seite.schwach') : f > 1 ? T('planer.seite.stark') : T('planer.seite.normal');
 }
 
 /* Was steht der gewählten Gruppe im Weg? Ein Satz: „Am Weg: Graben, Tor, 2 Türme“ */
@@ -665,17 +666,18 @@ export function aktualisiere() {
   setzeText(o.formSatz, T('planer.form.' + ga.formation));
 
   /* Lagebild und Seiten */
-  for (const s of SEITEN) {
-    setzeText(o.seitenEl[s], T('seite.' + s) + ' ' + seitenWort(seiten[s]));
-    setzeKlasse(o.seitenEl[s], 'zu', s === zu);
-    setzeKlasse(o.seitenEl[s], 'gewaehlt', s === ga.seite);
-    setzeKlasse(o.seitenEl[s], 'schwach', seiten[s] < 1);
-    setzeKlasse(o.seitenEl[s], 'stark', seiten[s] > 1);
-  }
   setzeText(o.hinweis, T('planer.tippe.' + o.aktiv));
   const r = o.bild.getBoundingClientRect();
   const stadtSig = JSON.stringify([seiten, !!v?.erkundet]);
   if (stadtSig !== o.sig.stadt) { o.sig.stadt = stadtSig; o.stadt = stadtInfo(z, o.volk); o.wege = {}; }
+  const lage = o.stadt.stadt.lage;
+  for (const s of SEITEN) {
+    setzeText(o.seitenEl[s], T('seite.' + s) + ' ' + seitenWort(seiten[s], lage));
+    setzeKlasse(o.seitenEl[s], 'zu', s === zu);
+    setzeKlasse(o.seitenEl[s], 'gewaehlt', s === ga.seite);
+    setzeKlasse(o.seitenEl[s], 'schwach', seiten[s] < 1 && lage !== 'bewacht');
+    setzeKlasse(o.seitenEl[s], 'stark', seiten[s] > 1);
+  }
   const weg = o.stadt.erkundet ? (o.wege[ga.seite] ??= wegInDieStadt(o.stadt.stadt, ga.seite)) : null;
   setzeText(o.amWeg, weg ? amWegText(weg) : T('planer.weg.unbekannt'));
   const bildSig = JSON.stringify([stadtSig, zu, o.aktiv, ga.seite, GRUPPEN.map(n => [g[n].seite, soldatenIn(g[n].trupps)]), Math.round(r.width), Math.round(r.height)]);
@@ -684,7 +686,7 @@ export function aktualisiere() {
     const gruppen = {};
     for (const n of GRUPPEN) gruppen[n] = { seite: g[n].seite, soldaten: soldatenIn(g[n].trupps) };
     zeichnePlanbild(o.bild, { ...o.stadt, zugewandt: zu, gruppen, aktiv: ga.seite, weg: weg?.weg });
-    o.bild.setAttribute('aria-label', SEITEN.map(s => T('seite.' + s) + ' ' + seitenWort(seiten[s])).join(', '));
+    o.bild.setAttribute('aria-label', SEITEN.map(s => T('seite.' + s) + ' ' + seitenWort(seiten[s], lage)).join(', '));
   }
 
   /* Späher */

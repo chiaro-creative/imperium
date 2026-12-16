@@ -35,12 +35,23 @@ Erst planst du, dann siehst du zu. Der Kampf endet nicht mehr an der Mauer, er g
   haben eine zweite Mauer um den Sitz, Gallier bauen rund, Skythen haben nur ein Lager aus Wagen und Zelten.
 - Ohne Späher kennst du nur Umriss, Tore und Sitz. Mit Späher siehst du alles: im Planer klein mit deinem Weg und dem, was
   daran liegt („Am Weg: Graben, Tor, 2 Türme“), mit **„Stadt ansehen“** groß, so wie sie im Kampf dasteht.
-- Die schwache Seite hat eine dünnere Mauer und weniger Wachen, die starke hat Graben und mehr Türme.
+- Die schwache Seite hat eine dünnere Mauer, die starke hat Graben und mehr Türme.
+- **Wo die Wachen stehen, entscheidet, welcher Plan passt.** Es gibt drei Arten von Städten, nur der Späher verrät sie:
+
+| Aufstellung (`lage`) | so sieht es aus | der beste Plan |
+|---|---|---|
+| `verteilt` | überall gleich viele Wachen | alles auf die schwache Seite |
+| `bewacht` | die schwache Seite steht voller Wachen, sie heißt dann „bewacht“ | Vorhut und Hauptheer an zwei andere Seiten |
+| `leibwache` | viele Leibwachen am Sitz, sie stürmen zur ersten Bresche heraus | halbes Heer als Reserve an eine andere Seite, rufen, wenn die Leibwache draußen ist |
+
+- Die Etrusker stehen immer `verteilt`, damit der erste Gegner einfach bleibt. Sonst liegt die Aufstellung je Spielstand und
+  Volk fest. „Vorschlag“ im Planer kennt sie und stellt den passenden Plan auf, sobald die Stadt erkundet ist.
 - Gewonnen hast du, wenn der **Sitz des Anführers** fällt. Durch das Tor zu kommen reicht nicht.
 - Greifst du an zwei Seiten an, wissen die Wachen lange nicht, wohin. Sie kämpfen schlechter, und die Mauern fallen schneller.
 - Die Reserve wartet draußen und wird dabei ausgeruhter. Du kannst sie einmal rufen, sonst kommt sie nach Runde 2 von
   selbst. Einmal kannst du den Rückzug befehlen.
-- Nach einem Sieg über ein Volk baut es um: Starke und schwache Seite wechseln, Häuser und Sitz bleiben.
+- Nach einem Sieg über ein Volk baut es um: Starke und schwache Seite und die Aufstellung der Wachen wechseln, Häuser und
+  Sitz bleiben.
 
 **Was die Formationen tun**
 
@@ -78,11 +89,23 @@ Sturm mit etwas zu kleinem Heer (90 % der Stärke des Gegners), gewonnen je Seit
 | Germanen | 90 % | 60 % | 3 % |
 | Griechen | 85 % | 70 % | 20 % |
 
+Knappe Kämpfe, gewonnen je Plan und Aufstellung (Fassung 15; der passende Plan ist überall etwa gleich schwer, der falsche
+braucht rund 10 bis 30 % mehr Stärke):
+
+| Aufstellung | alles auf die schwache Seite | zwei Fronten | Reserve von einer anderen Seite |
+|---|---|---|---|
+| verteilt | **74 %** | 17 % | 15 % |
+| bewacht | 15 % | **68 %** | 4 % |
+| leibwache | 28 % | 8 % | **75 %** |
+
+Ganze Spiele (Saat 1/2/3): Fassung 14 808/866/1000 min, Fassung 15 mit den alten Gewohnheiten 808/1076/927 min, mit
+passenden Plänen 820/1206/769 min. Höchstens eine Niederlage je Spiel.
+
 Beste Formation bei gleichen Leuten: Etrusker Keil, Nubier Schildkröte, Griechen Keil und Zange, Germanen und Numider
 Linie, Karthager Aufgelöst.
 
-Die Vorhersage im Planer: Bist du dort 1,25-fach überlegen, gelingen etwa neun von zehn gut geplanten Stürmen. Bei 0,95
-gelingen etwa vier von zehn.
+Die Vorhersage im Planer rechnet die Aufstellung mit ein (`WELT.gruppen.lagen`). Über alle 20 Völker: 1,25-fach überlegen
+gelingen 98 bis 100 %, 1,1-fach 73 bis 100 %, 0,85-fach 5 bis 33 %.
 
 ## 3. Wo was steht
 
@@ -91,7 +114,7 @@ gelingen etwa vier von zehn.
 | `src/welt/stadtkampf.js` | das Raster: Wege, Trupps, Bauten, ein Schritt = 0,2 s |
 | `src/welt/stadtgefecht.js` | Aufstellung für Überfall und Sturm, Runden, Befehle, Ende |
 | `src/welt/stadt.js`, `src/daten/staedte.js` | die feste Stadt eines Volks, Bauweisen, `HAENDE` |
-| `src/daten/welt.js` | alle Zahlen unter `WELT.stadt`, Folgen eines Überfalls unter `WELT.ueberfall` |
+| `src/daten/welt.js` | alle Zahlen unter `WELT.stadt` (Aufstellungen: `lagen`), Folgen eines Überfalls unter `WELT.ueberfall` |
 | `src/grafik/kampfszene.js` | zeichnet genau diese Rechnung, entscheidet nichts |
 | `src/ui/kampfschirm.js`, `src/ui/stadtansicht.js` | Kampfbild; „Stadt ansehen“ |
 | `test/stadtkampf.test.js` | die Belege aus Abschnitt 2 |
