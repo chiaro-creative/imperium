@@ -270,3 +270,32 @@ test('Geschlossener Ring: Der Hafen im Süden wird bei einem Angriff aus Norden 
   assert.deepEqual(lauf('norden'), { hafen: false, feld: true }, 'Angriff aus Norden: nur das Feld vor dem Nordtor');
   assert.deepEqual(lauf('sueden'), { hafen: true, feld: false }, 'Angriff aus Süden: der Hafen liegt am Weg');
 });
+
+/* Fund aus dem Test von Fassung 14: Fehlte auf der abgewandten Seite ein Stück Palisade, galt der Ring als offen, und die
+   Soldaten stellten sich vor das eigene, geschlossene Tor. */
+test('Aufstellung: Auch mit einer Lücke auf der Rückseite stehen die Soldaten hinter dem Tor', () => {
+  const SEITEN = { norden: [0, -1], sueden: [0, 1], westen: [-1, 0], osten: [1, 0] };
+  const rand = (r, q) => ({ norden: [q, 17], sueden: [q, 34], westen: [17, q], osten: [34, q] })[r];
+  const gegenueber = { norden: 'sueden', sueden: 'norden', westen: 'osten', osten: 'westen' };
+  for (const richtung in SEITEN) for (const soldaten of [6, 24]) {
+    const z = neuerZustand(7);
+    z.forum.stufe = 3;
+    for (let i = 0; i < soldaten; i++) { const e = erzeugeEinwohner(z, 26 * 32, 30 * 32); e.rolle = 'soldat'; e.einheit = 'wache'; }
+    const tor = rand(richtung, 26), luecke = rand(gegenueber[richtung], 20).join();
+    for (let i = 17; i <= 34; i++) for (const [x, y] of [[i, 17], [i, 34], [17, i], [34, i]]) {
+      if (luecke === x + ',' + y || z.gebaeude.some(g => g.x === x && g.y === y)) continue;
+      erzeugeGebaeude(z, tor.join() === x + ',' + y ? 'tor' : 'palisade', x, y);
+    }
+    geaendert(z);
+    z.welt.erster.stand = 'vorbei';
+    z.welt.ueberfall = { von: 'gallier', richtung, ankunft: z.zeit.takt, staerke: 30, erster: false, phase: 'gefecht', angekommen: z.zeit.takt, kampfSaat: 5 };
+    const G = beginneUeberfall(z), [dx, dy] = SEITEN[richtung];
+    assert.equal(G.lage.ring, false);
+    assert.equal(G.eingang.art, 'tor');
+    const davor = G.feld.trupps.filter(u => u.gruppe === 'soldaten' && (Math.floor(u.x) - tor[0]) * dx + (Math.floor(u.y) - tor[1]) * dy >= 0);
+    assert.equal(davor.length, 0, richtung + ', ' + soldaten + ' Soldaten: niemand steht vor dem eigenen Tor');
+    for (let i = 0; i < 30; i++) stadtSchritt(G);                         // nach 6 Sekunden steht das Tor noch …
+    const weit = G.feld.trupps.filter(u => u.gruppe === 'soldaten' && Math.hypot(u.x - tor[0] - 0.5, u.y - tor[1] - 0.5) > 7);
+    assert.equal(weit.length, 0, richtung + ': niemand läuft ums Dorf herum zur Lücke');          // … und alle sind noch da
+  }
+});

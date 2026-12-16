@@ -21,6 +21,9 @@
   background: rgba(42, 26, 28, .45);
 }
 .hud .planer[hidden] { display: none; }
+/* Meldungen aus dem Dorf: im Planer und in der Stadtansicht nur die neueste, in der Kopfzeile – sonst liegen sie über Reitern und Stadt */
+.hud:has(.planer:not([hidden])) .meldungen, .hud:has(.stadtansicht) .meldungen { top: calc(var(--oben) + 2px); bottom: auto; }
+.hud:has(.planer:not([hidden])) .meldung:nth-last-child(n+2), .hud:has(.stadtansicht) .meldung:nth-last-child(n+2) { display: none; }
 .hud .planer-blatt {
   box-sizing: border-box; width: 100%; height: 100%; max-width: 1040px; max-height: 640px;
   display: flex; flex-direction: column; background: var(--perg);
@@ -54,6 +57,8 @@
 /* ---- links: Lagebild ---- */
 .hud .planer-lage { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 .hud .planer-karte { position: relative; width: var(--lage); height: var(--lage); flex: none; border: var(--rand); box-sizing: border-box; }
+/* Niedrige Bildschirme: Das Kärtchen gibt 18 Punkte ab, sonst ragt „Stadt ansehen“ bei drei Zeilen Hinweis unten hinaus. */
+@media (max-height: 440px) { .hud .planer-karte { width: calc(var(--lage) - 18px); height: calc(var(--lage) - 18px); align-self: center; } }
 .hud .planer-bild { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; image-rendering: pixelated; }
 .hud .planer-seite {
   position: absolute; pointer-events: none; padding: 0 4px;

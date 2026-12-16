@@ -20,6 +20,8 @@ Erst planst du, dann siehst du zu. Der Kampf endet nicht mehr an der Mauer, er g
 - Sie kommen aus der angesagten Richtung und wollen zum Forum. Was am Weg liegt, zünden sie an und plündern es, höchstens
   fünf Gebäude, dazu das Forum. Was sie nicht erreichen, bleibt heil.
 - Deine Soldaten stellen sich ihnen dort entgegen, wo ihr Weg ins Dorf führt. Die Bürger kämpfen rund ums Forum mit.
+  Geht der Weg durch ein Tor, stehen sie dahinter – auch wenn der Ring anderswo eine Lücke hat – und bleiben dort, solange
+  das Tor steht (`wandLeine`).
 - Verloren ist erst, wenn das Forum fällt oder niemand mehr kämpft.
 - **Nichts wird zerstört.** Beschädigte Gebäude stehen nach einer Niederlage einen Tag still, nach einem Sieg einen halben.
   Mauern und Tore sind danach wieder ganz.
