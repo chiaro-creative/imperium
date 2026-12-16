@@ -72,12 +72,15 @@ Sturm mit etwas zu kleinem Heer (90 % der Stärke des Gegners), gewonnen je Seit
 
 | Volk | schwach | normal | stark |
 |---|---|---|---|
-| Etrusker | 75 % | 38 % | 3 % |
-| Germanen | 68 % | 30 % | 0 % |
-| Griechen | 65 % | 33 % | 3 % |
+| Etrusker | 95 % | 70 % | 10 % |
+| Germanen | 90 % | 60 % | 3 % |
+| Griechen | 85 % | 70 % | 20 % |
 
-Beste Formation bei gleichen Leuten: Etrusker Keil, Nubier Schildkröte, Griechen Zange, Germanen und Numider Linie,
-Karthager Aufgelöst.
+Beste Formation bei gleichen Leuten: Etrusker Keil, Nubier Schildkröte, Griechen Keil und Zange, Germanen und Numider
+Linie, Karthager Aufgelöst.
+
+Die Vorhersage im Planer: Bist du dort 1,25-fach überlegen, gelingen etwa neun von zehn gut geplanten Stürmen. Bei 0,95
+gelingen etwa vier von zehn.
 
 ## 3. Wo was steht
 
@@ -91,7 +94,7 @@ Karthager Aufgelöst.
 | `src/ui/kampfschirm.js`, `src/ui/stadtansicht.js` | Kampfbild; „Stadt ansehen“ |
 | `test/stadtkampf.test.js` | die Belege aus Abschnitt 2 |
 
-- `HAENDE` gleicht die Völker aus: Bei gleicher Stärke gelingt an einer normalen Seite etwa jeder zweite Sturm. Wer Zahlen
-  unter `WELT.stadt` ändert, muss diese Werte neu bestimmen (Test „Gleich stark an einer normalen Seite“).
+- `HAENDE` gleicht die Völker untereinander aus, `WELT.stadt.krieger` stellt alle gemeinsam ein. Wer Zahlen unter `WELT.stadt`
+  ändert, prüft danach die Tests „An einer normalen Seite …“ und „Die Vorhersage im Planer stimmt“.
 - Der Bericht eines Überfalls hat zusätzlich `erreicht { lager, lagerZahl, forum, breschen, naehe }`.
 - Alte Spielstände: Ein laufender Feldzug oder Überfall ohne die neuen Felder wird mit den neuen Regeln zu Ende gerechnet.

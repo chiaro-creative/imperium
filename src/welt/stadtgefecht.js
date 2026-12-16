@@ -286,7 +286,7 @@ export function neuerSturm(ein) {
   if (V) stelleAuf(G, 'vorhut', 6);
   if (H) stelleAuf(G, 'haupt', gleich ? 10 : 6);
   /* Besatzung der Stadt: Wachen an jeder Seite, die Leibwache am Sitz */
-  const haende = gegner * (stadt.haende ?? 1);
+  const haende = gegner * (stadt.haende ?? 1) * S.krieger;
   const fronten = [V, H].filter(Boolean).map(g => g.seite), alarm = ein.zweiFronten ? S.alarmZwei : S.alarm;
   G.zweiFronten = !!ein.zweiFronten;
   for (const w of stadt.wachen) {

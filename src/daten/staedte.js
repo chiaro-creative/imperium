@@ -4,8 +4,8 @@
    ring       'eckig' (Quadrat) | 'ecken' (Quadrat mit abgeschrägten Ecken) | 'rund' | 'lager' (Wagen und Zelte, vier offene Wege)
    kern       true = der Sitz des Anführers hat noch eine eigene Mauer
    sitz       [dx, dy] Verschiebung des Sitzes aus der Mitte (Kacheln)
-   haende     so viel von der Stärke des Volks steckt in seinen Kriegern, der Rest in Mauern und Türmen. Abgestimmt: Ein
-              Angreifer mit genau derselben Stärke gewinnt an einer normalen Seite etwa jeden zweiten Kampf. */
+   haende     so viel von der Stärke des Volks steckt in seinen Kriegern, der Rest in Mauern und Türmen. Abgestimmt:
+              Alle Völker sind bei gleicher Stärke gleich schwer (WELT.stadt.krieger stellt sie gemeinsam ein). */
 
 export const BAUWEISEN = {
   italisch:     { ring: 'eckig', kern: false, sitz: [0, 0] },

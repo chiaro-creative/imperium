@@ -189,13 +189,13 @@ export const WELT = {
     ballisteWeit: 8,           // … eine Balliste weiter
     /* Was die Einheiten besonders können (Kraft aus daten/einheiten.js) */
     einheiten: {
-      bogenschuetze: { fern: 5, hieb: 0.9 }, schuetze: { fern: 5, hieb: 0.9 }, speertraeger: {}, legionaer: { pfeil: 0.9, bau: 1.1 },
+      bogenschuetze: { fern: 5, hieb: 1 }, schuetze: { fern: 5, hieb: 0.9 }, speertraeger: {}, legionaer: { pfeil: 0.9, bau: 1.1 },
       reiter: { tempo: 1.6, bau: 0.6 }, streitwagen: { tempo: 1.5, bau: 0.6 }, elefant: { tempo: 0.8, bau: 2 },
       rammbock: { tempo: 0.75, bau: 5, pfeil: 0.6, hieb: 0.4 }, katapult: { tempo: 0.7, bau: 3, bauFern: 7, hieb: 0.4 }
     },
     /* Was die Formationen unterwegs ausmachen (gegen Merkmale: FORMATIONEN unten) */
     formationen: {
-      linie: {}, keil: { pfeil: 1.15, bau: 1.4 }, schildkroete: { pfeil: 0.7, tempo: 0.7, hieb: 0.78 }, zange: {}, aufgeloest: { pfeil: 0.8, tempo: 1.1, hieb: 0.8 }
+      linie: {}, keil: { pfeil: 1.05, bau: 1.4 }, schildkroete: { pfeil: 0.7, tempo: 0.7, hieb: 0.88 }, zange: {}, aufgeloest: { pfeil: 0.8, tempo: 1.1, hieb: 0.88 }
     },
     /* Sturm auf eine fremde Stadt */
     reserveFrisch: 0.35,       // je Runde, die sie wartet, ist die Reserve so viel stärker, sobald sie eingreift …
@@ -204,7 +204,9 @@ export const WELT = {
     mass: 20,                  // die Haltepunkte der Stadt gelten für einen Gegner dieser Stärke; stärkere bauen fester
     sitzHalt: 1,               // der Sitz des Anführers hält so viel wie ein Forum × diesen Wert
     seitenHalt: { schwach: 0.8, normal: 1, stark: 1 },     // Mauer und Tor je Seite …
-    seitenWachen: { schwach: 0.9, normal: 1, stark: 1 },   // … und wie viele Wachen dort stehen
+    seitenWachen: { schwach: 0.8, normal: 1, stark: 1 },   // … und wie viele Wachen dort stehen
+    krieger: 0.86,             // alle Völker zusammen: so stark sind ihre Krieger, gemessen an daten/staedte.js HAENDE. So gewählt,
+                               // dass die Vorhersage im Planer stimmt (1,25-fach überlegen: neun von zehn Stürmen gelingen)
     leibwache: 0.3,            // dieser Teil der Krieger steht am Sitz
     stadtTurm: 0.42,           // Türme einer fremden Stadt schießen so stark wie ein Wachturm × diesen Wert
     besatzung: 24,             // so viele Trupps verteidigen die Stadt

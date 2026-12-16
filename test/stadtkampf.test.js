@@ -8,11 +8,11 @@ import { neuerZustand, erzeugeGebaeude, erzeugeEinwohner, geaendert, migriere } 
 import { bus } from '../src/kern/bus.js';
 import { festerZufall } from '../src/kern/zufall.js';
 import { KARTE } from '../src/kern/konstanten.js';
-import { WELT } from '../src/daten/welt.js';
+import { WELT, FORMATIONEN } from '../src/daten/welt.js';
 import { VOELKER, volkDef } from '../src/daten/voelker.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { BAUWEISEN, BAUWEISE_VON, HAENDE } from '../src/daten/staedte.js';
-import { armeeWert, gefechtRunde, rufeMiliz, sendeReserve } from '../src/welt/kampf.js';
+import { armeeWert, gruppenWerte, gefechtRunde, rufeMiliz, sendeReserve } from '../src/welt/kampf.js';
 import { taktWelt, berichte, beginneUeberfall, beendeUeberfall, beginneGefecht, beendeGefecht, stadtInfo } from '../src/welt/welt.js';
 import { stadtVon, STADT_RING } from '../src/welt/stadt.js';
 import { neuerSturm, stadtSchritt, stadtZuEnde } from '../src/welt/stadtgefecht.js';
@@ -227,13 +227,36 @@ test('Angriff auf die schwache Seite geht besser aus als auf die starke', () => 
   }
 });
 
-test('Gleich stark an einer normalen Seite: etwa jeder zweite Sturm gelingt; deutlich stärker gewinnt fast immer, deutlich schwächer fast nie', () => {
+test('An einer normalen Seite: mit neun Zehnteln der Stärke gelingt etwa jeder zweite Sturm; deutlich stärker gewinnt fast immer, deutlich schwächer fast nie', () => {
   for (const id of ['roemer', 'karthager', 'skythen', 'perser']) {
-    const gleich = sturm(id, { wert: 40, n: 60 });
+    const gleich = sturm(id, { wert: 36, n: 60 });
     assert.ok(gleich > 0.3 && gleich < 0.75, id + ': ' + gleich);
     assert.ok(sturm(id, { wert: 60 }) >= 0.9, id + ' mit 1,5-facher Stärke');
     assert.ok(sturm(id, { wert: 26 }) <= 0.15, id + ' mit 0,65-facher Stärke');
   }
+});
+
+test('Die Vorhersage im Planer stimmt: 1,25-fach überlegen gewinnt ein guter Plan fast immer, bei 0,95 ist es offen', () => {
+  /* Pläne wie der Vorschlag: beste Formation laut Vorhersage, Hauptheer an die schwache Seite, dazu zwei Fronten und Reserve */
+  const seiten = { n: 0.8, o: 1, s: 1, w: 1.2 }, quote = { 0.95: [0, 0], 1.25: [0, 0] };
+  const plan = f => ({ vorhut: { trupps: { speertraeger: 4, legionaer: 4 }, formation: f, seite: 'o' }, haupt: { trupps: { legionaer: 8, reiter: 5 }, formation: f, seite: 'n' },
+    reserve: { trupps: { speertraeger: 4, legionaer: 2, reiter: 3 }, formation: f, seite: 'n' } });
+  for (const id of ['etrusker', 'britannier', 'karthager', 'griechen', 'nubier', 'perser']) {
+    const def = volkDef(id);
+    const gw = Object.keys(FORMATIONEN).map(f => gruppenWerte({ gruppen: plan(f), merkmale: def.merkmale, seiten })).sort((a, b) => b.gesamt - a.gesamt)[0];
+    for (const q of [0.95, 1.25]) for (let i = 0; i < 16; i++) {
+      const gruppen = {};
+      for (const n in gw.gruppen) { const g = gw.gruppen[n]; gruppen[n] = { ...g, wert: g.wert * g.seitenFaktor / (g.front === 'zwei' ? 1 + WELT.gruppen.zweiFronten : 1) }; }
+      const G = neuerSturm({ rnd: festerZufall(i * 7919 + 13), stadt: stadtVon({ saat: 100 + i, volk: id, merkmale: def.merkmale, seiten }), gruppen, gegner: gw.gesamt / q,
+        merkmale: def.merkmale, zweiFronten: gw.zweiFronten });
+      stadtZuEnde(G);
+      quote[q][0] += G.sieg; quote[q][1]++;
+    }
+  }
+  const [knapp, klar] = [0.95, 1.25].map(q => quote[q][0] / quote[q][1]);
+  console.log('  Vorhersage 0,95: ' + Math.round(knapp * 100) + ' % gewonnen · 1,25: ' + Math.round(klar * 100) + ' %');
+  assert.ok(knapp > 0.2 && knapp < 0.7, 'knapp: ' + knapp);
+  assert.ok(klar >= 0.8, 'klar überlegen: ' + klar);
 });
 
 test('Keine Formation ist immer die beste', () => {
