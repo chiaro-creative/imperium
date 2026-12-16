@@ -98,7 +98,7 @@ function zaehleAnimation(typ, g, z, t) {
   return l;
 }
 
-test('alle sieben Betriebe der Gruppe E sind angemeldet, das Haus zeichnet drei Stufen', () => {
+test('alle sieben Betriebe der Gruppe E sind angemeldet, das Haus zeichnet sechs Stufen', () => {
   for (const typ of ALLE) assert.ok(istRegistriert(typ), typ + ' fehlt');
   const art = spriteArt('haus');
   assert.equal(art.eigeneStufen, true);
@@ -106,6 +106,9 @@ test('alle sieben Betriebe der Gruppe E sind angemeldet, das Haus zeichnet drei 
     const b2 = pruefeBild('haus', 2, v), b3 = pruefeBild('haus', 3, v);
     assert.notEqual(b3.spur.join(';'), b2.spur.join(';'), 'Haus ' + v + ': Stufe 3 sieht aus wie Stufe 2');
     assert.ok(b3.rechtecke > b2.rechtecke, 'Haus ' + v + ': Stufe 3 soll reicher sein als Stufe 2');
+    /* Stufen 4 bis 6 (KONZEPT 15.1): jede sieht anders aus als alle davor */
+    const spuren = [1, 2, 3, 4, 5, 6].map(s => pruefeBild('haus', s, v).spur.join(';'));
+    assert.equal(new Set(spuren).size, 6, 'Haus ' + v + ': sechs verschiedene Bilder');
   }
   const lichter = art.licht({ id: 3, typ: 'haus', stufe: 3 });
   assert.equal(lichter.length, 3);
@@ -129,10 +132,10 @@ test('die sechs Werkstätten sehen verschieden aus – untereinander und gegenü
 test('Höhe und Rand bleiben im Rahmen der Bauregeln', () => {
   for (const typ of ALLE) {
     const art = spriteArt(typ);
-    assert.ok(art.hoehe >= 8 && art.hoehe <= 24, typ + ': hoehe ' + art.hoehe);
+    assert.ok(art.hoehe >= 8 && art.hoehe <= (typ === 'haus' ? 44 : 24), typ + ': hoehe ' + art.hoehe);
     assert.ok(art.rand >= 6 && art.rand <= 8, typ + ': rand ' + art.rand);
   }
-  assert.equal(spriteArt('haus').hoehe, 20, 'Haus Stufe 3 passt in dieselbe Höhe');
+  assert.equal(spriteArt('haus').hoehe, 44, 'Haus: drei Geschosse (Stufe 5) und Turmzimmer (Stufe 4) brauchen mehr Höhe als die alten 20');
 });
 
 test('Weide: die Wahl (g.rezept) bestimmt die Tiere, ein Wechsel ändert das Bild sofort', () => {

@@ -16,6 +16,7 @@
 import { neuerZustand, erzeugeEinwohner } from '../src/kern/zustand.js';
 import { taktZeit, zeitInfo, TAKTE_PRO_TAG } from '../src/kern/zeit.js';
 import { baufeld, gebaeudeAuf, hatWeg, tuer, gebaeudeMitte } from '../src/kern/raster.js';
+import { WAREN } from '../src/daten/waren.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { FORUM } from '../src/daten/forum.js';
 import { EINHEITEN } from '../src/daten/einheiten.js';
@@ -40,27 +41,27 @@ import { strasseZumLager } from './dorf-a-hilfe.js';
    zuegig      kennt das Spiel: handelt sofort, nutzt Straßen, baut gleich zwei Holzfäller und Sägewerke
                und nur, was dem Forum dient.
    normal      spielt aufmerksam: nutzt Straßen (der Senat erklärt sie), merkt nach zwei Minuten Warten, was fehlt,
-               und baut nebenher Wachturm, Weinberg und Kelterei.
+               und baut nebenher Kaserne und Marktplatz.
    gemuetlich  probiert alles aus: keine Straßen, erst jeden neuen Betrieb einmal samt Kaserne, Wachen, Marktplatz
                und Hausausbau; merkt erst nach vier Minuten Warten, was fehlt.
    Alle drei bauen ein Haus, sobald die Wohnplätze voll sind, und sorgen für Schutz, wenn die Stimmung kippt. */
-const GRUND = [['holzfaeller', 1], ['weizenfeld', 1], ['steinbruch', 1], ['muehle', 1], ['baeckerei', 1], ['saegewerk', 1], ['haus', 3], ['taverne', 1]];
-const KETTE = [['steinmetz', 1], ['lehmgrube', 1], ['ziegelei', 1], ['weizenfeld', 2]];
+const GRUND = [['holzfaeller', 1], ['weizenfeld', 1], ['steinbruch', 1], ['muehle', 1], ['baeckerei', 1], ['saegewerk', 1], ['haus', 3]];
+const KETTE = [['taverne', 1], ['lehmgrube', 1], ['ziegelei', 1], ['weizenfeld', 2]];
 export const SPIELWEISEN = {
   zuegig: {
     name: 'zügig', schritt: 30, strasse: true, haeltAn: true, geduld: 300, linien: 3,
     forum1: [...GRUND, ['holzfaeller', 2], ['saegewerk', 2]],
-    forum2: [...KETTE, ['steinbruch', 2], ['steinmetz', 2]]
+    forum2: [...KETTE, ['steinbruch', 2]]
   },
   normal: {
     name: 'normal', schritt: 80, strasse: true, haeltAn: false, geduld: 1200, linien: 2,
     forum1: GRUND,
-    forum2: [...KETTE, ['wachturm', 1], ['weinberg', 1], ['kelterei', 1]]
+    forum2: [...KETTE, ['kaserne', 1], ['marktplatz', 1]]
   },
   gemuetlich: {
     name: 'gemütlich', schritt: 120, strasse: false, haeltAn: false, geduld: 2400, linien: 2,
     forum1: GRUND,
-    forum2: [...KETTE, ['weinberg', 1], ['kelterei', 1], ['wachturm', 1], ['kaserne', 1], ['wache', 2], ['marktplatz', 1], ['hausausbau', 1]]
+    forum2: [...KETTE, ['kaserne', 1], ['wache', 2], ['marktplatz', 1], ['hausausbau', 1]]
   }
 };
 
@@ -122,11 +123,11 @@ export function wohnplaetze(z) {
 export function stimmung(z) {
   const n = z.einwohner.length;
   /* Seit dem Dorf-Ausbau: Brot allein 80, Wein und Öl je +10 – wie dorf/zufriedenheit.js zählen sie auch, solange es
-     sie auf dieser Forum-Stufe noch nicht geben kann (Wein ab 2, Öl ab 3) */
+     sie auf dieser Forum-Stufe noch nicht geben kann (WAREN.ab). Ebenso (KONZEPT 15.1): vor der Kaserne vermisst niemand Schutz, vor der Taverne keine Taverne. */
   let essen = menge(z, 'brot') >= 1 ? (VOLK.essen?.brotWert ?? 100) : menge(z, 'weizen') >= V.weizenJeMahlzeit ? (VOLK.essen?.getreideWert ?? 50) : 0;
   const brot = menge(z, 'brot') >= 1;
-  if (menge(z, 'wein') > 0 || (brot && z.forum.stufe < 2)) essen += VOLK.essen?.weinBonus ?? 0;
-  if (menge(z, 'oel') > 0 || (brot && z.forum.stufe < 3)) essen += VOLK.essen?.oelBonus ?? 0;
+  if (menge(z, 'wein') > 0 || (brot && z.forum.stufe < WAREN.wein.ab)) essen += VOLK.essen?.weinBonus ?? 0;
+  if (menge(z, 'oel') > 0 || (brot && z.forum.stufe < WAREN.oel.ab)) essen += VOLK.essen?.oelBonus ?? 0;
   essen = Math.min(100, essen);
   let punkte = V.sicherGrund, deko = 0;
   const haeuser = [], orte = [];
@@ -140,12 +141,12 @@ export function stimmung(z) {
     if (def.vergnuegen && g.an !== false && (!def.arbeitsplaetze || (g.arbeiter || []).length > 0)) orte.push(g);
   }
   for (const e of z.einwohner) if (e.rolle === 'soldat') punkte += EINHEITEN[e.einheit]?.sicherheit || 0;
-  const sicherheit = n ? Math.min(100, 100 * punkte / (n * V.sicherJeKopf)) : 100;
+  const sicherheit = n && z.forum.stufe >= GEBAEUDE.kaserne.abForum ? Math.min(100, 100 * punkte / (n * V.sicherJeKopf)) : 100;
   let summe = 0, gewicht = 0;
   for (const h of haeuser) {
     const hm = gebaeudeMitte(h), w = GEBAEUDE.haus.wohnplaetze, plaetze = w[Math.min(h.stufe, w.length) - 1];
     const arten = new Set();
-    let wert = 0;
+    let wert = z.forum.stufe < GEBAEUDE.taverne.abForum ? VOLK.vergnuegen.vorTaverne : 0;
     for (const o of orte) {
       const v = GEBAEUDE[o.typ].vergnuegen, om = gebaeudeMitte(o);
       if ((om.x - hm.x) ** 2 + (om.y - hm.y) ** 2 > (v.radius * 32) ** 2 || arten.has(o.typ)) continue;
@@ -291,12 +292,12 @@ function behebeEngpass(z, m, stil, fehlt, log) {
 }
 
 /* Kippt die Stimmung Richtung „niemand zieht mehr zu“ und liegt es an der Sicherheit, sorgt der Spieler für
-   Schutz: ab Forum 2 ein Wachturm, davor ein Stück Palisade je Handgriff. → true, wenn gebaut wurde. */
+   Schutz: ab Forum 3 ein Wachturm (davor gibt es noch keine Bauten dafür). → true, wenn gebaut wurde. */
 function sorgeFuerSchutz(z, stil, log) {
   const s = stimmung(z);
   if (s.wert >= V.zuzugAb + 5 || s.sicherheit >= 90 || s.sicherheit > s.vergnuegen) return false;
   if (z.gebaeude.some(g => GEBAEUDE[g.typ].sicherheit && g.status === 'bau')) return false;
-  return baueWoPlatzIst(z, z.forum.stufe >= GEBAEUDE.wachturm.abForum ? 'wachturm' : 'palisade', stil, log);
+  return z.forum.stufe >= GEBAEUDE.wachturm.abForum && baueWoPlatzIst(z, 'wachturm', stil, log);
 }
 
 /* Ein Handgriff des Spielers. Gibt true zurück, wenn etwas getan wurde. */

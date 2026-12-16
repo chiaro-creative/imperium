@@ -30,7 +30,7 @@ const JZ_SYMBOL = ['fruehling', 'sommer', 'herbst', 'winter'];
 const BEWEGUNG_AUS = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* Die wichtigsten Waren oben: Brot und was der nächste Forum-Ausbau braucht. */
-const WAREN_OBEN = { 1: ['brot', 'holz', 'stein', 'bretter'], 2: ['brot', 'bretter', 'muenzen', 'quader'], 3: ['brot', 'quader', 'muenzen', 'ziegel'] };   // ab Forum 2 kosten Bauten Münzen (vor der vierten Ware, die am kleinsten iPhone wegfällt)
+const WAREN_OBEN = { 1: ['brot', 'holz', 'stein', 'bretter'], 2: ['brot', 'bretter', 'muenzen', 'ziegel'], 3: ['brot', 'quader', 'muenzen', 'ziegel'] };   // ab Forum 2 kosten Bauten Münzen (vor der vierten Ware, die am kleinsten iPhone wegfällt)
 
 export function baueLeisten(eltern) {
   /* ---------------- oben ---------------- */
@@ -282,7 +282,7 @@ function weltHinweis(z) {
   try { return !!(weltHaken.hinweis && weltHaken.hinweis(z)); } catch { return false; }
 }
 
-/* Jahreszeiten (KONZEPT 14.8): der Satz zur Zeitanzeige. Im Herbst erwähnt er das Erntefest erst ab Forum 2. */
+/* Jahreszeiten (KONZEPT 14.8): der Satz zur Zeitanzeige. Im Herbst erwähnt er das Erntefest erst ab Forum 3. */
 function jahreszeitSatz(z) {
   const jz = zeitInfo(z).jahreszeit;
   if (jz === 2 && (z.forum?.stufe || 1) < JAHRESZEITEN_REGELN.fest.abForum) return text('jz.satz-2-ohne-fest');

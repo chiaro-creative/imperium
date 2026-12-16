@@ -42,30 +42,30 @@ const TPT = TAKTE_PRO_TAG;
    minimal     der „faule Spieler“: nur das Nötigste, keine Ausbauten der Betriebe, kein Dauerwachstum über den Plan hinaus
    geduld      wartet der Plan so viele Takte auf eine Ware, baut er den Betrieb dafür noch einmal */
 
-const F1 = [['holzfaeller', 1], ['weizenfeld', 1], ['muehle', 1], ['baeckerei', 1], ['saegewerk', 1], ['haus', 3], ['taverne', 1], ['saegewerk', 2], ['steinbruch', 1]];
+const F1 = [['holzfaeller', 1], ['weizenfeld', 1], ['muehle', 1], ['baeckerei', 1], ['saegewerk', 1], ['haus', 3], ['saegewerk', 2], ['steinbruch', 1]];
 
 export const STILE = {
   wirtschaft: {
     name: 'Wirtschaft zuerst', schritt: 30, geduld: 900, verwaltet: true, schlaeft: false, wachenFrueh: 3, mut: 'gut', heimwache: 0, soldatenAus: 'frei',
     plan1: [...F1, ['FORUM', 2]],
-    plan2: [['steinmetz', 1], ['lehmgrube', 1], ['ziegelei', 1], ['steinbruch', 2], ['steinmetz', 2], ['kaserne', 1], ['WACHEN', 3], ['wachturm', 1],
-      ['lager', 2], ['marktplatz', 1], ['FORUM', 3], ['AUSBAU', 'kaserne', 2], ['HAUSAUSBAU', 99]],
-    plan3: [['mine', 1], ['schmelze', 1], ['schmied', 1], ['AUSBAU', 'kaserne', 3], ['bogner', 1], ['AUSBAU', 'lager', 3], ['AUSBAU', 'taverne', 3],
+    plan2: [['taverne', 1], ['lehmgrube', 1], ['ziegelei', 1], ['steinbruch', 2], ['kaserne', 1], ['WACHEN', 3],
+      ['lager', 2], ['marktplatz', 1], ['FORUM', 3], ['HAUSAUSBAU', 99]],
+    plan3: [['steinmetz', 1], ['wachturm', 1], ['AUSBAU', 'kaserne', 2], ['steinmetz', 2], ['FORUM', 4], ['mine', 1], ['schmelze', 1], ['schmied', 1], ['AUSBAU', 'kaserne', 3], ['bogner', 1], ['AUSBAU', 'lager', 3], ['AUSBAU', 'taverne', 3],
       ['olivenhain', 1], ['oelpresse', 1], ['weinberg', 1], ['kelterei', 1], ['AUSBAU', 'wachturm', 2], ['WERKAUSBAU', 3], ['mine', 2], ['schmelze', 2], ['schmied', 2]]
   },
   militaer: {
     name: 'Militär zuerst', schritt: 30, geduld: 900, verwaltet: true, schlaeft: false, wachenFrueh: 99, mut: 'mittel', heimwache: 0, soldatenAus: 'grenze',
     plan1: [...F1, ['FORUM', 2]],
-    plan2: [['kaserne', 1], ['WACHEN', 99], ['steinmetz', 1], ['lehmgrube', 1], ['ziegelei', 1], ['AUSBAU', 'kaserne', 2], ['wachturm', 1], ['steinbruch', 2], ['steinmetz', 2],
+    plan2: [['kaserne', 1], ['WACHEN', 99], ['taverne', 1], ['lehmgrube', 1], ['ziegelei', 1], ['steinbruch', 2],
       ['FORUM', 3], ['marktplatz', 1], ['lager', 2], ['HAUSAUSBAU', 99]],
-    plan3: [['mine', 1], ['schmelze', 1], ['schmied', 1], ['AUSBAU', 'kaserne', 3], ['bogner', 1], ['mine', 2], ['schmelze', 2], ['schmied', 2],
+    plan3: [['steinmetz', 1], ['AUSBAU', 'kaserne', 2], ['wachturm', 1], ['steinmetz', 2], ['FORUM', 4], ['mine', 1], ['schmelze', 1], ['schmied', 1], ['AUSBAU', 'kaserne', 3], ['bogner', 1], ['mine', 2], ['schmelze', 2], ['schmied', 2],
       ['AUSBAU', 'lager', 3], ['AUSBAU', 'taverne', 3], ['WERKAUSBAU', 3]]
   },
   faul: {
     name: 'Fauler Spieler', schritt: 150, geduld: 1e9, verwaltet: false, schlaeft: true, wachenFrueh: 3, mut: 'gut', heimwache: 0, soldatenAus: 'frei', minimal: true,
     plan1: [...F1, ['FORUM', 2]],
-    plan2: [['steinmetz', 1], ['lehmgrube', 1], ['ziegelei', 1], ['kaserne', 1], ['WACHEN', 3], ['FORUM', 3]],
-    plan3: [['mine', 1], ['schmelze', 1], ['schmied', 1]]
+    plan2: [['taverne', 1], ['lehmgrube', 1], ['ziegelei', 1], ['kaserne', 1], ['WACHEN', 3], ['FORUM', 3]],
+    plan3: [['steinmetz', 1], ['FORUM', 4], ['mine', 1], ['schmelze', 1], ['schmied', 1]]
   }
 };
 /* Tempo-Auftrag (15.12.2026): der zielstrebige Anfänger folgt den Ersten Schritten des Senats, baut danach Kaserne,
@@ -73,9 +73,9 @@ export const STILE = {
    Richtung Forum 3. Er teilt keine Arbeit von Hand ein (das tut ein Anfänger nicht). */
 STILE.senat = {
   name: 'Senat folgen', engpassBis: 3, folgsam: true, pausiertVoll: true, felderTrotzdem: true, schritt: 30, geduld: 900, verwaltet: false, schlaeft: false, wachenFrueh: 3, mut: 'gut', heimwache: 0, soldatenAus: 'grenze',
-  plan1: [['holzfaeller', 1], ['weizenfeld', 1], ['muehle', 1], ['baeckerei', 1], ['saegewerk', 1], ['haus', 3], ['taverne', 1], ['saegewerk', 2], ['steinbruch', 1], ['holzfaeller', 2], ['FORUM', 2]],
-  plan2: [['kaserne', 1], ['steinmetz', 1], ['lehmgrube', 1], ['ziegelei', 1], ['steinbruch', 2], ['FORUM', 3], ['ZIELWACHEN', 0], ['marktplatz', 1]],
-  plan3: [['mine', 1], ['schmelze', 1], ['schmied', 1]]
+  plan1: [['holzfaeller', 1], ['weizenfeld', 1], ['muehle', 1], ['baeckerei', 1], ['saegewerk', 1], ['haus', 3], ['saegewerk', 2], ['steinbruch', 1], ['holzfaeller', 2], ['FORUM', 2]],
+  plan2: [['taverne', 1], ['kaserne', 1], ['lehmgrube', 1], ['ziegelei', 1], ['steinbruch', 2], ['FORUM', 3], ['ZIELWACHEN', 0], ['marktplatz', 1]],
+  plan3: [['steinmetz', 1], ['FORUM', 4], ['mine', 1], ['schmelze', 1], ['schmied', 1]]
 };
 /* Wie „Senat folgen“, greift aber schon an, wenn die Vorschau „offen“ sagt und die eigene Stärke über der Mitte liegt */
 STILE.mutig = { ...STILE.senat, name: 'Senat, mutig', mut: 'mittel' };
@@ -258,7 +258,7 @@ function engpassBetrieb(z, ware, tiefe = 0) {
 
 /* Beste Einheit, die gerade ausgebildet werden kann: Speerträger vor Bogenschütze vor Wache. */
 function waehleEinheit(z) {
-  if (z.forum.stufe >= 3) {
+  if (z.forum.stufe >= 4) {
     if (menge(z, 'waffen') >= 1) return 'speertraeger';
     if (menge(z, 'bogen') >= 1) return 'bogenschuetze';
   }
@@ -453,7 +453,8 @@ function wuensche(z, m) {
     const einheit = waehleEinheit(z);
     const planBrauchtLeute = W.some(w => w.sperre === 'arbeiter' && !w.senat && w.id !== 'ausbildung');
     const essenSicher = stil.blind || zivilisten(z) - 1 >= essenStellen + (stil.soldatenAus === 'grenze' ? 2 : 5);
-    const darf = frei > 0 ? (stil.soldatenAus === 'grenze' || !planBrauchtLeute || planDurch) : (essenSicher && (stil.soldatenAus === 'grenze' || planDurch));
+    /* Wer dem Senat folgt, zieht niemanden aus den Betrieben ab, solange das Forum auf eine Ware wartet (sonst steht die Ziegelei leer) */
+    const darf = stil.folgsam && frei === 0 && F < 3 ? false : frei > 0 ? (stil.soldatenAus === 'grenze' || !planBrauchtLeute || planDurch) : (essenSicher && (stil.soldatenAus === 'grenze' || planDurch));
     if (daheim < grenze && darf && !(stil.minimal && sold >= 12)) {
       const p = kannAusbilden(z, einheit);
       if (p.ok || p.grund === 'zu-teuer') ausbildWunsch(einheit);
@@ -634,4 +635,4 @@ export function neuerBot(stilName) {
   return { stil, stilName, auftraege: [], keinPlatz: {}, lagerVoll: 0, planOffen: 0, feldzugGrund: null, naechstesZiel: null, arbeit: null, engpass: null };
 }
 
-export { zahl, offeneStellen, soldatenZahl, unterWaffen, unterwegs, zivilisten, TPT };
+export { zahl, offeneStellen, stellenImBau, soldatenZahl, unterWaffen, unterwegs, zivilisten, baueIrgendwo, engpassBetrieb, waehleEinheit, feldzug, bezahlbar, TPT };

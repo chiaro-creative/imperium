@@ -42,10 +42,10 @@ test('Fluss: nicht begehbar, kein Weg hindurch, nichts baubar', () => {
   assert.equal(kannBauen(z, 'hafen', PLATZ.x, FLUSS.y0).ok, false, 'auch der Hafen nicht im Wasser');
 });
 
-test('Hafen: erst ab Forum 4, nur an seinem Platz, nur einmal', () => {
-  const z3 = dorfAb(3);
-  assert.equal(kannBauen(z3, 'hafen', PLATZ.x, PLATZ.y).grund, 'forum-stufe');
-  const z = dorfAb(4);
+test('Hafen: erst ab Forum 5, nur an seinem Platz, nur einmal', () => {
+  const z4 = dorfAb(4);
+  assert.equal(kannBauen(z4, 'hafen', PLATZ.x, PLATZ.y).grund, 'forum-stufe');
+  const z = dorfAb(5);
   assert.equal(kannBauen(z, 'hafen', PLATZ.x - 1, PLATZ.y).grund, 'fester-platz');
   assert.equal(kannBauen(z, 'hafen', 16, 16).grund, 'fester-platz');
   assert.equal(kannBauen(z, 'hafen', PLATZ.x, PLATZ.y).ok, true);
@@ -58,7 +58,7 @@ test('Hafen: erst ab Forum 4, nur an seinem Platz, nur einmal', () => {
 });
 
 test('Hafen: Straße entsteht bis zum Feld, ist dort nicht entfernbar und geht mit dem Abriss', () => {
-  const z = dorfAb(4), f = baufeld(z);
+  const z = dorfAb(5), f = baufeld(z);
   const g = baue(z, 'hafen', PLATZ.x, PLATZ.y).gebaeude;
   const kacheln = festeStrasse(z);
   assert.equal(kacheln.length, PLATZ.y - f.y1 - 1);

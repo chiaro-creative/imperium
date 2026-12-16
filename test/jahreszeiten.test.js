@@ -308,7 +308,7 @@ test('Der erste, geführte Überfall bleibt: angekündigt im Herbst, er kommt am
 
 /* ------------------------------------------------------------------ Erntefest */
 
-function festDorf(takt = HERBST_AB + 600, stufe = 2) {
+function festDorf(takt = HERBST_AB + 600, stufe = 3) {        // ab Forum 3 (Wein, KONZEPT 15.1)
   const z = neuerZustand();
   z.forum.stufe = stufe;
   z.zeit.takt = takt;
@@ -330,10 +330,10 @@ test('Erntefest: Preis steigt mit dem Dorf, Brot und Wein, aufgerundet', () => {
   assert.deepEqual(festPreis(b), { brot: 35, wein: 13 });
 });
 
-test('Erntefest: ab Forum 2, nur im Herbst, einmal je Jahr, nur wenn Brot und Wein reichen – jede Absage mit Satz', () => {
-  const f1 = festDorf(HERBST_AB + 600, 1);
+test('Erntefest: ab Forum 3 (mit dem Wein), nur im Herbst, einmal je Jahr, nur wenn Brot und Wein reichen – jede Absage mit Satz', () => {
+  const f1 = festDorf(HERBST_AB + 600, 2);
   assert.equal(kannFeiern(f1).grund, 'forum-stufe');
-  assert.equal(kannFeiern(f1).abForum, 2);
+  assert.equal(kannFeiern(f1).abForum, 3);
   for (const takt of [600, JZ + 600, WINTER_AB + 600]) assert.equal(kannFeiern(festDorf(takt)).grund, 'kein-herbst', 'Takt ' + takt);
   const arm = festDorf(); arm.lager.wein = 1;
   const p = kannFeiern(arm);
@@ -423,7 +423,7 @@ test('Texte: alle Schlüssel da, Absagen ein Satz, Hinweise höchstens drei Blas
   assert.equal(hw.wann(festDorf(HERBST_AB + 600, 4), {}), false);
   const he = HINWEISE.find(h => h.id === 'erntefest');
   assert.equal(he.wann(festDorf(), {}), true);
-  assert.equal(he.wann(festDorf(HERBST_AB + 600, 1), {}), false, 'erst ab Forum 2');
+  assert.equal(he.wann(festDorf(HERBST_AB + 600, 2), {}), false, 'erst ab Forum 3');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const d of ['src/daten/jahreszeiten.js', 'src/welt/winter.js', 'src/dorf/erntefest.js', 'src/grafik/erntefest.js', 'src/ui/jahreszeiten.css', 'src/texte/jahreszeiten.js'])
     assert.ok(sw.includes("'" + d + "'"), d);

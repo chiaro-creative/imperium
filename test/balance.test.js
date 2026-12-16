@@ -15,6 +15,7 @@ import { FORUM, FORUM_MAX, feldGroesse } from '../src/daten/forum.js';
 import { EINHEITEN, MILITAER } from '../src/daten/einheiten.js';
 import { REGELN } from '../src/daten/regeln.js';
 import { WAREN } from '../src/daten/waren.js';
+import { VOLK } from '../src/daten/volk.js';
 import { START } from '../src/daten/start.js';
 import { ZEIT } from '../src/daten/zeit.js';
 import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
@@ -172,7 +173,7 @@ test('Ketten passen zusammen: Ausstoß und Verbrauch je Spieltag', () => {
   /* Ein Feld ernährt übers Jahr mindestens 8 Einwohner (3 Ernten, Winter isst mehr) */
   const brotJeWeizen = (GEBAEUDE.muehle.rezepte[0].raus.mehl / GEBAEUDE.muehle.rezepte[0].rein.weizen) *
     (GEBAEUDE.baeckerei.rezepte[0].raus.brot / GEBAEUDE.baeckerei.rezepte[0].rein.mehl);
-  const brotJeJahr = 3 * feld.ertrag * brotJeWeizen, mahlzeitenJeJahr = 18 + 6 * 1.5;
+  const brotJeJahr = 3 * feld.ertrag * brotJeWeizen, mahlzeitenJeJahr = 18 + 6 * VOLK.essen.winterFaktor;
   zeile('Ein Weizenfeld: ' + feld.ertrag + ' Weizen je Ernte nach ' + tageJeErnte + ' Tagen; 3 Ernten = ' + brotJeJahr + ' Brot im Jahr = Essen für ' +
     (brotJeJahr / mahlzeitenJeJahr).toFixed(1) + ' Einwohner.');
   assert.ok(brotJeJahr / mahlzeitenJeJahr >= 8 && brotJeJahr / mahlzeitenJeJahr <= 14);
@@ -224,7 +225,7 @@ test('Forum 2 nach etwa 8–12 Minuten, Forum 3 nach etwa 20–30 Minuten (drei 
   assert.ok(zeit('normal', 3) >= 20 && zeit('normal', 3) <= 40, 'normal, Forum 3: ' + zeit('normal', 3) + ' min');
   /* … wer das Spiel kennt, ist kaum schneller als die untere Grenze … */
   assert.ok(zeit('zuegig', 2) >= 5 && zeit('zuegig', 2) <= 12, 'zügig, Forum 2: ' + zeit('zuegig', 2) + ' min');
-  assert.ok(zeit('zuegig', 3) >= 18 && zeit('zuegig', 3) <= 35, 'zügig, Forum 3: ' + zeit('zuegig', 3) + ' min');
+  assert.ok(zeit('zuegig', 3) >= 17 && zeit('zuegig', 3) <= 35, 'zügig, Forum 3: ' + zeit('zuegig', 3) + ' min');
   /* … und wer alles ausprobiert, bleibt unter der oberen. */
   assert.ok(zeit('gemuetlich', 2) >= 8 && zeit('gemuetlich', 2) <= 16, 'gemütlich, Forum 2: ' + zeit('gemuetlich', 2) + ' min');
   assert.ok(zeit('gemuetlich', 3) >= 22 && zeit('gemuetlich', 3) <= 45, 'gemütlich, Forum 3: ' + zeit('gemuetlich', 3) + ' min');

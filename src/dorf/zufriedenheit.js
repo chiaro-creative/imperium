@@ -7,6 +7,9 @@
    Vergnügen   Jedes Haus zählt die verschiedenen Vergnügungsbauten zusammen, in deren Umkreis es liegt
                (def.vergnuegen: wert und radius, jede Art nur einmal, höchstens 100). Dazu kommt Deko.
 
+   Noch nicht frei (KONZEPT 15.1)  Was es auf dieser Forum-Stufe noch nicht geben kann, vermisst niemand: Vor der Kaserne
+               fühlt sich jeder sicher, vor der Taverne zählt jedes Haus VOLK.vergnuegen.vorTaverne dazu, ebenso Wein und Öl.
+
    Hunger      Fällt das Bedürfnis Essen unter VOLK.essen.hungerAb, ist der Gesamtwert auf hungerDeckel begrenzt
                (sonst trügen Sicherheit und Vergnügen ein hungerndes Dorf immer über die Wegzug-Grenze).
    Grund „taverne-ohne-wirt“: Ein fertiger Vergnügungsbau mit Arbeitsplatz hat niemanden und zählt deshalb nicht.
@@ -167,6 +170,7 @@ function lage(z) {
   /* Essen */
   const kost = s.kost === undefined ? kostJetzt(z) : s.kost;
   const winter = zeitInfo(z).jahreszeit === WINTER;
+  const forumStufe = z.forum ? z.forum.stufe : 1;
   const bedarf = essensBedarfJeTag(z, n);
   const brotTage = bedarf > 0 ? menge(z, 'brot') / bedarf : Infinity;
   let essen = kost >= 1 ? E.brotWert : kost > 0 ? E.getreideWert : 0;
@@ -174,9 +178,9 @@ function lage(z) {
     if (brotTage < E.knappTage) grund('essen-knapp', false); else grund('essen-gut', true);
   } else if (kost > 0) grund(s.kostFisch ? 'nur-fisch' : 'nur-getreide', false);
   else grund('essen-fehlt', false);
-  /* Was es auf dieser Forum-Stufe noch gar nicht geben kann (Wein vor Forum 2, Öl vor Forum 3), vermisst niemand:
+  /* Was es auf dieser Forum-Stufe noch gar nicht geben kann (Wein vor Forum 3, Öl vor Forum 6), vermisst niemand:
      dann zählt die Zugabe zum Brot, ohne dass etwas verbraucht wird – so bleibt der Anfang wie vor dem Dorf-Ausbau. */
-  const nochNicht = w => kost >= 1 && (WAREN[w]?.ab || 1) > (z.forum ? z.forum.stufe : 1);
+  const nochNicht = w => kost >= 1 && (WAREN[w]?.ab || 1) > forumStufe;
   if (menge(z, 'wein') > 0) { essen += E.weinBonus; grund('wein', true); } else if (nochNicht('wein')) essen += E.weinBonus;
   if (menge(z, 'oel') > 0) { essen += E.oelBonus; grund('oel', true); } else if (nochNicht('oel')) essen += E.oelBonus;
   if (winter) grund('winter', false);
@@ -205,9 +209,9 @@ function lage(z) {
     if (e.rolle === 'soldat' && !e.fort) { soldaten++; punkte += EINHEITEN[e.einheit]?.sicherheit || 0; }
   }
   const sicherBedarf = n * S.proEinwohner;
-  const sicherheit = sicherBedarf <= 0 ? 100 : Math.min(100, 100 * (punkte + S.grund) / sicherBedarf);
+  const sicherheit = sicherBedarf <= 0 || forumStufe < GEBAEUDE.kaserne.abForum ? 100 : Math.min(100, 100 * (punkte + S.grund) / sicherBedarf);
   grund(sicherheit >= S.gutAb ? 'sicher' : 'unsicher', sicherheit >= S.gutAb);
-  if (sicherheit < 100 && mauern === 0) grund('keine-mauer', false);
+  if (sicherheit < 100 && mauern === 0 && forumStufe >= GEBAEUDE.palisade.abForum) grund('keine-mauer', false);
 
   let summe = 0, gewicht = 0, ohne = 0;
   /* Ein Wirt mit passender Stärke (daten/staerken.js) lockt die Leute von weiter her: Reichweite × (1 + Bonus) */
@@ -215,7 +219,7 @@ function lage(z) {
   for (const h of haeuser) {
     const hm = gebaeudeMitte(h), def = GEBAEUDE[h.typ];
     const plaetze = def.wohnplaetze[Math.min(h.stufe || 1, def.wohnplaetze.length) - 1] || 1;
-    let wert = 0, gezaehlt = null;
+    let wert = forumStufe < GEBAEUDE.taverne.abForum ? V.vorTaverne : 0, gezaehlt = null;
     for (let oi = 0; oi < orte.length; oi++) {
       const o = orte[oi];
       const v = stufenWert(GEBAEUDE[o.typ], o.stufe, 'vergnuegen'), om = gebaeudeMitte(o);   // Taverne: Ausbaustufe
@@ -245,7 +249,7 @@ function lage(z) {
   /* Luxus: hebt den Gesamtwert */
   const luxus = luxusLage(z);
   for (const w of luxus.waren) if (w.punkte > 0) grund('luxus', true, { ware: w.ware, punkte: w.punkte });
-  if (!luxus.punkte && z.forum && z.forum.stufe >= 4 && VOLK.luxus) grund('luxus-fehlt', false, { punkte: VOLK.luxus.hoechstens });
+  if (!luxus.punkte && forumStufe >= WAREN[VOLK.luxus.waren[0]].ab && VOLK.luxus) grund('luxus-fehlt', false, { punkte: VOLK.luxus.hoechstens });
   const aufZeit = zufriedenheitAufZeit(z);                                  // Dorf-Ereignisse (KONZEPT 14.4)
   if (aufZeit > 0) grund('auf-zeit', true, { punkte: aufZeit });
   /* Erntefest: hebt den Gesamtwert wie Luxus, solange es läuft */

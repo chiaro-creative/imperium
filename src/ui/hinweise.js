@@ -19,8 +19,8 @@ import { GEBAEUDE } from '../daten/gebaeude.js';
 import { REGELN } from '../daten/regeln.js';
 import { VOLK } from '../daten/volk.js';
 import { WELT } from '../daten/welt.js';
-import { TAKTE_PRO_TAG } from '../kern/zeit.js';
-import { menge } from '../dorf/lager.js';
+import { TAKTE_PRO_TAG, zeitInfo } from '../kern/zeit.js';
+import { menge, kapazitaet } from '../dorf/lager.js';
 import { hafenVon, hatHafen } from '../dorf/hafen.js';
 import { hatMarkt, handelInfo } from '../welt/handel.js';
 import { weltInfo, ueberfallInfo } from '../welt/welt.js';
@@ -31,6 +31,8 @@ import { RODUNG } from '../daten/rodung.js';
 import { rodungInfo, streifen } from '../dorf/rodung.js';
 import { istWinter } from '../welt/winter.js';                 // Jahreszeiten (KONZEPT 14.8)
 import { festInfo } from '../dorf/erntefest.js';
+import { ZEIT } from '../daten/zeit.js';
+import { koepfeJeFeld } from '../daten/stufen.js';
 
 /* Pausen in echten Millisekunden */
 export const HINWEIS_PAUSE = {
@@ -127,6 +129,28 @@ export const HINWEISE = [
         { schluessel: 'hinweis.ereignis-3' }
       ];
     }
+  },
+  {
+    /* Miete (KONZEPT 15.1, dorf/miete.js): nach dem ersten Morgen, an dem sie kam */
+    id: 'miete',
+    wann: z => (z.miete?.gestern || 0) > 0,
+    zeilen: z => {
+      const h = (z.gebaeude || []).find(g => g.typ === 'haus' && g.status !== 'bau');
+      return [
+        { schluessel: 'hinweis.miete-1', werte: { zahl: z.miete.gestern }, zeigeAuf: '.chip-waren' },
+        { schluessel: 'hinweis.miete-2', feld: h ? { x: h.x, y: h.y, b: GEBAEUDE.haus.b, t: GEBAEUDE.haus.t } : null }
+      ];
+    }
+  },
+  {
+    /* Wintervorrat (KONZEPT 15.1): im ersten Sommer, solange Säen noch geht */
+    id: 'vorrat',
+    wann: z => zeitInfo(z).jahreszeit === 1,
+    zeilen: z => [
+      { schluessel: 'hinweis.vorrat-1', werte: { brot: Math.ceil((z.einwohner || []).length * VOLK.essen.proTag * VOLK.essen.winterFaktor * ZEIT.tageProJahreszeit / 10) * 10 } },
+      { schluessel: 'hinweis.vorrat-2', werte: { koepfe: koepfeJeFeld() }, zeigeAuf: '.bau-ecke .leiste-knopf' },
+      { schluessel: 'hinweis.vorrat-3', werte: { platz: kapazitaet(z) } }
+    ]
   },
   {
     id: 'hafen-baubar',
@@ -247,13 +271,13 @@ export const HINWEISE = [
    mit einem Satz („aufstieg.<eintrag>“, sonst „gebaeude.<typ>“); alle übrigen neuen Gebäude stehen in einer Zeile
    „Außerdem“. Stufen ohne Eintrag zeigen alle neuen Gebäude. */
 export const AUFSTIEG = {
-  2: ['kaserne', 'marktplatz', 'steinmetz', 'ziegelei'],
-  3: ['steinmauer', 'mine', 'schmied', 'olivenhain'],
-  4: ['weberei', 'weide', 'einheit:legionaer', 'hafen'],
-  5: ['muenzpraegerei', 'rezept:mine', 'werkstatt', 'garumsiederei'],
-  6: ['salbenkueche', 'theater', 'ausbau:hafen'],
-  7: ['ausbau:haus', 'ausbau:steinmauer'],
-  8: ['triumphbogen']
+  2: ['taverne', 'kaserne', 'ziegelei', 'ausbau:haus'],
+  3: ['steinmetz', 'weinberg', 'palisade', 'wachturm'],
+  4: ['mine', 'schmied', 'steinmauer', 'einheit:bogenschuetze'],
+  5: ['weberei', 'weide', 'einheit:legionaer', 'hafen'],
+  6: ['muenzpraegerei', 'olivenhain', 'stall', 'werkstatt'],
+  7: ['kaeserei', 'garumsiederei', 'salbenkueche', 'badehaus'],
+  8: ['triumphbogen', 'theater', 'balliste']
 };
 export const AUFSTIEG_ZEILEN = 4;
 

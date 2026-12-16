@@ -26,9 +26,9 @@ const LANGE = { seitStart: Infinity, seitLetztem: Infinity };
 
 /* Ein Dorf, in dem alle Zustands-Hinweise dran wären */
 /* Jahreszeiten (KONZEPT 14.8): dasselbe Dorf im ersten Winter (Hafen, Soldat) oder im Herbst mit Brot und Wein */
-function jahreszeitDorf(z, id) {
+function jahreszeitDorf(z, id) {                              // dazu Miete (nach dem ersten Morgen) und Wintervorrat (Sommer), KONZEPT 15.1
   const k = JSON.parse(JSON.stringify(z));
-  k.zeit.takt = (id === 'winter' ? 18 : 12) * 2400 + 600;
+  k.zeit.takt = (id === 'winter' ? 18 : id === 'vorrat' ? 6 : 12) * 2400 + 600;
   Object.assign(k.lager, { brot: 500, wein: 200 });
   return k;
 }
@@ -44,6 +44,7 @@ function vollesDorf() {
   erzeugeGebaeude(z, 'marktplatz', 30, 30, 'aktiv');
   Object.assign(z.einwohner[0], { rolle: 'soldat', einheit: 'wache', kaempfe: 5, beiname: 'Standhafte' });   // ein Veteran (KONZEPT 14.5)
   starteEreignis(z, 'gaukler', { erzwinge: true });   // ein Besucher im Dorf (KONZEPT 14.4)
+  z.miete = { rest: 0, gestern: 12 };                 // die erste Miete ist da (KONZEPT 15.1)
   return z;
 }
 
@@ -91,7 +92,7 @@ test('Hinweise: jeder hat ein bis drei Blasen, alle Texte da, keine Platzhalter 
     }
     const l = lagen[h.id] || DORF;
     const zz = h.id === 'hafen-baubar' ? Object.assign(neuerZustand(8), { forum: { stufe: GEBAEUDE.hafen.abForum } })
-      : h.id === 'winter' || h.id === 'erntefest' ? jahreszeitDorf(z, h.id) : z;      // Jahreszeiten (KONZEPT 14.8)
+      : ['winter', 'erntefest', 'vorrat'].includes(h.id) ? jahreszeitDorf(z, h.id) : z;      // Jahreszeiten (KONZEPT 14.8)
     assert.ok(h.wann(zz, l), h.id + ' ist in diesem Dorf dran');
     pruefeZeilen(h.id, h.zeilen(zz, l));
   }
@@ -209,8 +210,8 @@ test('Aufstieg: je Stufe höchstens vier Zeilen mit Satz, jedes neue Gebäude wi
     for (const typ in GEBAEUDE) if (GEBAEUDE[typ].abForum === stufe && !GEBAEUDE[typ].nichtBaubar) assert.ok(genannt.has(typ), stufe + ': ' + typ + ' fehlt');
     for (const e of AUFSTIEG[stufe] || []) assert.ok(zeilen.length === AUFSTIEG_ZEILEN || zeilen.some(z => z.eintrag === e), stufe + ': ' + e + ' gilt nicht mehr (Daten geändert?)');
   }
-  /* Das Wichtigste zuerst: Weberei (Togen für Forum 5) und Weide vor allem anderen auf Stufe 4 */
-  assert.deepEqual(aufstiegInhalt(4, EINHEITEN).zeilen.slice(0, 2).map(z => z.typ), ['weberei', 'weide']);
+  /* Das Wichtigste zuerst: Weberei (Togen für Forum 6) und Weide vor allem anderen auf Stufe 5 */
+  assert.deepEqual(aufstiegInhalt(5, EINHEITEN).zeilen.slice(0, 2).map(z => z.typ), ['weberei', 'weide']);
 });
 
 test('Aufstieg: mehrere Stufen auf einmal – das Fenster zeigt alle seit dem letzten', () => {
@@ -249,15 +250,15 @@ test('Hilfe: jedes Thema hat Titel und Text, Zahlen kommen aus den Daten', () =>
 
 test('Senat: Reihenfolge führt durch die neuen Ketten', () => {
   const a = Object.fromEntries(AUFTRAEGE.map(x => [x.schluessel, x]));
-  /* erst Weberei (Togen braucht Forum 5), dann Rinder, Käse, Forum 5, Theater, Stadthäuser */
-  for (const k of ['s-weide', 's-kaeserei', 's-forum5', 's-theater', 's-hausstufe3']) assert.equal(a[k].nurMit, 'weberei', k);
+  /* erst Weberei (Togen braucht Forum 6), dann Rinder, Käse, Forum 6, Theater, Stadthäuser */
+  for (const k of ['s-weide', 's-kaeserei', 's-forum6', 's-theater', 's-hausstufe3']) assert.equal(a[k].nurMit, 'weberei', k);
   assert.equal(a['s-weberei'].nurMit, undefined, 'die Weberei verlangt der Senat zuerst');
   /* Hafen vor Garum */
   assert.equal(a['s-hafen'].abForum, GEBAEUDE.hafen.abForum);
   assert.equal(a['s-garum'].nurMit, 'hafen');
   assert.ok(a['s-garum'].abForum >= GEBAEUDE.garumsiederei.abForum);
-  /* Münzen aus der Prägerei vor Forum 6, Öl vor Duftöl */
-  assert.equal(a['s-forum6'].nurMit, 'muenzpraegerei');
+  /* Waffen vor Forum 5, Öl vor Duftöl */
+  assert.equal(a['s-forum5'].nurMit, 'schmied');
   assert.equal(a['s-salben'].nurMit, 'oelpresse');
   /* Jeder Senats-Auftrag ab Forum 4, der eine Wahl braucht, sagt, wie man wählt */
   for (const k of ['s-weberei', 's-weide', 's-werkzeug', 's-muenzen']) assert.ok(/antippen|Tippe/.test(a[k].text), k + ' sagt, wie');

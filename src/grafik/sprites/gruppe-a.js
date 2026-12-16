@@ -547,7 +547,7 @@ function haus2(c, info) {
   moos(c, art === 2 ? 60 : 4, 47, 18, zf, 2);
 }
 
-/* Stufe 3 (ab Forum 7, Gruppe E): zweistöckiges Stadthaus. Oben zwei Fenster mit Läden und Blumen, in der Mitte eine
+/* Stufe 3 (ab Forum 3, Gruppe E): zweistöckiges Stadthaus. Oben zwei Fenster mit Läden und Blumen, in der Mitte eine
    Balkontür mit Holzbalkon, zwischen den Geschossen ein Steingesims. Unten bei Art 0 und 1 ein Laden mit gestreiftem
    Sonnendach (Art 0 links mit Amphoren und Broten, Art 1 rechts mit Stoffballen), bei Art 2 der Säulenvorbau.
    Das Dach ist weniger tief als bei Stufe 2, so bleibt das Bild in derselben Höhe (hoehe 20). */
@@ -633,6 +633,110 @@ function haus3(c, info) {
 }
 
 const BROT_LAIB = ['.kkkk.', 'kyYyYk', 'kYYAAk', '.kkkk.'];
+
+/* Stufen 4 bis 6 (KONZEPT 15.1). Jede hat ein eigenes Kennzeichen, das auch klein auffällt:
+     4  das Stadthaus von Stufe 3 mit einem Turmzimmer auf dem Dach
+     5  Mietshaus: drei Geschosse, unten drei Läden unter Steinbögen, oben lange Fensterreihen und Wäsche am Balkon
+     6  Stadtvilla: zwei Reihen Marmorsäulen, Giebel mit Gold, rote Tücher, Garten auf dem flachen Dach */
+const HAUS_FARBEN = [['u', 'U'], ['7', 'j'], ['m', 'M']], HAUS_BLUETEN = [['ma1', '1am'], ['a21', '12a'], ['1W3', '3W1']];
+
+function haus4(c, info) {
+  haus3(c, info);
+  const zf = info.zufall, art = hausArt(info.variante), x = art === 1 ? 8 : 56;   // Turmzimmer rechts, bei Art 1 links
+  putzwand(c, x, -19, 32, 30, zf, {});
+  for (const fx of [x + 5, x + 18]) {                                             // zwei Rundbogenfenster
+    re(c, fx, -11, 9, 15, 'k'); re(c, fx + 1, -10, 7, 13, 'x'); re(c, fx + 1, -3, 7, 6, 'N');
+    re(c, fx, -11, 1, 1, 'p'); re(c, fx + 8, -11, 1, 1, 'p'); re(c, fx + 4, -10, 1, 13, 'b');
+    re(c, fx + 2, -9, 2, 1, 'q');
+  }
+  re(c, x - 1, 4, 34, 4, 'k'); re(c, x, 5, 32, 1, 'q'); re(c, x, 6, 32, 1, 's');
+  re(c, x + 1, 10, 30, 2, 'R');                                                   // Anschluss ans Dach
+  dach(c, x - 3, -39, 38, 24, zf, ZIEGEL, 9);
+  re(c, x + 14, -42, 4, 4, 'k'); re(c, x + 15, -42, 2, 3, 'a');                   // goldene Spitze
+}
+
+function haus5(c, info) {
+  const zf = info.zufall, art = hausArt(info.variante), laeden = HAUS_FARBEN[art], blueten = HAUS_BLUETEN[art];
+  const fx = [8, 31, 54, 77];
+  /* zwei Obergeschosse */
+  putzwand(c, 2, -8, 92, 40, zf, { risse: [[art === 1 ? 26 : 72, 2]] });
+  for (let xx = 5; xx < 92; xx += 8) { re(c, xx, -7, 3, 3, 'B'); re(c, xx, -7, 2, 2, 'b'); }
+  for (let i = 0; i < 4; i++) fenster(c, fx[i] + 1, -1, 10, 11, { laden: laeden, ladenB: 4, sims: true });
+  putzwand(c, 2, 16, 92, 44, zf, { ziegel: art === 2 ? [[46, 38]] : [], risse: [[art === 0 ? 50 : 27, 36]] });
+  re(c, 1, 15, 94, 4, 'k'); re(c, 2, 16, 92, 1, 'q'); re(c, 2, 17, 92, 1, 's');
+  re(c, 3, 19, 90, 2, 'P');
+  for (let i = 0; i < 4; i++) fenster(c, fx[i] + 1, 25, 10, 13, { laden: laeden, ladenB: 4 });
+  /* langer Holzbalkon mit Blumen und Wäsche */
+  re(c, 4, 40, 88, 11, 'k'); re(c, 5, 41, 86, 1, 'e'); re(c, 5, 42, 86, 1, 'b');
+  re(c, 5, 43, 86, 6, 'N');
+  for (let xx = 6; xx < 91; xx += 4) re(c, xx, 43, 2, 6, 'b');
+  re(c, 5, 49, 86, 1, 'B');
+  const tuecher = [[12, 'W', '4'], [22, laeden[0], laeden[1]], [64, 'y', 'O'], [74, 'W', '4']];
+  for (const [tx, hell, dunkel] of tuecher) { re(c, tx, 41, 8, 8, 'k'); re(c, tx + 1, 42, 6, 6, hell); re(c, tx + 1, 46, 6, 1, dunkel); re(c, tx + 3, 42, 1, 5, dunkel); }
+  blumenkasten(c, 40, 37, 16, blueten[0]);
+  for (const kx of [9, 35, 58, 84]) re(c, kx, 51, 3, 5, 'k');
+  /* Erdgeschoss aus Quadern mit drei Bögen */
+  kasten(c, 1, 56, 94, 40, 's'); quader(c, 2, 57, 92, 38, zf, GRAU, 6, 12);
+  re(c, 1, 56, 94, 4, 'k'); re(c, 2, 57, 92, 1, 'q'); re(c, 2, 58, 92, 1, 's');
+  const boden = 96, waren = [art, (art + 1) % 3];
+  [[5, waren[0]], [36, 'tuer'], [67, waren[1]]].forEach(([bx, was]) => {
+    re(c, bx + 2, 64, 20, boden - 64, 'k'); re(c, bx, 68, 24, boden - 68, 'k'); re(c, bx + 5, 62, 14, 3, 'k');
+    re(c, bx + 3, 65, 18, 5, 'x'); re(c, bx + 1, 70, 22, boden - 70, 'x'); re(c, bx + 6, 63, 12, 3, 'x');
+    for (const [qx, qy] of [[2, 63], [19, 63], [-1, 68], [22, 68]]) re(c, bx + qx, qy, 3, 2, 'q');   // Keilsteine
+    re(c, bx + 10, 60, 4, 4, 'q'); re(c, bx + 10, 63, 4, 1, 'S');
+    if (was === 'tuer') { tuer(c, bx + 3, 70, 18, 26, { zwei: true, holz: 'n', hell: 'b', dunkel: 'N' }); schwelle(c, bx, 93, 24); return; }
+    re(c, bx + 1, 76, 22, 1, 'b');
+    if (was === 0) for (let i = 0; i < 4; i++) { re(c, bx + 3 + i * 5, 71, 3, 5, i % 2 ? 'r' : 'o'); re(c, bx + 4 + i * 5, 70, 1, 1, 'r'); }
+    else if (was === 1) for (let i = 0; i < 4; i++) { re(c, bx + 2 + i * 5, 71, 5, 5, 'k'); re(c, bx + 3 + i * 5, 72, 3, 3, ['m', 'u', 'y', '7'][i]); }
+    else for (let i = 0; i < 3; i++) ding(c, BROT_LAIB, bx + 2 + i * 7, 72);
+    re(c, bx, 84, 24, 12, 'k'); re(c, bx + 1, 85, 22, 2, 'q'); re(c, bx + 1, 87, 22, 7, 's'); re(c, bx + 1, 87, 22, 1, 'S');
+    const [hell, dunkel] = HAUS_FARBEN[(was + art) % 3];
+    re(c, bx - 2, 64, 28, 8, 'k');
+    for (let i = 0; i < 26; i++) { const voll = Math.floor(i / 4) % 2 === 0; re(c, bx - 1 + i, 65, 1, 5, voll ? hell : 'W'); re(c, bx - 1 + i, 70, 1, 1, voll ? dunkel : 'q'); }
+  });
+  ding(c, art === 1 ? FASS : AMPHORE, 30, 83); ding(c, TOPF, 60, 87);
+  dach(c, -2, -42, 100, 38, zf, ZIEGEL, 13);
+  re(c, art === 1 ? 14 : 74, -42, 10, 12, 'k'); re(c, (art === 1 ? 14 : 74) + 1, -41, 8, 10, 'R'); re(c, (art === 1 ? 14 : 74) + 1, -41, 8, 2, 'q');   // Kamin
+  moos(c, 34, -7, 30, zf, 3);
+}
+
+function haus6(c, info) {
+  const zf = info.zufall, art = hausArt(info.variante), [tuch, tuchD] = [['m', 'M'], ['u', 'U'], ['3', 'M']][art];
+  /* flaches Dach mit Garten: Brüstung, Beete, zwei schlanke Bäumchen */
+  kasten(c, 0, -22, 96, 34, 'q'); quader(c, 1, -21, 94, 32, zf, TRAVERTIN, 6, 12);
+  re(c, 5, -17, 86, 20, 'k'); re(c, 6, -16, 84, 18, 'g');
+  for (let i = 0; i < 46; i++) re(c, 7 + Math.floor(zf() * 80), -15 + Math.floor(zf() * 15), 2, 1, ['G', 'h', 'G', 'h', 'm', 'a', 'W'][Math.floor(zf() * 7)]);
+  re(c, 42, -16, 12, 18, 'q'); re(c, 42, -16, 1, 18, 's');
+  for (const bx of [10, 24, 64, 78]) {
+    re(c, bx + 2, -32, 5, 2, 'k'); re(c, bx + 1, -30, 7, 24, 'k'); re(c, bx, -26, 9, 18, 'k');
+    re(c, bx + 2, -30, 5, 24, 'G'); re(c, bx + 1, -26, 7, 18, 'G'); re(c, bx + 5, -29, 2, 20, 'g'); re(c, bx + 6, -22, 1, 10, 'h');
+    re(c, bx + 2, -6, 5, 5, 'k'); re(c, bx + 3, -5, 3, 3, 'r');
+  }
+  /* Mauerkörper aus Marmor, dahinter die dunklen Gänge */
+  kasten(c, 1, 8, 94, 88, 'W'); quader(c, 2, 9, 92, 86, zf, MARMOR, 6, 14);
+  re(c, 5, 18, 86, 26, 'k'); re(c, 6, 19, 84, 24, 'N'); re(c, 6, 19, 84, 4, 'x');
+  re(c, 5, 56, 86, 38, 'k'); re(c, 6, 57, 84, 36, 'N'); re(c, 6, 57, 84, 5, 'x');
+  /* oben Fenster mit Licht, unten Wandfarbe in Pompejirot, große Tür */
+  for (const x of [14, 70]) { re(c, x, 24, 12, 19, 'k'); re(c, x + 1, 25, 10, 18, 'x'); re(c, x + 5, 25, 2, 18, 'a'); }
+  for (const x of [8, 64]) { re(c, x, 62, 24, 31, tuchD); re(c, x + 2, 64, 20, 22, tuch); re(c, x + 2, 64, 20, 1, 'a'); re(c, x + 2, 85, 20, 1, 'a'); }
+  tuer(c, 38, 60, 20, 34, { zwei: true, holz: 'n', hell: 'b', dunkel: 'N' }); re(c, 40, 62, 16, 1, 'a');
+  /* Säulen in zwei Reihen, oben mit Tüchern dazwischen */
+  for (const x of [7, 25, 64, 82]) { saeule(c, x, 17, 28, 6, SAEULE_MARMOR, true); saeule(c, x, 56, 40, 7, SAEULE_MARMOR, true); }
+  for (const x of [34, 55]) saeule(c, x, 17, 28, 6, SAEULE_MARMOR, true);
+  for (const x of [14, 71]) haengetuch(c, x, 22, 10, 20, null);
+  /* Gebälk zwischen den Geschossen mit Goldstreifen, Brüstung */
+  re(c, 0, 44, 96, 13, 'k'); re(c, 1, 45, 94, 3, 'W'); re(c, 1, 48, 94, 2, '4'); re(c, 1, 50, 94, 2, 'a'); re(c, 1, 52, 94, 1, 'A'); re(c, 1, 53, 94, 3, 'q');
+  for (let x = 3; x < 94; x += 5) re(c, x, 53, 2, 2, 's');
+  /* Giebel über der Mitte */
+  re(c, 0, 8, 96, 9, 'k'); re(c, 1, 9, 94, 3, 'W'); re(c, 1, 12, 94, 2, '4'); re(c, 1, 14, 94, 2, 'a');
+  for (let i = 0; i < 17; i++) { const b = 60 - i * 3 - (i > 15 ? 4 : 0); re(c, 48 - (b >> 1), 8 - i, b, 1, 'k'); if (b > 6) re(c, 48 - (b >> 1) + 2, 8 - i, b - 4, 1, i < 2 ? '4' : 'W'); }
+  for (let i = 3; i < 12; i++) { const b = 46 - i * 3; re(c, 48 - (b >> 1), 8 - i, b, 1, tuchD); }
+  scheibe(c, 48, 2, 4, 'a'); re(c, 47, 1, 2, 2, 'Z');
+  re(c, 45, -13, 6, 5, 'k'); re(c, 46, -12, 4, 3, 'a');
+  schwelle(c, 30, 92, 36);
+  ding(c, LORBEER, 16, 83); ding(c, LORBEER, 73, 83);
+}
+
 
 /* ---------- Taverne (2 × 2) ---------- */
 
@@ -1374,10 +1478,12 @@ function forumPracht(c, info, stufe) {
    ===================================================================================== */
 
 registriereGebaeude('haus', {
-  hoehe: 20, rand: 6, eigeneStufen: true,
+  hoehe: 44, rand: 6, eigeneStufen: true,                           // Stufe 4 bis 6 reichen bis 42 über die Grundfläche
   variante(geb) { return 'a' + (geb.id || 0) % HAUS_ARTEN; },
-  zeichne(c, info) { if (info.stufe >= 3) haus3(c, info); else if (info.stufe >= 2) haus2(c, info); else haus1(c, info); },
+  zeichne(c, info) { [haus1, haus2, haus3, haus4, haus5, haus6][Math.min(6, Math.max(1, info.stufe || 1)) - 1](c, info); },
   licht(geb) {
+    if (geb.stufe >= 6) return [{ x: 20, y: 32, r: 12 }, { x: 76, y: 32, r: 12 }, { x: 48, y: 76, r: 13 }];
+    if (geb.stufe >= 5) return [{ x: 14, y: 31, r: 10 }, { x: 60, y: 31, r: 10 }, { x: 37, y: 4, r: 10 }, { x: 17, y: 80, r: 12 }];
     if ((geb.stufe || 1) >= 3) {
       const lx = HAUS3_LADEN[(geb.id || 0) % HAUS_ARTEN];
       return [{ x: 16, y: 39, r: 12 }, { x: 80, y: 39, r: 12 }, lx < 0 ? { x: 48, y: 74, r: 10 } : { x: lx + 14, y: 76, r: 13 }];

@@ -27,6 +27,7 @@ const DATEIEN = [
   'src/daten/ketten.js',
   'src/daten/regeln.js',
   'src/daten/start.js',
+  'src/daten/stufen.js',
   'src/daten/volk.js',
   'src/daten/waren.js',
   'src/daten/zeit.js',
@@ -35,6 +36,7 @@ const DATEIEN = [
   'src/dorf/bauen.js',
   'src/dorf/einwohner.js',
   'src/dorf/lager.js',
+  'src/dorf/miete.js',
   'src/dorf/militaer.js',
   'src/dorf/produktion.js',
   'src/dorf/wege.js',
@@ -147,6 +149,7 @@ const DATEIEN = [
   'src/grafik/erntefest.js',
   'src/ui/jahreszeiten.css',
   'src/texte/jahreszeiten.js',
+  'src/texte/miete.js',
 
   'src/ton/ton.js',
   'src/ton/komponist.js',

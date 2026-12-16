@@ -34,7 +34,8 @@ test('Zufriedenheit: am Anfang (6 Einwohner, 40 Brot, keine Mauer) stürzt nicht
   for (let i = 0; i < 2 * TAKTE_PRO_TAG; i++) { spuleVor(z, 1); tiefster = Math.min(tiefster, z.zufriedenheit.wert); }
   const info = zufriedenheitInfo(z);
   assert.ok(tiefster >= 60, 'der Wert fällt nie unter den Startwert (tiefster ' + tiefster + ')');
-  assert.ok(info.wert >= 65 && info.wert <= 85, 'nach zwei Tagen liegt er im guten Mittelfeld (' + info.wert + ')');
+  /* bis 15.12.2026: 65 … 85 – seit KONZEPT 15.1 vermisst auf Forum 1 niemand eine Taverne, die es noch nicht gibt */
+  assert.ok(info.wert >= 85, 'nach zwei Tagen ist das Volk zufrieden (' + info.wert + ')');
   assert.equal(info.sicherheit, 100, 'ein kleines Dorf ist ohne Mauer sicher');
   assert.equal(info.essen, 100);
   assert.ok(grund(z, 'sicher').gut);
@@ -158,19 +159,20 @@ test('Sicherheit: wird erst mit wachsender Größe wichtig', () => {
   const werte = [];
   for (const n of [6, 8, 12, 20, 40]) {
     const z = neuerZustand();
+    z.forum.stufe = 2; geaendert(z);                       // vor der Kaserne vermisst niemand Schutz (KONZEPT 15.1)
     mitEinwohnern(z, n);
     werte.push(pendleEin(z, { brot: 100 }).sicherheit);
   }
   assert.equal(werte[0], 100);
   assert.equal(werte[1], 100);
-  assert.ok(werte[2] < 100 && werte[2] > 50, '12 Einwohner: es wird Zeit für eine Palisade (' + werte[2] + ')');
+  assert.ok(werte[2] < 100 && werte[2] > 50, '12 Einwohner: es wird Zeit für Wachen (' + werte[2] + ')');
   assert.ok(werte[3] < werte[2] && werte[4] < werte[3], 'je größer, desto unsicherer ohne Schutz: ' + werte.join(', '));
   assert.ok(werte[4] <= 25);
 });
 
 test('Sicherheit: Mauern, Türme und Soldaten helfen; Baustellen zählen nicht', () => {
   const z = neuerZustand();
-  z.forum.stufe = 2; geaendert(z);
+  z.forum.stufe = 3; geaendert(z);
   mitEinwohnern(z, 40);
   const ohne = pendleEin(z, { brot: 100 });
   assert.ok(grund(z, 'unsicher') && !grund(z, 'unsicher').gut);
@@ -195,8 +197,9 @@ test('Sicherheit: Mauern, Türme und Soldaten helfen; Baustellen zählen nicht',
 
 /* ------------------------------------------------------------------ Vergnügen */
 
-test('Vergnügen: am Anfang gibt es nur das Forum – den Häusern fehlt etwas', () => {
+test('Vergnügen: auf Forum 2 gibt es erst nur das Forum – den Häusern fehlt etwas', () => {
   const z = neuerZustand();
+  z.forum.stufe = 2; geaendert(z);          // ab Forum 2 zählen Schutz und Taverne (KONZEPT 15.1)
   const info = pendleEin(z, { brot: 100 });
   assert.equal(info.vergnuegen, 20);
   assert.ok(codes(z).includes('vergnuegen-fehlt'));
@@ -204,6 +207,7 @@ test('Vergnügen: am Anfang gibt es nur das Forum – den Häusern fehlt etwas',
 
 test('Vergnügen: eine besetzte Taverne in Reichweite der Häuser zählt, eine ohne Wirt oder pausierte nicht', () => {
   const z = neuerZustand();
+  z.forum.stufe = 2; geaendert(z);          // ab Forum 2 zählen Schutz und Taverne (KONZEPT 15.1)
   const taverne = stelle(z, 'taverne', 25, 29);            // mittig: beide Häuser in Reichweite
   assert.equal(zufriedenheitInfo(z).soll.vergnuegen, 20, 'ohne Wirt ist die Taverne zu');
   taktEinwohner(z);                                        // ein Freier wird Wirt
@@ -221,6 +225,7 @@ test('Vergnügen: eine besetzte Taverne in Reichweite der Häuser zählt, eine o
 
 test('Vergnügen: ein Haus außerhalb der Reichweite geht leer aus', () => {
   const z = neuerZustand();
+  z.forum.stufe = 2; geaendert(z);          // ab Forum 2 zählen Schutz und Taverne (KONZEPT 15.1)
   stelle(z, 'taverne', 17, 30);                            // links unten: nur das linke Haus in Reichweite
   taktEinwohner(z);
   const info = zufriedenheitInfo(z);
@@ -242,6 +247,7 @@ test('Vergnügen: zwei Tavernen zählen nicht doppelt, Taverne und Marktplatz sc
 
 test('Vergnügen: Deko bringt ein wenig, aber nicht beliebig viel', () => {
   const z = neuerZustand();
+  z.forum.stufe = 2; geaendert(z);          // ab Forum 2 zählen Schutz und Taverne (KONZEPT 15.1)
   const ohne = zufriedenheitInfo(z).soll.vergnuegen;
   for (let x = 17; x <= 22; x++) stelle(z, 'zypresse', x, 17);
   const mit = zufriedenheitInfo(z);
@@ -257,6 +263,7 @@ test('Vergnügen: Deko bringt ein wenig, aber nicht beliebig viel', () => {
 
 test('Verlauf: der Wert bewegt sich langsam auf den Sollwert zu, kein Springen', () => {
   const z = neuerZustand();
+  z.forum.stufe = 2; geaendert(z);          // ab Forum 2 zählen Schutz und Taverne (KONZEPT 15.1)
   pendleEin(z, { brot: 100 });
   z.lager.brot = 0; z.lager.weizen = 0;
   mitEinwohnern(z, 40);                                    // plötzlich hungrig und unsicher

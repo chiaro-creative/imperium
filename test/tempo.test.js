@@ -6,7 +6,7 @@
    Senats-Schritt liest er 15 Sekunden (150 Takte). Gezählt wird Spielzeit bei Tempo 1 ohne Schlafen
    (600 Takte = 1 Minute). Die Vorgaben:
    - Forum 2 nach etwa 8–12 Minuten, Forum 3 nach etwa 20–28,
-   - der erste Feldzug bricht nach etwa 25–30 Minuten auf und wird gewonnen,
+   - der erste Feldzug bricht vor Forum 3 auf (KONZEPT 15.1; bis 15.12.2026 waren es 25–30 Minuten) und wird gewonnen,
    - in der ersten halben Stunde vergehen nie mehr als gut drei Minuten ohne jeden Handgriff,
    - niemand hungert, das Dorf wächst. */
 
@@ -16,11 +16,11 @@ import { neuerZustand } from '../src/kern/zustand.js';
 import { spielTakt } from '../src/kern/spiel.js';
 import { bus } from '../src/kern/bus.js';
 import { einwohnerZahl } from '../src/dorf/einwohner.js';
-import { neuerBot, handgriff, STILE } from './tempo-bot.js';
+import { neuerBot, handgriff, STILE, unterwegs } from './tempo-bot.js';
 
 const MIN = 600, LESEN = 150, SAATEN = [1, 2, 3, 4, 5, 6];
 
-/** Ein Lauf bis zum ersten gewonnenen Kampf (höchstens 40 Minuten). */
+/** Ein Lauf bis Forum 3 und zum ersten Kampf (höchstens 40 Minuten). */
 function lauf(saat) {
   const z = neuerZustand(saat), m = neuerBot('senat'), schritt = STILE.senat.schritt;
   const aus = { saat, meilen: {}, laengsteLuecke: 0, hunger: 0, einwohner20: null };
@@ -36,7 +36,7 @@ function lauf(saat) {
   const start = z.zeit.takt;
   let letzteTat = 0, pauseBis = 0;
   try {
-    for (let t = 0; t < 40 * MIN && aus.meilen.kampf === undefined; t++) {
+    for (let t = 0; t < 40 * MIN && (aus.meilen.kampf === undefined || aus.meilen.forum3 === undefined); t++) {
       if (t >= pauseBis && t % schritt === 0) {
         const r = handgriff(z, m);
         if (r.tat) {
@@ -45,7 +45,7 @@ function lauf(saat) {
           if (r.tat.art === 'auftrag' && String(r.tat.was).startsWith('es-')) pauseBis = t + LESEN;
         }
       }
-      if (t === 20 * MIN) aus.einwohner20 = einwohnerZahl(z);
+      if (t === 20 * MIN) aus.einwohner20 = einwohnerZahl(z) + unterwegs(z);      // mit denen, die gerade auf dem Feldzug sind
       spielTakt(z);
     }
   } finally { bus.melde = melde; }
@@ -66,7 +66,7 @@ test('Tempo zügig: Forum 2, Forum 3 und der erste Feldzug kommen zur rechten Ze
     const m = l.meilen, s = 'Saat ' + l.saat + ': ';
     assert.ok(m.forum2 >= 7 && m.forum2 <= 12, s + 'Forum 2 nach ' + m.forum2 + ' min');
     assert.ok(m.forum3 >= 18 && m.forum3 <= 32, s + 'Forum 3 nach ' + m.forum3 + ' min');
-    assert.ok(m.feldzug >= 22 && m.feldzug <= 32, s + 'erster Feldzug nach ' + m.feldzug + ' min');
+    assert.ok(m.feldzug >= 15 && m.feldzug <= 28 && m.feldzug < m.forum3, s + 'erster Feldzug nach ' + m.feldzug + ' min, Forum 3 nach ' + m.forum3);
     assert.ok(m.sieg !== undefined, s + 'der erste Kampf ist gewonnen');
     assert.ok(l.laengsteLuecke <= 240, s + 'längste Lücke ohne Handgriff ' + l.laengsteLuecke + ' s');
     assert.equal(l.hunger, 0, s + 'niemand hungert');
@@ -75,5 +75,5 @@ test('Tempo zügig: Forum 2, Forum 3 und der erste Feldzug kommen zur rechten Ze
   /* die Mitte liegt im eigentlichen Ziel */
   assert.ok(median(werte('forum2')) >= 8 && median(werte('forum2')) <= 12, 'Forum 2 im Mittel ' + median(werte('forum2')));
   assert.ok(median(werte('forum3')) >= 20 && median(werte('forum3')) <= 28, 'Forum 3 im Mittel ' + median(werte('forum3')));
-  assert.ok(median(werte('feldzug')) >= 25 && median(werte('feldzug')) <= 30, 'Feldzug im Mittel ' + median(werte('feldzug')));
+  assert.ok(median(werte('feldzug')) >= 17 && median(werte('feldzug')) <= 25, 'Feldzug im Mittel ' + median(werte('feldzug')));
 });

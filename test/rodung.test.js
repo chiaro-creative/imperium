@@ -270,9 +270,9 @@ test('Forum-Aufstieg nach Rodung: das Gerodete bleibt, das Feld ist nie kleiner 
 test('Süden bis ans Ufer: Hafen, feste Straße und Fluss bleiben richtig; der Platz des Hafens bleibt frei', () => {
   const P = GEBAEUDE.hafen.festerPlatz;
   /* ohne Hafen: der Platz liegt im gerodeten Feld, aber nur der Hafen darf dorthin */
-  const z = dorfAb(4);
+  const z = dorfAb(5);
   Object.assign(z.lager, { bretter: 900, quader: 900, holz: 900, stein: 900 });
-  for (let i = 0; i < 4; i++) rodeFertig(z, 'sueden');
+  for (let i = 0; i < 3; i++) rodeFertig(z, 'sueden');          // Feld 36 ab Forum 5 (bis 15.12.: Forum 4, vier Rodungen)
   assert.equal(baufeld(z).y1, 49);
   assert.equal(kannBauen(z, 'haus', P.x, P.y).grund, 'hafen-platz');
   assert.equal(kannBauen(z, 'haus', P.x - 2, P.y - 1).grund, 'hafen-platz', 'auch teilweise');
@@ -284,15 +284,15 @@ test('Süden bis ans Ufer: Hafen, feste Straße und Fluss bleiben richtig; der P
   const haus = stelle(z, 'haus', 12, 46);
   assert.equal(versetze(z, haus.id, P.x - 1, 47).ok, false);
   /* mit Hafen gebaut, danach nach Süden gerodet: die feste Straße wird zur gewöhnlichen */
-  const y = dorfAb(4);
+  const y = dorfAb(5);
   Object.assign(y.lager, { bretter: 900, quader: 900 });
   baue(y, 'hafen', P.x, P.y);
   const vorher = festeStrasse(y).length;
-  assert.equal(vorher, P.y - 42);
+  assert.equal(vorher, P.y - 44);                              // Feld 36 ab Forum 5: zwei Kacheln weiter als auf Forum 4
   rodeFertig(y, 'sueden');
   assert.equal(festeStrasse(y).length, vorher - 2);
   for (const [x, yy] of festeStrasse(y)) assert.equal(x, HAFEN_STRASSE_X);
-  assert.equal(y.wege[HAFEN_STRASSE_X + ',43'], 1, 'die Straße liegt weiter, jetzt im Feld');
+  assert.equal(y.wege[HAFEN_STRASSE_X + ',45'], 1, 'die Straße liegt weiter, jetzt im Feld');
   legeFesteStrasse(y);
   for (let x = 0; x < KARTE; x++) for (let r = FLUSS.y0; r <= FLUSS.y1; r++) assert.equal(kannBauen(y, 'haus', x, r).ok, false);
 });

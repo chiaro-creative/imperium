@@ -8,6 +8,7 @@ import { taktMilitaer } from '../dorf/militaer.js';
 import { taktWelt } from '../welt/welt.js';
 import { taktEinwohner } from '../dorf/einwohner.js';
 import { taktZufriedenheit } from '../dorf/zufriedenheit.js';
+import { taktMiete } from '../dorf/miete.js';
 import { taktAuftraege } from '../dorf/auftraege.js';
 import { taktRodung } from '../dorf/rodung.js';
 import { taktEreignisse } from '../dorf/ereignisse.js';
@@ -22,6 +23,7 @@ export function spielTakt(z) {
   taktWelt(z);
   taktEinwohner(z);
   taktZufriedenheit(z);
+  taktMiete(z);              // Miete am Morgen (KONZEPT 15.1)
   taktAuftraege(z);
   taktEreignisse(z);         // kleine Ereignisse im Dorf (KONZEPT 14.4)
 }

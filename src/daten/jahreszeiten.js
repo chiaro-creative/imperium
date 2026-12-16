@@ -15,7 +15,7 @@ export const JAHRESZEITEN_REGELN = {
 
   /* ---------- Erntefest (Herbst) ---------- */
   fest: {
-    abForum: 2,                // ab Forum 2 (dann gibt es Wein)
+    abForum: 3,                // ab Forum 3 (dann gibt es Wein)
     jahreszeit: HERBST,        // nur im Herbst, einmal je Spieljahr
     zufriedenheit: 15,         // hebt den Gesamtwert der Zufriedenheit um so viel …
     tage: 3,                   // … für so viele Spieltage
