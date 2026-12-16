@@ -37,7 +37,7 @@ export const BUDGET = { 1: 60, 2: 120, 3: 160, 4: 200, 5: 240, 6: 280, 7: 320, 8
 
 export const EREIGNISSE = [
   {
-    schluessel: 'haendler', ab: 2, ort: 'markt', zeichen: 'handel', auffaellig: true,
+    schluessel: 'haendler', ab: 3, ort: 'markt', zeichen: 'handel', auffaellig: true,
     figur: { aussehen: 6, last: 'wein' },
     wenn: (z, h) => h.menge('muenzen') >= 10 * h.mass,
     wahlen: [
@@ -75,12 +75,12 @@ export const EREIGNISSE = [
     ]
   },
   {
-    schluessel: 'fest', ab: 1, ort: 'taverne', zeichen: 'fest', auffaellig: true,
+    schluessel: 'fest', ab: 2, ort: 'taverne', zeichen: 'fest', auffaellig: true,
     figur: { aussehen: 5 },
     wenn: (z, h) => h.hat('taverne'),
     wahlen: [
       { kosten: { brot: 8 }, freude: { punkte: 5, tage: 1 } },
-      { kosten: { wein: 3 }, freude: { punkte: 8, tage: 1 }, wenn: (z, h) => h.stufe >= 2 },
+      { kosten: { wein: 3 }, freude: { punkte: 8, tage: 1 }, wenn: (z, h) => h.stufe >= 3 },
       { kosten: { weizen: 10 }, freude: { punkte: 3, tage: 1 } }
     ]
   },
@@ -131,7 +131,7 @@ export const EREIGNISSE = [
     ]
   },
   {
-    schluessel: 'fischer', ab: 4, ort: 'hafen', zeichen: 'handel',
+    schluessel: 'fischer', ab: 5, ort: 'hafen', zeichen: 'handel',
     figur: { aussehen: 0, last: 'fisch' },
     wenn: (z, h) => h.hat('hafen'),
     wahlen: [
@@ -140,7 +140,7 @@ export const EREIGNISSE = [
     ]
   },
   {
-    schluessel: 'winzer', ab: 2, ort: 'taverne', zeichen: 'handel',
+    schluessel: 'winzer', ab: 3, ort: 'taverne', zeichen: 'handel',
     figur: { aussehen: 2, last: 'wein' },
     wenn: (z, h) => h.hat('taverne'),
     wahlen: [
@@ -158,7 +158,7 @@ export const EREIGNISSE = [
     ]
   },
   {
-    schluessel: 'schmied', ab: 3, ort: 'forum', zeichen: 'arbeit',
+    schluessel: 'schmied', ab: 4, ort: 'forum', zeichen: 'arbeit',
     figur: { aussehen: 6, werkzeug: 'hammer' },
     wenn: (z, h) => h.menge('eisen') > 0 || h.hat('schmelze'),
     wahlen: [
@@ -167,7 +167,7 @@ export const EREIGNISSE = [
     ]
   },
   {
-    schluessel: 'steinmetz', ab: 2, ort: 'steinbruch', zeichen: 'arbeit',
+    schluessel: 'steinmetz', ab: 3, ort: 'steinbruch', zeichen: 'arbeit',
     figur: { aussehen: 0, werkzeug: 'hammer' },
     wenn: (z, h) => h.hat('steinbruch'),
     wahlen: [
@@ -185,7 +185,7 @@ export const EREIGNISSE = [
     ]
   },
   {
-    schluessel: 'hirte', ab: 4, ort: 'forum', zeichen: 'tier',
+    schluessel: 'hirte', ab: 5, ort: 'forum', zeichen: 'tier',
     figur: { aussehen: 4, buendel: true },
     wenn: (z, h) => h.hat('weide') || h.hat('weberei') || h.hat('gerberei'),
     wahlen: [

@@ -85,8 +85,8 @@
    1,25 bzw. 1,5 Arbeiter). Ein zweiter Betrieb kostet etwa gleich viel, braucht aber Platz und einen Arbeiter mehr. */
 function werkStufen() {
   return [
-    { kosten: { bretter: 20, ziegel: 10 }, bauzeit: 500, abForum: 2, tempo: 1.25 },
-    { kosten: { quader: 15, muenzen: 15 }, bauzeit: 700, abForum: 3, tempo: 1.5 }
+    { kosten: { bretter: 20, ziegel: 10 }, bauzeit: 500, abForum: 3, tempo: 1.25 },
+    { kosten: { quader: 15, muenzen: 15 }, bauzeit: 700, abForum: 5, tempo: 1.5 }
   ];
 }
 
@@ -97,10 +97,10 @@ export const GEBAEUDE = {
     einmalig: true, nichtBaubar: true, nichtAbreissbar: true, lager: 120, vergnuegen: { wert: 20, radius: 10 }
   },
   lager: {
-    name: 'Lager', gruppe: 'zentrum', b: 3, t: 3, abForum: 1, kosten: { holz: 30, stein: 10 }, bauzeit: 400, lager: 150,
+    name: 'Lager', gruppe: 'zentrum', b: 3, t: 3, abForum: 1, kosten: { holz: 30, stein: 10 }, bauzeit: 400, lager: 200,
     stufen: [                                     // Wunsch Nr. 1 aus dem Spieltest: mehr Platz ohne mehr Fläche
-      { kosten: { bretter: 40, ziegel: 20 }, bauzeit: 600, abForum: 2, lager: 250 },
-      { kosten: { quader: 40, bretter: 20, muenzen: 30 }, bauzeit: 900, abForum: 3, lager: 400 }
+      { kosten: { bretter: 40, ziegel: 20 }, bauzeit: 600, abForum: 2, lager: 350 },
+      { kosten: { quader: 40, bretter: 20, muenzen: 30 }, bauzeit: 900, abForum: 4, lager: 500 }
     ]
   },
   auftragstafel: {
@@ -110,9 +110,12 @@ export const GEBAEUDE = {
   /* ---------- Wohnen ---------- */
   haus: {
     name: 'Haus', gruppe: 'wohnen', b: 3, t: 3, abForum: 1, kosten: { holz: 10, stein: 20 }, bauzeit: 250,
-    wohnplaetze: [4, 6, 8], stufen: [
-      { kosten: { bretter: 20, ziegel: 15, muenzen: 10 }, bauzeit: 600, abForum: 2 },
-      { kosten: { quader: 20, ziegel: 20, toga: 5 }, bauzeit: 800, abForum: 7 }      // KONZEPT 13.1: Stufe 3 ab Forum 7, kostet Toga
+    wohnplaetze: [4, 6, 8, 10, 12, 14], stufen: [    // KONZEPT 15.1: sechs Stufen – aufstocken statt zubauen
+      { kosten: { bretter: 15, ziegel: 10 }, bauzeit: 500, abForum: 2 },
+      { kosten: { quader: 10, ziegel: 15, muenzen: 10 }, bauzeit: 600, abForum: 3 },
+      { kosten: { quader: 15, ziegel: 20, muenzen: 20 }, bauzeit: 700, abForum: 4 },
+      { kosten: { quader: 20, ziegel: 25, toga: 4, muenzen: 30 }, bauzeit: 800, abForum: 6 },
+      { kosten: { quader: 30, ziegel: 30, toga: 8, muenzen: 40 }, bauzeit: 900, abForum: 7 }
     ]
   },
 
@@ -120,7 +123,7 @@ export const GEBAEUDE = {
   weizenfeld: {
     name: 'Weizenfeld', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 1, kosten: { holz: 5 }, bauzeit: 150,
     arbeitsplaetze: 1, flach: true,
-    feld: { ware: 'weizen', ertrag: 48, saeenIn: [0, 1], reifNach: 9600 }
+    feld: { ware: 'weizen', ertrag: 60, saeenIn: [0, 1], reifNach: 9600 }
   },
   holzfaeller: {
     name: 'Holzfäller', gruppe: 'rohstoffe', b: 2, t: 2, abForum: 1, kosten: {}, bauzeit: 150,   // kostet nichts: siehe „Keine Sackgasse“ oben
@@ -138,41 +141,41 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   weinberg: {
-    name: 'Weinberg', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 2, kosten: { bretter: 15 }, bauzeit: 200,
+    name: 'Weinberg', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 3, kosten: { bretter: 15 }, bauzeit: 200,
     arbeitsplaetze: 1, flach: true,
     feld: { ware: 'trauben', ertrag: 24, saeenIn: [0, 1], reifNach: 12000 }
   },
   olivenhain: {
-    name: 'Olivenhain', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 3, kosten: { bretter: 20 }, bauzeit: 200,
+    name: 'Olivenhain', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 6, kosten: { bretter: 20 }, bauzeit: 200,
     arbeitsplaetze: 1, flach: true,
     feld: { ware: 'oliven', ertrag: 40, saeenIn: [0, 1], reifNach: 14400 }
   },
   mine: {
-    name: 'Mine', gruppe: 'rohstoffe', b: 2, t: 2, abForum: 3, kosten: { bretter: 30, quader: 10 }, bauzeit: 600,
-    arbeitsplaetze: 2, wahl: true, rezepte: [                       // Wahl: 0 Eisenerz, 1 Golderz (ab Forum 5)
+    name: 'Mine', gruppe: 'rohstoffe', b: 2, t: 2, abForum: 4, kosten: { bretter: 30, quader: 10 }, bauzeit: 600,
+    arbeitsplaetze: 2, wahl: true, rezepte: [                       // Wahl: 0 Eisenerz, 1 Golderz (ab Forum 6)
       { rein: {}, raus: { eisenerz: 2 }, takte: 300 },
-      { rein: {}, raus: { golderz: 2 }, takte: 360, abForum: 5 }
+      { rein: {}, raus: { golderz: 2 }, takte: 360, abForum: 6 }
     ],
     stufen: werkStufen()
   },
   weide: {
-    name: 'Weide', gruppe: 'rohstoffe', b: 4, t: 4, abForum: 4, kosten: { bretter: 30, holz: 20 }, bauzeit: 400,
+    name: 'Weide', gruppe: 'rohstoffe', b: 4, t: 4, abForum: 5, kosten: { bretter: 30, holz: 20 }, bauzeit: 400,
     arbeitsplaetze: 1, flach: true, wahl: true, rezepte: [          // Reihenfolge verbindlich (die Grafik liest g.rezept)
       { rein: {}, raus: { rinder: 1 }, takte: 300 },               // 0 Rinder
       { rein: {}, raus: { schafe: 1 }, takte: 260 },               // 1 Schafe
-      { rein: {}, raus: { pferde: 1 }, takte: 600 },               // 2 Pferde
-      { rein: {}, raus: { milch: 2 }, takte: 300 }                 // 3 Milch
+      { rein: {}, raus: { pferde: 1 }, takte: 600, abForum: 6 },   // 2 Pferde (mit dem Stall)
+      { rein: {}, raus: { milch: 2 }, takte: 300, abForum: 7 }     // 3 Milch (mit der Käserei)
     ],
     stufen: werkStufen()
   },
   /* Hafen (KONZEPT 13.7, dorf/hafen.js): einmalig, steht immer am festen Platz am Nordufer des Flusses
      (festerPlatz = linke obere Kachel, außerhalb des Baufelds). Mit ihm entsteht die Straße nach Norden bis zum Feld.
-     Zwei Fischer: etwa 30 Fisch je Tag, Stufe 2 (ab Forum 6) die Hälfte mehr. Öffnet die Seewege (hatHafen). */
+     Zwei Fischer: etwa 30 Fisch je Tag, Stufe 2 (ab Forum 7) die Hälfte mehr. Öffnet die Seewege (hatHafen). */
   hafen: {
-    name: 'Hafen', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 4, kosten: { bretter: 60, quader: 40, muenzen: 30 }, bauzeit: 1500,
+    name: 'Hafen', gruppe: 'rohstoffe', b: 4, t: 3, abForum: 5, kosten: { bretter: 60, quader: 40, muenzen: 30 }, bauzeit: 1500,
     einmalig: true, festerPlatz: { x: 24, y: 48 },
     arbeitsplaetze: 2, rezepte: [{ rein: {}, raus: { fisch: 3 }, takte: 200 }],
-    stufen: [{ kosten: { bretter: 40, quader: 40, muenzen: 40 }, bauzeit: 1200, abForum: 6, tempo: 1.5 }]
+    stufen: [{ kosten: { bretter: 40, quader: 40, muenzen: 40 }, bauzeit: 1200, abForum: 7, tempo: 1.5 }]
   },
 
   /* ---------- Handwerk ---------- */
@@ -192,7 +195,7 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   steinmetz: {
-    name: 'Steinmetz', gruppe: 'handwerk', b: 2, t: 2, abForum: 2, kosten: { bretter: 20, stein: 20 }, bauzeit: 500,
+    name: 'Steinmetz', gruppe: 'handwerk', b: 2, t: 2, abForum: 3, kosten: { bretter: 20, stein: 20 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [{ rein: { stein: 2 }, raus: { quader: 1 }, takte: 180 }],
     stufen: werkStufen()
   },
@@ -202,7 +205,7 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   kelterei: {
-    name: 'Kelterei', gruppe: 'handwerk', b: 2, t: 2, abForum: 2, kosten: { bretter: 25, ziegel: 10 }, bauzeit: 500,
+    name: 'Kelterei', gruppe: 'handwerk', b: 2, t: 2, abForum: 3, kosten: { bretter: 25, ziegel: 10 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [
       { rein: { most: 1 }, raus: { wein: 1 }, takte: 120 },
       { rein: { trauben: 1 }, raus: { most: 1 }, takte: 80 }
@@ -210,20 +213,20 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   oelpresse: {
-    name: 'Ölpresse', gruppe: 'handwerk', b: 2, t: 2, abForum: 3, kosten: { bretter: 25, quader: 15 }, bauzeit: 500,
+    name: 'Ölpresse', gruppe: 'handwerk', b: 2, t: 2, abForum: 6, kosten: { bretter: 25, quader: 15 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [{ rein: { oliven: 2 }, raus: { oel: 1 }, takte: 240 }],
     stufen: werkStufen()
   },
   schmelze: {
-    name: 'Schmelze', gruppe: 'handwerk', b: 2, t: 2, abForum: 3, kosten: { quader: 25, ziegel: 20 }, bauzeit: 600,
+    name: 'Schmelze', gruppe: 'handwerk', b: 2, t: 2, abForum: 4, kosten: { quader: 25, ziegel: 20 }, bauzeit: 600,
     arbeitsplaetze: 1, vorrang: 2, rezepte: [                       // keine Wahl: schmilzt, was da ist (Eisen zuerst)
       { rein: { eisenerz: 2, holz: 2 }, raus: { eisen: 1 }, takte: 300 },
-      { rein: { golderz: 2, holz: 2 }, raus: { gold: 1 }, takte: 300, abForum: 5 }
+      { rein: { golderz: 2, holz: 2 }, raus: { gold: 1 }, takte: 300, abForum: 6 }
     ],
     stufen: werkStufen()
   },
   schmied: {
-    name: 'Schmied', gruppe: 'handwerk', b: 2, t: 2, abForum: 3, kosten: { quader: 20, bretter: 20 }, bauzeit: 600,
+    name: 'Schmied', gruppe: 'handwerk', b: 2, t: 2, abForum: 4, kosten: { quader: 20, bretter: 20 }, bauzeit: 600,
     arbeitsplaetze: 1, vorrang: 2, wahl: true, rezepte: [            // Wahl: 0 Waffen, 1 Werkzeug („Waffen oder Wirtschaft“)
       { rein: { eisen: 1, holz: 1 }, raus: { waffen: 1 }, takte: 300 },
       { rein: { eisen: 1, holz: 1 }, raus: { werkzeug: 1 }, takte: 300 }
@@ -231,7 +234,7 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   gerberei: {
-    name: 'Gerberei', gruppe: 'handwerk', b: 2, t: 2, abForum: 4, kosten: { bretter: 25, ziegel: 15 }, bauzeit: 500,
+    name: 'Gerberei', gruppe: 'handwerk', b: 2, t: 2, abForum: 5, kosten: { bretter: 25, ziegel: 15 }, bauzeit: 500,
     arbeitsplaetze: 1, vorrang: 3, hauptZutat: 'rinder', rezepte: [
       { rein: { leder: 1, bretter: 1 }, raus: { schilde: 1 }, takte: 300 },
       { rein: { rinder: 1 }, raus: { leder: 1 }, takte: 200 }
@@ -239,7 +242,7 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   weberei: {
-    name: 'Weberei', gruppe: 'handwerk', b: 2, t: 2, abForum: 4, kosten: { bretter: 25, ziegel: 20 }, bauzeit: 500,
+    name: 'Weberei', gruppe: 'handwerk', b: 2, t: 2, abForum: 5, kosten: { bretter: 25, ziegel: 20 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [
       { rein: { stoff: 1 }, raus: { toga: 1 }, takte: 100, behalte: { stoff: 6 } },   // steht ein Theater, bleibt ihm Stoff
       { rein: { wolle: 1 }, raus: { stoff: 1 }, takte: 80 },
@@ -248,115 +251,115 @@ export const GEBAEUDE = {
     stufen: werkStufen()
   },
   kaeserei: {
-    name: 'Käserei', gruppe: 'handwerk', b: 2, t: 2, abForum: 4, kosten: { bretter: 20, ziegel: 15 }, bauzeit: 500,
+    name: 'Käserei', gruppe: 'handwerk', b: 2, t: 2, abForum: 7, kosten: { bretter: 20, ziegel: 15 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [{ rein: { milch: 2 }, raus: { kaese: 1 }, takte: 300 }],
     stufen: werkStufen()
   },
   muenzpraegerei: {
-    name: 'Münzprägerei', gruppe: 'handwerk', b: 2, t: 2, abForum: 5, kosten: { quader: 30, ziegel: 20, bretter: 20 }, bauzeit: 700,
+    name: 'Münzprägerei', gruppe: 'handwerk', b: 2, t: 2, abForum: 6, kosten: { quader: 30, ziegel: 20, bretter: 20 }, bauzeit: 700,
     arbeitsplaetze: 1, rezepte: [{ rein: { gold: 1 }, raus: { muenzen: 5 }, takte: 200 }],
     stufen: werkStufen()
   },
   garumsiederei: {
-    name: 'Garum-Siederei', gruppe: 'handwerk', b: 2, t: 2, abForum: 5, kosten: { bretter: 20, ziegel: 20 }, bauzeit: 500,
+    name: 'Garum-Siederei', gruppe: 'handwerk', b: 2, t: 2, abForum: 7, kosten: { bretter: 20, ziegel: 20 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [{ rein: { fisch: 2 }, raus: { garum: 1 }, takte: 240 }],
     stufen: werkStufen()
   },
   salbenkueche: {
-    name: 'Salbenküche', gruppe: 'handwerk', b: 2, t: 2, abForum: 6, kosten: { quader: 20, ziegel: 20 }, bauzeit: 500,
+    name: 'Salbenküche', gruppe: 'handwerk', b: 2, t: 2, abForum: 7, kosten: { quader: 20, ziegel: 20 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [{ rein: { oel: 1 }, raus: { duftoel: 1 }, takte: 300 }],
     stufen: werkStufen()
   },
   bogner: {
-    name: 'Bogner', gruppe: 'handwerk', b: 2, t: 2, abForum: 3, kosten: { bretter: 30 }, bauzeit: 500,
+    name: 'Bogner', gruppe: 'handwerk', b: 2, t: 2, abForum: 4, kosten: { bretter: 30 }, bauzeit: 500,
     arbeitsplaetze: 1, rezepte: [{ rein: { holz: 3 }, raus: { bogen: 1 }, takte: 300 }],
     stufen: werkStufen()
   },
 
   /* ---------- Vergnügen ---------- */
   taverne: {
-    name: 'Taverne', gruppe: 'vergnuegen', b: 2, t: 2, abForum: 1, kosten: { holz: 25, stein: 10 }, bauzeit: 250,
+    name: 'Taverne', gruppe: 'vergnuegen', b: 2, t: 2, abForum: 2, kosten: { holz: 25, stein: 10 }, bauzeit: 250,
     arbeitsplaetze: 1, vergnuegen: { wert: 60, radius: 10 },
     stufen: [                                     // mehr Gäste: stärker und weiter; mit dem Forum (20) reicht Stufe 3 allein für 100
-      { kosten: { bretter: 25, ziegel: 15 }, bauzeit: 500, abForum: 2, vergnuegen: { wert: 70, radius: 12 } },
-      { kosten: { quader: 20, muenzen: 20 }, bauzeit: 700, abForum: 3, vergnuegen: { wert: 80, radius: 13 } }
+      { kosten: { bretter: 25, ziegel: 15 }, bauzeit: 500, abForum: 3, vergnuegen: { wert: 70, radius: 12 } },
+      { kosten: { quader: 20, muenzen: 20 }, bauzeit: 700, abForum: 5, vergnuegen: { wert: 80, radius: 13 } }
     ]
   },
   marktplatz: {
-    name: 'Marktplatz', gruppe: 'vergnuegen', b: 3, t: 3, abForum: 2, kosten: { bretter: 30, quader: 20, muenzen: 20 }, bauzeit: 600,
+    name: 'Marktplatz', gruppe: 'vergnuegen', b: 3, t: 3, abForum: 2, kosten: { bretter: 20, stein: 30, muenzen: 20 }, bauzeit: 600,
     begehbar: true, flach: true, vergnuegen: { wert: 80, radius: 12 }
   },
   badehaus: {                                     // stärker und weiter als die Taverne, heizt mit Holz (ohne Holz kalt: wirkt nicht)
-    name: 'Badehaus', gruppe: 'vergnuegen', b: 3, t: 3, abForum: 4, kosten: { quader: 30, ziegel: 30, bretter: 20 }, bauzeit: 900,
+    name: 'Badehaus', gruppe: 'vergnuegen', b: 3, t: 3, abForum: 7, kosten: { quader: 30, ziegel: 30, bretter: 20 }, bauzeit: 900,
     arbeitsplaetze: 1, vergnuegen: { wert: 70, radius: 14 }, verbraucht: { ware: 'holz', proTag: 6 }
   },
   theater: {                                      // das stärkste Vergnügen, braucht Stoff für Kostüme und Vorhang
-    name: 'Theater', gruppe: 'vergnuegen', b: 4, t: 3, abForum: 6, kosten: { quader: 60, ziegel: 40, bretter: 40, muenzen: 50 }, bauzeit: 1500,
+    name: 'Theater', gruppe: 'vergnuegen', b: 4, t: 3, abForum: 8, kosten: { quader: 60, ziegel: 40, bretter: 40, muenzen: 50 }, bauzeit: 1500,
     einmalig: true, arbeitsplaetze: 1, vergnuegen: { wert: 90, radius: 18 }, verbraucht: { ware: 'stoff', proTag: 4 }
   },
 
   /* ---------- Militär ---------- */
   kaserne: {
-    name: 'Kaserne', gruppe: 'militaer', b: 3, t: 3, abForum: 2, kosten: { bretter: 40, stein: 30, muenzen: 20 }, bauzeit: 800,
+    name: 'Kaserne', gruppe: 'militaer', b: 3, t: 3, abForum: 2, kosten: { bretter: 30, stein: 40, muenzen: 20 }, bauzeit: 800,
     einmalig: true,
     stufen: [                                     // es gibt nur eine Kaserne: der Ausbau ist der einzige Weg zu mehr Soldaten
-      { kosten: { bretter: 40, ziegel: 30, muenzen: 20 }, bauzeit: 900, abForum: 2, soldatenAnteil: 0.6, ausbildungTempo: 1.25 },
-      { kosten: { quader: 40, ziegel: 20, muenzen: 40 }, bauzeit: 1200, abForum: 3, soldatenAnteil: 0.7, ausbildungTempo: 1.5 }
+      { kosten: { bretter: 40, ziegel: 30, muenzen: 20 }, bauzeit: 900, abForum: 3, soldatenAnteil: 0.6, ausbildungTempo: 1.25 },
+      { kosten: { quader: 40, ziegel: 20, muenzen: 40 }, bauzeit: 1200, abForum: 5, soldatenAnteil: 0.7, ausbildungTempo: 1.5 }
     ]
   },
   /* Stall und Belagerungswerkstatt schalten Einheiten frei (daten/einheiten.js ort). Ausgebildet wird in der
      Warteschlange der Kaserne; beide öffnen beim Antippen deren Fenster. */
   stall: {
-    name: 'Stall', gruppe: 'militaer', b: 3, t: 2, abForum: 4, kosten: { bretter: 50, ziegel: 30, muenzen: 30 }, bauzeit: 1000,
+    name: 'Stall', gruppe: 'militaer', b: 3, t: 2, abForum: 6, kosten: { bretter: 50, ziegel: 30, muenzen: 30 }, bauzeit: 1000,
     einmalig: true
   },
   werkstatt: {
-    name: 'Belagerungswerkstatt', gruppe: 'militaer', b: 3, t: 3, abForum: 5, kosten: { bretter: 80, quader: 40, muenzen: 50 }, bauzeit: 1400,
+    name: 'Belagerungswerkstatt', gruppe: 'militaer', b: 3, t: 3, abForum: 6, kosten: { bretter: 80, quader: 40, muenzen: 50 }, bauzeit: 1400,
     einmalig: true
   },
 
   /* ---------- Verteidigung ---------- */
   palisade: {
-    name: 'Palisade', gruppe: 'verteidigung', b: 1, t: 1, abForum: 1, kosten: { holz: 3 }, bauzeit: 60,
+    name: 'Palisade', gruppe: 'verteidigung', b: 1, t: 1, abForum: 3, kosten: { holz: 3 }, bauzeit: 60,
     mauer: true, sicherheit: 0.5, ziehbar: true
   },
   steinmauer: {
-    name: 'Steinmauer', gruppe: 'verteidigung', b: 1, t: 1, abForum: 3, kosten: { quader: 3 }, bauzeit: 100,
+    name: 'Steinmauer', gruppe: 'verteidigung', b: 1, t: 1, abForum: 4, kosten: { quader: 3 }, bauzeit: 100,
     mauer: true, sicherheit: 1, ziehbar: true,
     stufen: [                                     // KONZEPT 13.1: „verstärkt“ ab Forum 7 – mehr Sicherheit, hält Überfällen besser stand
       { kosten: { quader: 2 }, bauzeit: 60, abForum: 7, sicherheit: 1.5, verstaerkt: true }
     ]
   },
   tor: {
-    name: 'Tor', gruppe: 'verteidigung', b: 1, t: 1, abForum: 1, kosten: { holz: 10 }, bauzeit: 150,
+    name: 'Tor', gruppe: 'verteidigung', b: 1, t: 1, abForum: 3, kosten: { holz: 10 }, bauzeit: 150,
     mauer: true, tor: true, begehbar: true, sicherheit: 0.5
   },
   wachturm: {
-    name: 'Wachturm', gruppe: 'verteidigung', b: 2, t: 2, abForum: 2, kosten: { bretter: 25, stein: 25, muenzen: 10 }, bauzeit: 700,
+    name: 'Wachturm', gruppe: 'verteidigung', b: 2, t: 2, abForum: 3, kosten: { bretter: 25, stein: 25, muenzen: 10 }, bauzeit: 700,
     mauer: true, sicherheit: 8,
     stufen: [                                     // Plattform mit Dach: mehr Sicherheit, zählt bei Überfällen wie 1,5 Türme
-      { kosten: { bretter: 20, ziegel: 20, muenzen: 10 }, bauzeit: 700, abForum: 2, sicherheit: 12, turm: 1.5 }
+      { kosten: { bretter: 20, ziegel: 20, muenzen: 10 }, bauzeit: 700, abForum: 4, sicherheit: 12, turm: 1.5 }
     ]
   },
   graben: {
-    name: 'Graben', gruppe: 'verteidigung', b: 1, t: 1, abForum: 3, kosten: { holz: 2 }, bauzeit: 60,
+    name: 'Graben', gruppe: 'verteidigung', b: 1, t: 1, abForum: 4, kosten: { holz: 2 }, bauzeit: 60,
     flach: true, sicherheit: 0.3, ziehbar: true
   },
   fallen: {                                       // Spieße und Gruben, versteckt im Gras: bremsen und treffen Angreifer
-    name: 'Fallen', gruppe: 'verteidigung', b: 1, t: 1, abForum: 4, kosten: { holz: 3, bretter: 1 }, bauzeit: 60,
+    name: 'Fallen', gruppe: 'verteidigung', b: 1, t: 1, abForum: 7, kosten: { holz: 3, bretter: 1 }, bauzeit: 60,
     flach: true, sicherheit: 0.3, ziehbar: true
   },
   balliste: {                                     // schwere Fernwaffe auf einem Turm: zählt bei Überfällen wie zwei Wachtürme
-    name: 'Balliste', gruppe: 'verteidigung', b: 2, t: 2, abForum: 5, kosten: { quader: 30, bretter: 30, eisen: 10 }, bauzeit: 900,
+    name: 'Balliste', gruppe: 'verteidigung', b: 2, t: 2, abForum: 8, kosten: { quader: 30, bretter: 30, eisen: 10 }, bauzeit: 900,
     mauer: true, sicherheit: 16, turm: 2
   },
 
   /* ---------- Deko ---------- */
-  zypresse:   { name: 'Zypresse',   gruppe: 'deko', b: 1, t: 1, abForum: 1, kosten: { holz: 2 }, bauzeit: 20, deko: { zufriedenheit: 0.3 } },
+  zypresse:   { name: 'Zypresse',   gruppe: 'deko', b: 1, t: 1, abForum: 5, kosten: { holz: 2 }, bauzeit: 20, deko: { zufriedenheit: 0.3 } },
   busch:      { name: 'Busch',      gruppe: 'deko', b: 1, t: 1, abForum: 1, kosten: { holz: 1 }, bauzeit: 20, deko: { zufriedenheit: 0.2 } },
-  blumenbeet: { name: 'Blumenbeet', gruppe: 'deko', b: 1, t: 1, abForum: 1, kosten: { holz: 2 }, bauzeit: 20, flach: true, begehbar: true, deko: { zufriedenheit: 0.3 } },
-  bank:       { name: 'Bank',       gruppe: 'deko', b: 1, t: 1, abForum: 1, kosten: { bretter: 2 }, bauzeit: 20, deko: { zufriedenheit: 0.3 } },
-  brunnen:    { name: 'Brunnen',    gruppe: 'deko', b: 2, t: 2, abForum: 2, kosten: { quader: 15, muenzen: 15 }, bauzeit: 300, deko: { zufriedenheit: 2 } },
+  blumenbeet: { name: 'Blumenbeet', gruppe: 'deko', b: 1, t: 1, abForum: 2, kosten: { holz: 2 }, bauzeit: 20, flach: true, begehbar: true, deko: { zufriedenheit: 0.3 } },
+  bank:       { name: 'Bank',       gruppe: 'deko', b: 1, t: 1, abForum: 6, kosten: { bretter: 2 }, bauzeit: 20, deko: { zufriedenheit: 0.3 } },
+  brunnen:    { name: 'Brunnen',    gruppe: 'deko', b: 2, t: 2, abForum: 5, kosten: { quader: 15, muenzen: 15 }, bauzeit: 300, deko: { zufriedenheit: 2 } },
   /* Ziel des Spiels im Dorf (KONZEPT 13.1, 13.9). Figuren laufen unter dem Bogen durch. Ist er fertig, meldet
      dorf/ausbau.js einmal das Ereignis 'triumphbogen-fertig'. */
   triumphbogen: {

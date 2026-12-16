@@ -15,12 +15,12 @@
 export const FORUM = [
   { stufe: 1, feld: 20, kosten: null },
   { stufe: 2, feld: 24, kosten: { bretter: 80, stein: 60 }, bauzeit: 900 },
-  { stufe: 3, feld: 28, kosten: { bretter: 80, quader: 30, ziegel: 30, muenzen: 30 }, bauzeit: 1200 },
-  { stufe: 4, feld: 32, kosten: { quader: 150, ziegel: 120, waffen: 20 }, bauzeit: 2400 },
-  { stufe: 5, feld: 36, kosten: { quader: 200, waffen: 50, toga: 40 }, bauzeit: 2400 },
-  { stufe: 6, feld: 40, kosten: { quader: 250, muenzen: 100 }, bauzeit: 3600 },
-  { stufe: 7, feld: 44, kosten: { quader: 300, muenzen: 200 }, bauzeit: 3600 },
-  { stufe: 8, feld: 44, kosten: { quader: 400, muenzen: 400 }, bauzeit: 4800 }
+  { stufe: 3, feld: 28, kosten: { bretter: 60, stein: 60, ziegel: 40, muenzen: 40 }, bauzeit: 1200 },
+  { stufe: 4, feld: 32, kosten: { quader: 60, ziegel: 80, bretter: 60, muenzen: 80 }, bauzeit: 1800 },
+  { stufe: 5, feld: 36, kosten: { quader: 120, ziegel: 80, waffen: 15, muenzen: 150 }, bauzeit: 2400 },
+  { stufe: 6, feld: 40, kosten: { quader: 160, waffen: 30, toga: 30, muenzen: 220 }, bauzeit: 2400 },
+  { stufe: 7, feld: 44, kosten: { quader: 220, ziegel: 100, muenzen: 300 }, bauzeit: 3600 },
+  { stufe: 8, feld: 44, kosten: { quader: 300, ziegel: 100, muenzen: 500 }, bauzeit: 4800 }
 ];
 
 /* Höchste Stufe, die in diesem Meilenstein erreichbar ist. */

@@ -108,7 +108,7 @@ export const VOLK = {
   /* ---------- Bedürfnis Essen ---------- */
   essen: {
     proTag: 1,                 // Mahlzeiten je Einwohner und Spieltag (1 Mahlzeit = 1 Brot)
-    winterFaktor: 1.5,         // im Winter so viel mehr
+    winterFaktor: 1.25,        // im Winter so viel mehr (bis 15.12.2026: 1,5 – der Vorrat passte nicht ins Lager)
     weizenJeMahlzeit: 2,       // ohne Brot: so viel Weizen ersetzt eine Mahlzeit …
     /* Seit dem Dorf-Ausbau (15.12.2026) reicht Brot allein nicht mehr für 100: Vorher brachten Wein und Öl nichts,
        sobald Brot da war, wurden aber trotzdem verbraucht. Jetzt: Brot 80, mit Wein 90, mit Wein und Öl 100. */
@@ -142,7 +142,8 @@ export const VOLK = {
   /* ---------- Bedürfnis Sicherheit ---------- */
   sicherheit: {
     proEinwohner: 1,           // so viele Sicherheitspunkte braucht das Dorf je Einwohner
-    grund: 8,                  // so viele Punkte hat jedes Dorf von selbst: ein kleines Dorf ist ohne Mauer sicher
+    grund: 10,                 // so viele Punkte hat jedes Dorf von selbst: ein kleines Dorf ist ohne Mauer sicher.
+                               // Solange es weder Kaserne noch Mauern gibt (Forum 1), vermisst niemand Schutz: dann zählt 100
     gutAb: 70, schlechtUnter: 50
   },
 
@@ -151,7 +152,18 @@ export const VOLK = {
     dekoMax: 20,               // höchstens so viele Punkte bringt Deko insgesamt
     gutAb: 70,                 // ab diesem Wert gilt das Vergnügen als gut (Grund „vergnuegen-gut“)
     hausGut: 40,               // ein Haus mit weniger Vergnügen im Umkreis zählt als „ohne Vergnügen“ (das Forum allein reicht nicht)
+    vorTaverne: 60,            // solange es noch keine Taverne geben kann (Forum 1), vermisst sie niemand: so viel zählt jedes Haus dazu
     ohneHaeuser: 50            // Wert, solange es gar kein Haus gibt
+  },
+
+  /* ---------- Miete (KONZEPT 15.1, dorf/miete.js) ----------
+     Jeden Morgen zahlt jedes bewohnte Haus: jeStufe[Stufe − 1] Münzen, anteilig nach belegten Plätzen, mal Laune.
+     Laune: unter wegzug.unter nichts, dann gerade ansteigend bis 1 bei „voll“ und weiter bis „hoechstens“ bei 100. */
+  miete: {
+    jeStufe: [2, 3, 4, 5, 6, 7],
+    launeUnten: 0.5,           // gerade über der Wegzug-Grenze
+    voll: 70,                  // ab dieser Zufriedenheit die volle Miete (wie der Zuzug) …
+    hoechstens: 1.25           // … und bei 100 so viel mehr
   },
 
   /* ---------- Anzeige ---------- */

@@ -414,6 +414,8 @@ function passt(z, a, def) {
 function waehleAuftrag(z, a) {
   let moeglich = AUFTRAEGE.filter(def => passt(z, a, def));
   if (!moeglich.length) return null;
+  const zuerst = moeglich.find(def => def.zuerst);            // führt in eine neue Stufe ein (Taverne, Kaserne)
+  if (zuerst) { const o = entwurf(z, zuerst, false); if (!erfuellt(z, zuerst, o.ziele)) return o; }
   let senat = 0, haendler = 0;
   for (const o of a.offen) { if (o.erste || o.nachgeholt) continue; if (DEF.get(o.schluessel)?.von === 'haendler') haendler++; else senat++; }
   if (senat !== haendler) {

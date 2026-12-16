@@ -35,6 +35,7 @@ const DATEIEN = [
   'src/dorf/bauen.js',
   'src/dorf/einwohner.js',
   'src/dorf/lager.js',
+  'src/dorf/miete.js',
   'src/dorf/militaer.js',
   'src/dorf/produktion.js',
   'src/dorf/wege.js',

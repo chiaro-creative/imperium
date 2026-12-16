@@ -634,4 +634,4 @@ export function neuerBot(stilName) {
   return { stil, stilName, auftraege: [], keinPlatz: {}, lagerVoll: 0, planOffen: 0, feldzugGrund: null, naechstesZiel: null, arbeit: null, engpass: null };
 }
 
-export { zahl, offeneStellen, soldatenZahl, unterWaffen, unterwegs, zivilisten, TPT };
+export { zahl, offeneStellen, stellenImBau, soldatenZahl, unterWaffen, unterwegs, zivilisten, baueIrgendwo, engpassBetrieb, waehleEinheit, feldzug, bezahlbar, TPT };
