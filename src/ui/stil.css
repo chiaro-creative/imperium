@@ -647,6 +647,7 @@
   width: auto; min-width: 64px; height: 56px; min-height: 56px; padding: 2px 4px 0;
   background: var(--perg); font-size: 13px;
 }
+.hud .knopf-aktion { flex-shrink: 0; }        /* lange Wörter („Ganze Mauer“) machen den Knopf breiter statt überzustehen */
 .hud .knopf-aktion.haupt { background: var(--rot); color: var(--perg-hell); }
 .hud .knopf-aktion.haupt .knopf-text { color: var(--perg-hell); }
 .hud .knopf-aktion.gefahr .knopf-text { color: var(--rot-dunkel); }
