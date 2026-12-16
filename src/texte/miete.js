@@ -10,6 +10,6 @@ export const TEXTE_MIETE = {
   'hinweis.miete-2': 'Je mehr Leute in einem Haus wohnen und je höher seine Stufe, desto mehr zahlt es. Zufriedene zahlen mehr, sehr Unzufriedene nichts.',
 
   'hinweis.vorrat-1': 'Denk an den Winter: Dann wächst nichts, und dein Dorf isst in der Zeit etwa {brot} Brote.',
-  'hinweis.vorrat-2': 'Säe, solange Sommer ist. Ein Weizenfeld ernährt gut {koepfe} Leute übers Jahr.',
+  'hinweis.vorrat-2': 'Ein Weizenfeld ernährt gut {koepfe} Leute übers Jahr. Reicht das nicht, bau jetzt noch eins, solange gesät wird.',
   'hinweis.vorrat-3': 'Das Brot muss auch ins Lager passen. Gerade ist Platz für {platz} je Ware.'
 };

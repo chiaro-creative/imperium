@@ -9,7 +9,8 @@ import { gebaeudeBilanz, warenBilanz } from '../src/dorf/bilanz.js';
 import { betriebZustand } from '../src/dorf/produktion.js';
 import { rekrutKandidaten, kannAusbilden } from '../src/dorf/militaer.js';
 import { wirtschaftsLage, zustandText, stufenText, stehGrund, warumText, muenzenTeile, teilText } from '../src/ui/fenster-wirtschaft.js';
-import { vorwahl, waehleUm } from '../src/ui/fenster-kaserne.js';
+import { vorwahl, waehleUm, naechsterOhneArbeit } from '../src/ui/fenster-kaserne.js';
+import { HINWEISE } from '../src/ui/hinweise.js';
 import { grundText } from '../src/ui/format.js';
 import { TEXTE_DORF_BEDIENEN } from '../src/texte/dorf-bedienen.js';
 import { SZENEN } from '../pruef/szenen.js';
@@ -88,4 +89,20 @@ test('Texte: kein Ausrufezeichen, kein doppelter Schlüssel mit den übrigen Tex
     assert.equal(TEXTE[k], v, k + ' wird überschrieben');
   }
   assert.ok(GEBAEUDE.haus);
+});
+
+test('Kaserne: Nach dem Ausbilden wird nie still jemand mit Arbeit vorgewählt', () => {
+  const k = [{ id: 1, frei: true }, { id: 2, frei: true }, { id: 3, frei: false }];
+  assert.equal(naechsterOhneArbeit(k, 1), true);
+  assert.equal(naechsterOhneArbeit(k, 2), true);
+  assert.equal(naechsterOhneArbeit(k, 3), false);
+  assert.equal(naechsterOhneArbeit(k.slice(2), 1), false);
+  assert.equal(naechsterOhneArbeit([], 1), false);
+});
+
+test('Miete-Hinweis: erst ab Forum 2, vorher stehen oben keine Münzen', () => {
+  const h = HINWEISE.find(h => h.id === 'miete');
+  assert.equal(!!h.wann({ forum: { stufe: 1 }, miete: { gestern: 4 } }), false);
+  assert.equal(!!h.wann({ forum: { stufe: 2 }, miete: { gestern: 4 } }), true);
+  assert.equal(!!h.wann({ forum: { stufe: 2 } }), false);
 });

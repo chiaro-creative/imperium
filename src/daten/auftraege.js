@@ -335,7 +335,7 @@ export const AUFTRAEGE = [
     titel: 'Vorrat für den Winter', text: 'Im Winter wächst nichts, und die Leute essen mehr. Leg einen Brotvorrat an – er bleibt dir.',
     ziele: [{ art: 'ware', ware: 'brot', soll: [50, 70], rund: 10 }], belohnung: { holz: 20, stein: 15 } },
   { schluessel: 's-wintervorrat', art: 'haben', von: 'senat', abForum: 2, bisForum: 3,
-    titel: 'Gut durch den Winter', text: 'Leg so viel Brot zurück, dass dein Dorf einen Winter lang satt wird: gut sieben Brote je Einwohner. Reicht das Korn nicht, säe ein Feld mehr.',
+    titel: 'Gut durch den Winter', text: 'Leg so viel Brot zurück, dass dein Dorf einen Winter lang satt wird: gut sieben Brote je Einwohner. Reicht das Korn nicht, bau ein Feld mehr.',
     ziele: [{ art: 'ware', ware: 'brot', soll: [180, 240], rund: 20 }], belohnung: { bretter: 20, muenzen: 25 } },
   { schluessel: 's-einwohner', art: 'erreichen', von: 'senat', abForum: 1,
     titel: 'Das Dorf soll wachsen', text: 'Sorg für Wohnplätze und gute Stimmung, dann ziehen neue Bürger zu.',
