@@ -237,6 +237,16 @@ export const HINWEISE = [
     id: 'geeint',
     wann: z => !!z.welt?.geeint,
     zeilen: z => [{ schluessel: zahl(z, 'triumphbogen', true) ? 'hinweis.geeint-fertig' : 'hinweis.geeint-bogen' }]
+  },
+  {
+    /* Dorf bedienen (KONZEPT 15.2): sobald es genug zu überblicken gibt – auch für alte Spielstände */
+    id: 'dorf-bedienen',
+    wann: z => z.forum.stufe >= 2 && (z.gebaeude || []).filter(g => GEBAEUDE[g.typ]?.rezepte || GEBAEUDE[g.typ]?.feld).length >= 5,
+    zeilen: () => [
+      { schluessel: 'hinweis.dorf-bedienen-1', zeigeAuf: '.leiste-knopf[data-id="uebersicht"]' },
+      { schluessel: 'hinweis.dorf-bedienen-2', zeigeAuf: '.bau-ecke .leiste-knopf' },
+      { schluessel: 'hinweis.dorf-bedienen-3', zeigeAuf: '.leiste-knopf[data-id="menue"]' }
+    ]
   }
 ];
 

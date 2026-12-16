@@ -33,6 +33,13 @@ function jahreszeitDorf(z, id) {
   return k;
 }
 
+/* Dasselbe Dorf mit fünf Betrieben: erst dann lohnt die Übersicht (KONZEPT 15.2) */
+function mitBetrieben(z) {
+  const zz = structuredClone(z);
+  for (let i = 0; i < 5; i++) erzeugeGebaeude(zz, 'holzfaeller', 20 + 3 * i, 20, 'aktiv');
+  return zz;
+}
+
 function vollesDorf() {
 
   const z = neuerZustand(7);
@@ -91,7 +98,8 @@ test('Hinweise: jeder hat ein bis drei Blasen, alle Texte da, keine Platzhalter 
     }
     const l = lagen[h.id] || DORF;
     const zz = h.id === 'hafen-baubar' ? Object.assign(neuerZustand(8), { forum: { stufe: GEBAEUDE.hafen.abForum } })
-      : h.id === 'winter' || h.id === 'erntefest' ? jahreszeitDorf(z, h.id) : z;      // Jahreszeiten (KONZEPT 14.8)
+      : h.id === 'winter' || h.id === 'erntefest' ? jahreszeitDorf(z, h.id)           // Jahreszeiten (KONZEPT 14.8)
+      : h.id === 'dorf-bedienen' ? mitBetrieben(z) : z;                               // Dorf bedienen (KONZEPT 15.2)
     assert.ok(h.wann(zz, l), h.id + ' ist in diesem Dorf dran');
     pruefeZeilen(h.id, h.zeilen(zz, l));
   }

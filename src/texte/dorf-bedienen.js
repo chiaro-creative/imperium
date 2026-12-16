@@ -131,6 +131,15 @@ export const TEXTE_DORF_BEDIENEN = {
   'rekruten.zurueck': 'Zurück',
   'rekruten.begonnen': '{namen}: Ausbildung begonnen.',
 
+  /* ---------- Hinweis am Ort (ui/hinweise.js) und Hilfe ---------- */
+  'hinweis.dorf-bedienen-1': 'Hier ist die Übersicht. Sie zeigt, was du gebaut hast und von welcher Ware zu wenig oder zu viel da ist.',
+  'hinweis.dorf-bedienen-2': 'Beim Bauen findest du auch das Abreißen. Ziehe über alles, was weg soll, Mauern und Häuser zusammen.',
+  'hinweis.dorf-bedienen-3': 'Im Menü unter „Aufstellungen“ planst du dein Dorf auf leerem Feld neu. Dein echtes Dorf ändert sich erst, wenn du übernimmst.',
+  'hilfe.uebersicht-titel': 'Übersicht',
+  'hilfe.uebersicht': 'Unten links öffnest du die Übersicht. „Gebäude“ zählt auf, was du hast, und springt beim Antippen hin. „Waren“ sagt dir je Ware, ob sie reicht, und warum nicht. „Wo hakt es?“ nennt jeden Betrieb, der steht.',
+  'hilfe.umstellen-titel': 'Umstellen und abreißen',
+  'hilfe.umstellen': 'Halte ein Gebäude gedrückt und zieh es an den neuen Platz, die Arbeit läuft weiter. Zum Abreißen ziehst du über alles, was weg soll, und bestätigst einmal. Das ganze Dorf neu planst du im Menü unter „Aufstellungen“: Du beginnst mit leerem Feld, und der Entwurf bleibt gemerkt, auch halb fertig.',
+
   /* ---------- Absagen ---------- */
   'grund.auswahl': 'Wähle erst aus, wer ausgebildet wird.',
   'grund.dorf': 'Dieser Platz zeigt dein Dorf, dort wird nichts gespeichert.',
