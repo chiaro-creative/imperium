@@ -69,7 +69,7 @@
 .hud .planer-seite.stark { background: var(--perg-hell); color: var(--rot-dunkel); }
 .hud .planer-seite.gewaehlt { border-width: 2px; border-color: var(--gold-dunkel); }
 .hud .planer-hinweis { margin: 0; font-size: 13px; line-height: 1.25; }
-.hud .planer-ankunft { margin: 0; font-size: 13px; line-height: 1.25; color: var(--text-leise); }
+.hud .planer-am-weg { margin: 0; font-size: 13px; line-height: 1.25; }
 .hud .planer-spaeher { margin-top: auto; }
 .hud .planer-spaeher:empty { display: none; }
 .hud .planer-breit { width: 100%; }

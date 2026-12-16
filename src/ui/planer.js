@@ -24,8 +24,9 @@ import { EINHEITEN, EINHEITEN_IDS, leuteJe } from '../daten/einheiten.js';
 import { soldatenIn, leuteIn, armeeWert, reserveAus, reserveVorschlag, formationsBonus, GRUPPEN, SEITEN } from '../welt/kampf.js';
 import { soldaten } from '../dorf/militaer.js';
 import {
-  vorschauAngriff, schickeArmee, kannSpaehen, schickeSpaeher, spaeherInfo, seitenInfo, zugewandteSeite, weltInfo
+  vorschauAngriff, schickeArmee, kannSpaehen, schickeSpaeher, spaeherInfo, seitenInfo, zugewandteSeite, weltInfo, stadtInfo
 } from '../welt/welt.js';
+import { wegInDieStadt } from '../welt/stadt.js';
 import { textWelt } from '../welt/texte-welt.js';
 import { formationsBild } from '../grafik/kampfszene.js';
 import { zeichnePlanbild, seiteBei, GRUPPEN_FARBEN } from '../grafik/planbild.js';
@@ -425,7 +426,8 @@ function baue(z) {
   }
   o.hinweis = el('p', 'planer-hinweis');
   o.spaeher = el('div', 'planer-spaeher');
-  lage.append(karte, o.hinweis, el('p', 'planer-ankunft', T('planer.ankunft')), o.spaeher);
+  o.amWeg = el('p', 'planer-am-weg');
+  lage.append(karte, o.amWeg, o.hinweis, o.spaeher);
 
   /* Mitte: Gruppen */
   const mitte = el('div', 'planer-gruppe');
@@ -582,6 +584,16 @@ function seitenWort(f) {
   return typeof f !== 'number' ? T('planer.seite.unbekannt') : f < 1 ? T('planer.seite.schwach') : f > 1 ? T('planer.seite.stark') : T('planer.seite.normal');
 }
 
+/* Was steht der gewählten Gruppe im Weg? Ein Satz: „Am Weg: Graben, Tor, 2 Türme“ */
+function amWegText(w) {
+  const teile = [];
+  if (w.graben) teile.push(T('planer.weg.graben'));
+  if (w.tor) teile.push(T('planer.weg.tor'));
+  if (w.mauer) teile.push(T('planer.weg.mauer'));
+  teile.push(w.tuerme ? T(w.tuerme === 1 ? 'planer.weg.turm' : 'planer.weg.tuerme', { zahl: w.tuerme }) : T('planer.weg.kein-turm'));
+  return T('planer.weg.satz', { liste: teile.join(', ') });
+}
+
 export function aktualisiere() {
   const z = spiel.z, o = offen;
   if (!z || !o) return;
@@ -635,12 +647,16 @@ export function aktualisiere() {
   }
   setzeText(o.hinweis, T('planer.tippe.' + o.aktiv));
   const r = o.bild.getBoundingClientRect();
-  const bildSig = JSON.stringify([seiten, zu, o.aktiv, ga.seite, GRUPPEN.map(n => [g[n].seite, soldatenIn(g[n].trupps)]), Math.round(r.width), Math.round(r.height)]);
+  const stadtSig = JSON.stringify([seiten, !!v?.erkundet]);
+  if (stadtSig !== o.sig.stadt) { o.sig.stadt = stadtSig; o.stadt = stadtInfo(z, o.volk); o.wege = {}; }
+  const weg = o.stadt.erkundet ? (o.wege[ga.seite] ??= wegInDieStadt(o.stadt.stadt, ga.seite)) : null;
+  setzeText(o.amWeg, weg ? amWegText(weg) : T('planer.weg.unbekannt'));
+  const bildSig = JSON.stringify([stadtSig, zu, o.aktiv, ga.seite, GRUPPEN.map(n => [g[n].seite, soldatenIn(g[n].trupps)]), Math.round(r.width), Math.round(r.height)]);
   if (bildSig !== o.sig.bild && r.width > 0) {
     o.sig.bild = bildSig;
     const gruppen = {};
     for (const n of GRUPPEN) gruppen[n] = { seite: g[n].seite, soldaten: soldatenIn(g[n].trupps) };
-    zeichnePlanbild(o.bild, { seiten, zugewandt: zu, gruppen, aktiv: ga.seite });
+    zeichnePlanbild(o.bild, { ...o.stadt, zugewandt: zu, gruppen, aktiv: ga.seite, weg: weg?.weg });
     o.bild.setAttribute('aria-label', SEITEN.map(s => T('seite.' + s) + ' ' + seitenWort(seiten[s])).join(', '));
   }
 

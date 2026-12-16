@@ -19,6 +19,7 @@ import { festerZufall } from '../kern/zufall.js';
 import { WELT } from '../daten/welt.js';
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { BAUWEISEN, BAUWEISE_VON, HAENDE } from '../daten/staedte.js';
+import { neuesFeld, neuerTrupp, wegZumSitz, mitteVon } from './stadtkampf.js';
 
 const N = KARTE, MITTE = 26, R0 = 16, R1 = 35;
 const SEITEN = ['n', 'o', 's', 'w'];
@@ -157,6 +158,23 @@ export function stadtVon({ saat = 1, volk = 'etrusker', merkmale = [], seiten = 
   }
   const rand = { n: R0, w: R0, s: R1 + 1, o: R1 + 1 };
   return { volk, bauweise: weise, stein, innen, rand, tore: TOR, bauten, wachen, haende: HAENDE[volk] ?? 0.8, sitz, merkmale: [...merkmale], seiten: { ...seiten } };
+}
+
+/** Welchen Weg nimmt ein Angriff von dieser Seite, und was steht dort? (für den Planer; rechnet wie der Kampf)
+    → { weg: [{ x, y }], graben (bool), tor (bool), mauer (Mauerstücke, die fallen müssen), tuerme (die den Weg treffen), haeuser } */
+export function wegInDieStadt(stadt, seite) {
+  const S = WELT.stadt, F = neuesFeld(stadt.bauten, { rnd: () => 0.5, innen: stadt.innen, sektoren: true });
+  const d = { n: [0, -1], s: [0, 1], w: [-1, 0], o: [1, 0] }[seite], r = stadt.rand[seite];
+  const x = d[0] ? r + d[0] * 7 : MITTE + 0.5, y = d[1] ? r + d[1] * 7 : MITTE + 0.5;
+  neuerTrupp(F, { seite: 'a', sektor: seite, kraft: S.mass, x, y });
+  const weg = wegZumSitz(F, x, y, seite), aus = { weg: weg.map(k => ({ x: k.x, y: k.y })), graben: false, tor: false, mauer: 0, tuerme: 0, haeuser: 0 };
+  for (const k of weg) {
+    if (F.boden[k.y * N + k.x] === 1) aus.graben = true;
+    if (!k.bau) continue;
+    if (k.bau.art === 'tor') aus.tor = true; else if (k.bau.art === 'mauer') aus.mauer++; else if (k.bau.art === 'haus') aus.haeuser++;
+  }
+  for (const b of F.tuerme) { const m = mitteVon(b); if (weg.some(k => Math.hypot(k.x + 0.5 - m.x, k.y + 0.5 - m.y) <= S.turmWeit)) aus.tuerme++; }
+  return aus;
 }
 
 /** Das Dorf des Spielers als Bauten für die Rechnung. Baustellen und Deko zählen nicht; Beschädigtes liegt schon in
