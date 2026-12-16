@@ -165,25 +165,40 @@ const BELAGERUNG = id => !!EINHEITEN[id]?.mauerBrecher || id === 'katapult';
       3. Reicht es für zwei Fronten (beide mindestens 5 Mann), nimmt die Vorhut die billigsten Truppen (etwa 40 %)
          und greift an einer anderen, nicht starken Seite an – aber nur, wenn das laut Vorschau mehr bringt.
       4. Jede Gruppe bekommt die Formation, die mit ihren Truppen gegen dieses Volk am meisten bringt.
+      5. Kennt der Späher die Aufstellung der Wachen (WELT.gruppen.lagen), richtet sich der Plan danach: überall gleich →
+         alles auf die schwache Seite; schwache Seite bewacht → ohne Reserve an zwei normalen Seiten; große Leibwache →
+         die halbe Armee als Reserve an einer anderen Seite.
     → Plan wie leererPlan, nie mehr verteilt, als da ist */
 /* „zu den Etruskern“, „zu den Griechen“ */
 const dativ = n => { n = String(n); return n.endsWith('n') ? n : n + 'n'; };
 
 export function vorschlag(z, volk) {
+  const lage = vorschauAngriff(z, volk, {}).lage;
+  if (lage === 'bewacht') return besser(z, volk, planFuer(z, volk, { front: true }), planFuer(z, volk, { einzeln: true }));
+  if (lage === 'leibwache') return besser(z, volk, planFuer(z, volk, { ruecken: true }), planFuer(z, volk, { einzeln: true }));
+  return planFuer(z, volk, { einzeln: lage === 'verteilt' });
+}
+
+const besser = (z, volk, a, b) => ((vorschauAngriff(z, volk, { gruppen: b.gruppen }).eigene || 0) > (vorschauAngriff(z, volk, { gruppen: a.gruppen }).eigene || 0) ? b : a);
+
+/* Ein Plan nach den Regeln oben. front: beide Gruppen meiden die schwache Seite, keine Reserve; ruecken: halbe Armee als
+   Reserve an einer anderen Seite; einzeln: keine Vorhut. */
+function planFuer(z, volk, { front = false, ruecken = false, einzeln = false } = {}) {
   const da = soldaten(z), def = volkDef(volk);
   const merkmale = def?.merkmale || [];
   const zu = zugewandteSeite(volk);
   const seiten = seitenInfo(z, volk);
   const bekannt = SEITEN.every(s => typeof seiten[s] === 'number');
   let hauptSeite = zu;
-  if (bekannt) hauptSeite = SEITEN.reduce((a, s) => (seiten[s] < seiten[a] - 1e-9 ? s : a), zu);
+  if (front) hauptSeite = [zu, ...SEITEN].find(s => seiten[s] === 1);
+  else if (bekannt) hauptSeite = SEITEN.reduce((a, s) => (seiten[s] < seiten[a] - 1e-9 ? s : a), zu);
   const reihe = [zu, ...SEITEN.filter(s => s !== zu)];
-  const vorhutSeite = reihe.find(s => s !== hauptSeite && (!bekannt || seiten[s] <= 1)) || reihe.find(s => s !== hauptSeite);
+  const vorhutSeite = reihe.find(s => s !== hauptSeite && (front || ruecken ? seiten[s] === 1 : !bekannt || seiten[s] <= 1)) || reihe.find(s => s !== hauptSeite);
 
   /* 1. Reserve aus den Feldtruppen */
   const alle = {}, feld = {};
   for (const id of EINHEITEN_IDS) if (da[id] > 0) { alle[id] = da[id]; if (!BELAGERUNG(id)) feld[id] = da[id]; }
-  const resZahl = Math.min(Math.max(0, soldatenIn(feld) - 1), reserveVorschlag(alle));
+  const resZahl = front ? 0 : Math.min(Math.max(0, soldatenIn(feld) - 1), ruecken ? Math.floor(soldatenIn(alle) / 2) : reserveVorschlag(alle));
   const reserve = reserveAus(feld, resZahl);
   const vorne = {};
   for (const id in alle) { const n = alle[id] - (reserve[id] || 0); if (n > 0) vorne[id] = n; }
@@ -194,10 +209,11 @@ export function vorschlag(z, volk) {
     for (const id in vorne) { const n = vorne[id] - (vorhut[id] || 0); if (n > 0) haupt[id] = n; }
     plan.gruppen.haupt = { trupps: haupt, formation: besteFormation(haupt, merkmale), seite: hauptSeite };
     plan.gruppen.vorhut = { trupps: { ...vorhut }, formation: soldatenIn(vorhut) ? besteFormation(vorhut, merkmale) : 'linie', seite: soldatenIn(vorhut) ? vorhutSeite : hauptSeite };
-    plan.gruppen.reserve = { trupps: { ...reserve }, formation: soldatenIn(reserve) ? besteFormation(reserve, merkmale) : 'linie', seite: hauptSeite };
+    plan.gruppen.reserve = { trupps: { ...reserve }, formation: soldatenIn(reserve) ? besteFormation(reserve, merkmale) : 'linie', seite: ruecken ? vorhutSeite : hauptSeite };
     return plan;
   };
   const einfach = baue({});
+  if (einzeln || ruecken) return einfach;
 
   /* 3. Vorhut aus den billigsten Truppen (kleinster Angriffswert zuerst) */
   const mindest = WELT.gruppen.frontMindestLeute;
@@ -218,7 +234,7 @@ export function vorschlag(z, volk) {
   if (vl < mindest) return einfach;
   const geteilt = baue(vorhut);
   const a = vorschauAngriff(z, volk, { gruppen: einfach.gruppen }), b = vorschauAngriff(z, volk, { gruppen: geteilt.gruppen });
-  return (b.eigene || 0) > (a.eigene || 0) ? geteilt : einfach;
+  return front || (b.eigene || 0) > (a.eigene || 0) ? geteilt : einfach;
 }
 
 /** Die Gründe, die gerade wirken oder fehlen, das Wichtigste zuerst (höchstens vier).
@@ -243,17 +259,25 @@ export function planGruende(z, volk, plan, vorschau = vorschauAngriff(z, volk, {
     }
     const schwach = SEITEN.find(s => seiten[s] < 1);
     const benutzt = ['haupt', 'vorhut'].some(n => vg[n] && vg[n].seite === schwach);
-    if (benutzt) dazu(58, 'gut', 'planer.grund.schwach', { zahl: prozent(1 - G.seiteSchwach) });
+    /* Wo stehen die Wachen? Der wichtigste Satz nach einem Späher: Er sagt, welcher Plan hier passt. */
+    const L = G.lagen[vorschau.lage] || {}, zweiMoeglich = (v?.leute || 0) + (h?.leute || 0) + (vg.reserve?.leute || 0) >= 2 * G.frontMindestLeute;
+    if (vorschau.lagePlan === 'front') dazu(95, 'gut', 'planer.lage.bewacht-gut', { zahl: prozent(L.front) });
+    else if (vorschau.lagePlan === 'ruecken') dazu(95, 'gut', 'planer.lage.leibwache-gut', { zahl: prozent(L.ruecken) });
+    else if (vorschau.lage === 'bewacht') dazu(95, 'tipp', zweiMoeglich ? 'planer.lage.bewacht' : 'planer.lage.bewacht-klein');
+    else if (vorschau.lage === 'leibwache') dazu(95, 'tipp', 'planer.lage.leibwache');
+    else if (vorschau.lage === 'verteilt') dazu(v && h && v.seite !== h.seite ? 95 : 54, v && h && v.seite !== h.seite ? 'tipp' : 'gut', 'planer.lage.verteilt');
+    if (vorschau.lage === 'bewacht') { /* die schwache Seite ist hier keine Hilfe */ }
+    else if (benutzt) dazu(58, 'gut', 'planer.grund.schwach', { zahl: prozent(1 - G.seiteSchwach) });
     else if (schwach) dazu(66, 'tipp', 'planer.grund.schwach-frei', { seite: T('seite.' + schwach), zahl: prozent(1 - G.seiteSchwach) });
   } else {
     const unterwegs = spaeherInfo(z).some(s => s.volk === volk);
     dazu(80, 'tipp', unterwegs ? 'planer.grund.unbekannt-bald' : 'planer.grund.unbekannt');
   }
-  if (vorschau.zweiFronten) dazu(60, 'gut', 'planer.grund.zwei-fronten', { zahl: prozent(G.zweiFronten) });
+  if (vorschau.zweiFronten && erkundet) { /* steht schon oben bei den Wachen */ }
+  else if (vorschau.zweiFronten) dazu(60, 'gut', 'planer.grund.zwei-fronten', { zahl: prozent(G.zweiFronten) });
   else if (v && h && v.seite === h.seite) dazu(30, 'tipp', 'planer.grund.gleiche-seite');
-  /* Gibt es eine schwache Seite oder eine Reserve, lohnt die zweite Front nicht (gemessen: 82 % gegen 85 %, mit Reserve 47 %).
-     Sonst Tipp „zwei Fronten“ nur, wenn die Vorhut dabei nicht den Rammbock verliert (er öffnet nur das Tor seiner Gruppe) */
-  else if (!v && h && !vg.reserve?.leute && !(seiten && SEITEN.some(s => seiten[s] < 1)) && h.leute >= 2 * G.frontMindestLeute && !(merkmale.includes('mauern') && h.mauerAuf > 0)) dazu(45, 'tipp', 'planer.grund.zwei-fronten-frei', { zahl: prozent(G.zweiFronten) });
+  /* Nach einem Späher sagt der Satz zu den Wachen, ob zwei Fronten lohnen. Ohne Späher Tipp „zwei Fronten“ nur, wenn die Vorhut dabei nicht den Rammbock verliert (er öffnet nur das Tor seiner Gruppe) */
+  else if (!erkundet && !v && h && !vg.reserve?.leute && h.leute >= 2 * G.frontMindestLeute && !(merkmale.includes('mauern') && h.mauerAuf > 0)) dazu(45, 'tipp', 'planer.grund.zwei-fronten-frei', { zahl: prozent(G.zweiFronten) });
   if (merkmale.includes('mauern')) {
     const auf = Math.max(v?.mauerAuf || 0, h?.mauerAuf || 0);
     if (auf >= 0.999) dazu(55, 'gut', 'planer.grund.rammbock');

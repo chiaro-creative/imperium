@@ -130,11 +130,19 @@ export const WELT = {
 
   /* ---------- Drei Gruppen und vier Seiten (KONZEPT 13.4, welt/kampf.js gruppenWerte) ---------- */
   gruppen: {
-    zweiFronten: 0.15,         // Vorhut und Hauptheer an verschiedenen Seiten: beide so viel stärker …
+    zweiFronten: 0.05,         // Vorhut und Hauptheer an verschiedenen Seiten: beide so viel stärker (ohne Späher, im Schnitt) …
     frontMindestLeute: 5,      // … wenn beide mindestens so viele Mann haben; eine kleinere Gruppe wird aufgerieben:
     aufgerieben: -0.25,        //     so viel schwächer, und die andere bekommt keinen Zuschlag
     seiteSchwach: 0.8,         // je Siedlung eine schwache Seite (Verteidigung × 0,8) …
-    seiteStark: 1.2            // … eine starke (× 1,2), zwei normale (× 1)
+    seiteStark: 1.2,           // … eine starke (× 1,2), zwei normale (× 1)
+    /* Vorhersage, wenn der Späher die Aufstellung der Wachen kennt (stadt.lagen; gemessen, doku/kampf-15.md):
+       grund = für jeden Plan, schwach = hebt die schwache Seite auf, front = Zuschlag für zwei Fronten abseits der
+       schwachen Seite, ruecken = Zuschlag, wenn die Reserve an einer Seite wartet, an der sonst niemand angreift */
+    lagen: {
+      verteilt:  { grund: 1, schwach: 1, front: 0, ruecken: 0 },
+      bewacht:   { grund: 1, schwach: 0.8, front: 0.2, ruecken: 0 },
+      leibwache: { grund: 0.9, schwach: 1, front: 0, ruecken: 0.2 }
+    }
   },
 
   /* ---------- Späher (KONZEPT 13.4) ---------- */
@@ -207,17 +215,25 @@ export const WELT = {
     mass: 20,                  // die Haltepunkte der Stadt gelten für einen Gegner dieser Stärke; stärkere bauen fester
     sitzHalt: 1,               // der Sitz des Anführers hält so viel wie ein Forum × diesen Wert
     seitenHalt: { schwach: 0.8, normal: 1, stark: 1 },     // Mauer und Tor je Seite …
-    seitenWachen: { schwach: 0.8, normal: 1, stark: 1 },   // … und wie viele Wachen dort stehen
+    /* Wo die Wachen einer Stadt stehen (der Späher verrät es): je Aufstellung passt ein anderer Plan.
+       wachen = Gewicht je Seite, leibwache = Anteil am Sitz des Anführers */
+    lagen: {
+      verteilt:  { wachen: { schwach: 0.8, normal: 1, stark: 1 }, leibwache: 0.3 },     // überall gleich → alles auf die schwache Seite
+      bewacht:   { wachen: { schwach: 3, normal: 0.65, stark: 0.7 }, leibwache: 0.2 },   // die schwache Seite ist voller Wachen → zwei Fronten
+      leibwache: { wachen: { schwach: 0.8, normal: 1, stark: 1 }, leibwache: 0.5, ausfall: 1 }   // die Besten stehen am Sitz und stürmen zur ersten
+                               // Bresche (ausfall = wie kräftig sie dabei zuschlagen) → Reserve von einer anderen Seite, dort ist dann niemand mehr
+    },
+    rueckenHieb: 0.7,          // Ausfall, und die Reserve kommt von einer anderen Seite: Die Wachen haben den Feind im Rücken (× so viel)
+    bindLeine: 4,              // zwei Fronten: Wachen, die die Vorhut beschäftigt, laufen höchstens so weit von ihrem Posten weg
     krieger: 0.86,             // alle Völker zusammen: so stark sind ihre Krieger, gemessen an daten/staedte.js HAENDE. So gewählt,
                                // dass die Vorhersage im Planer stimmt (1,25-fach überlegen: neun von zehn Stürmen gelingen)
-    leibwache: 0.3,            // dieser Teil der Krieger steht am Sitz
     stadtTurm: 0.42,           // Türme einer fremden Stadt schießen so stark wie ein Wachturm × diesen Wert
     besatzung: 24,             // so viele Trupps verteidigen die Stadt
     leibwacheLeine: 9,         // die Leibwache bleibt so nah am Sitz des Anführers
     alarm: 9,                  // Sekunden, bis die Wachen der anderen Seiten herbeilaufen …
     alarmZwei: 26,             // … bei zwei Fronten wissen sie lange nicht, wohin
-    zweiFrontenHieb: 0.6,      // … alle in der Stadt (auch die Türme) schlagen so viel schwächer zu …
-    zweiFrontenBau: 1.8,       // … und Tore und Mauern fallen so viel schneller, weil weniger Leute dahinter stehen
+    zweiFrontenHieb: 0.75,     // … alle in der Stadt (auch die Türme) schlagen so viel schwächer zu …
+    zweiFrontenBau: 1.4,       // … und Tore und Mauern fallen so viel schneller, weil weniger Leute dahinter stehen
     /* Überfall auf das Dorf */
     kraftJeTrupp: 1.6,         // ein Trupp der Angreifer hat etwa so viel Kraft (höchstens truppsHoechstens Trupps)
     truppsHoechstens: 26,

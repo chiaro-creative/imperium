@@ -9,7 +9,7 @@
      stark     zwei Türme, dickere Mauer, ein Graben davor, mehr Wachen
    Nach einer Niederlage baut das Volk seine Mauern um (welt.js seitenNr): Die Häuser bleiben, die Seiten wechseln.
 
-   Form der Stadt: { volk, bauweise, stein, innen (Uint8Array, 1 = innerhalb), rand { n, o, s, w } (Außenkante der Mauer in
+   Form der Stadt: { volk, bauweise, lage (wo die Wachen stehen), stein, innen (Uint8Array, 1 = innerhalb), rand { n, o, s, w } (Außenkante der Mauer in
      Kacheln), tore { seite: [x, y] }, bauten [{ id, typ, art, x, y, b, t, halt, turm?, seite?, schwach?, bild? }],
      wachen [{ seite | null, anteil, x, y, arten }], haende, sitz (Bau) }
    bild = Name der Zeichnung in grafik/kampfvoelker.js, wenn der Bau kein Gebäude aus dem Dorf ist. */
@@ -18,7 +18,7 @@ import { KARTE } from '../kern/konstanten.js';
 import { festerZufall } from '../kern/zufall.js';
 import { WELT } from '../daten/welt.js';
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
-import { BAUWEISEN, BAUWEISE_VON, HAENDE } from '../daten/staedte.js';
+import { BAUWEISEN, BAUWEISE_VON, HAENDE, LAGE_FEST } from '../daten/staedte.js';
 import { neuesFeld, neuerTrupp, wegZumSitz, mitteVon } from './stadtkampf.js';
 
 const N = KARTE, MITTE = 26, R0 = 16, R1 = 35;
@@ -68,7 +68,15 @@ function arten(merkmale) {
 }
 
 /** Die feste Stadt eines Volks. seiten = { n, o, s, w } mit 0,8 / 1 / 1,2 (Spielstand: w.voelker[id].seiten). */
-export function stadtVon({ saat = 1, volk = 'etrusker', merkmale = [], seiten = {} } = {}) {
+/** Wo stehen die Wachen dieser Stadt? → 'verteilt' | 'bewacht' | 'leibwache' (WELT.stadt.lagen). Hängt an Saat, Volk und
+    Seiten: bleibt also gleich, bis das Volk nach einer Niederlage umbaut. */
+export function lageVon(saat, volk, seiten) {
+  if (LAGE_FEST[volk]) return LAGE_FEST[volk];
+  const h = saatAus('wachen-' + volk + SEITEN.map(s => seiten[s] ?? 1).join(), saat), alle = Object.keys(WELT.stadt.lagen);
+  return alle[Math.floor(festerZufall(h)() * alle.length)];
+}
+
+export function stadtVon({ saat = 1, volk = 'etrusker', merkmale = [], seiten = {}, lage = null } = {}) {
   const S = WELT.stadt, H = S.halt, weise = BAUWEISE_VON[volk] || 'italisch', W = BAUWEISEN[weise];
   const rnd = festerZufall(saatAus(volk, saat));
   const stein = merkmale.includes('mauern'), lager = W.ring === 'lager';
@@ -145,19 +153,19 @@ export function stadtVon({ saat = 1, volk = 'etrusker', merkmale = [], seiten = 
     }
   }
   /* Wachen: je Seite nach ihrer Stärke, ein Viertel als Leibwache am Sitz */
-  const wer = arten(merkmale), wachen = [];
+  const wer = arten(merkmale), wachen = [], lg = S.lagen[lage] ? lage : lageVon(saat, volk, seiten), L = S.lagen[lg];
   let summe = 0;
-  for (const f of SEITEN) summe += S.seitenWachen[art(f)];
+  for (const f of SEITEN) summe += L.wachen[art(f)];
   for (const f of SEITEN) {
     const [x, y] = TOR[f], d = { n: [0, 1], s: [0, -1], w: [1, 0], o: [-1, 0] }[f];
-    wachen.push({ seite: f, anteil: (1 - S.leibwache) * S.seitenWachen[art(f)] / summe, x: x + 0.5 + d[0] * 3, y: y + 0.5 + d[1] * 3, arten: wer });
+    wachen.push({ seite: f, anteil: (1 - L.leibwache) * L.wachen[art(f)] / summe, x: x + 0.5 + d[0] * 3, y: y + 0.5 + d[1] * 3, arten: wer });
   }
   const ele = merkmale.includes('elefanten');
   for (const [i, [x, y]] of [[sx + 2, sy - 1], [sx + 5, sy + 2], [sx + 2, sy + 5], [sx - 1, sy + 2]].entries()) {
-    wachen.push({ seite: null, anteil: S.leibwache / 4, x, y, arten: ele && i % 2 ? ['elefant', 'krieger'] : wer });
+    wachen.push({ seite: null, anteil: L.leibwache / 4, x, y, arten: ele && i % 2 ? ['elefant', 'krieger'] : wer });
   }
   const rand = { n: R0, w: R0, s: R1 + 1, o: R1 + 1 };
-  return { volk, bauweise: weise, stein, innen, rand, tore: TOR, bauten, wachen, haende: HAENDE[volk] ?? 0.8, sitz, merkmale: [...merkmale], seiten: { ...seiten } };
+  return { volk, bauweise: weise, stein, innen, rand, tore: TOR, bauten, wachen, lage: lg, haende: HAENDE[volk] ?? 0.8, sitz, merkmale: [...merkmale], seiten: { ...seiten } };
 }
 
 /** Welchen Weg nimmt ein Angriff von dieser Seite, und was steht dort? (für den Planer; rechnet wie der Kampf)

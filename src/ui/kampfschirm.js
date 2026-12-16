@@ -338,7 +338,7 @@ function ortSatz(x, y, satz) {
 }
 
 /* Wie wichtig ist ein Ereignis? Ein wichtigerer Satz verdrängt einen, der noch steht. */
-const WICHTIG = { 'sitz-faellt': 4, 'reserve-greift-an': 3, 'miliz-kommt': 3, 'vorhut-aufgerieben': 3, 'tor-bricht': 2, 'mauer-bricht': 2, 'turm-faellt': 2, 'haus-brennt': 1, falle: 1 };
+const WICHTIG = { 'sitz-faellt': 4, 'reserve-greift-an': 3, 'miliz-kommt': 3, 'vorhut-aufgerieben': 3, ausfall: 3, 'tor-bricht': 2, 'mauer-bricht': 2, 'turm-faellt': 2, 'haus-brennt': 1, falle: 1 };
 
 /* Ein Schritt der Rechnung (0,2 Sekunden), dann sagt der Text-Balken, was geschehen ist. */
 function schrittWeiter() {
@@ -348,6 +348,7 @@ function schrittWeiter() {
     if (e.code === 'miliz-kommt' || e.code === 'reserve-greift-an' || e.code === 'sitz-faellt') continue;      // das sagt schon der Befehl oder das Ende
     if (e.bau != null && G.feld.bauten[e.bau].kern) continue;
     const haus = e.code === 'haus-brennt' && G.feld.bauten[e.bau];
+    if (e.code === 'ausfall') { zeigeEreignis(T('kampfsatz.stadt.ausfall' + (G.reserveStand === 'wartet' ? '-reserve' : '')), WICHTIG.ausfall); continue; }
     zeigeEreignis(ortSatz(e.x, e.y, haus ? T('kampfsatz.' + wer + '.haus-brennt', { haus: hausName(haus) }) : T('kampfsatz.' + wer + '.' + e.code)), WICHTIG[e.code] || 0);
   }
   /* Was die Runde sonst noch brachte (Pfeilhagel, Elefanten …), wenn gerade nichts anderes dasteht */

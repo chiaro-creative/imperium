@@ -11,6 +11,7 @@ import { leuteJe, EINHEITEN_IDS } from '../src/daten/einheiten.js';
 import { WELT } from '../src/daten/welt.js';
 import { soldaten } from '../src/dorf/militaer.js';
 import { soldatenIn, GRUPPEN } from '../src/welt/kampf.js';
+import { lageVon } from '../src/welt/stadt.js';
 import { schickeArmee, feldzugInfo, zugewandteSeite, seitenInfo, vorschauAngriff } from '../src/welt/welt.js';
 import {
   leererPlan, startPlan, setzeAnzahl, frei, nochMoeglich, zugeteilt, passePlanAn, vorschlag, planGruende, merkePlan, gemerkterPlan
@@ -157,8 +158,36 @@ test('Vorschlag: gültiger Plan, nichts überbucht, losschickbar – mit und ohn
   }
 });
 
-test('Vorschlag nutzt, was der Spieler weiß: erkundet → Hauptheer an die schwache Seite, nie an die starke', () => {
+/* Sucht eine Saat, bei der die Römer ihre Wachen so aufstellen. */
+function mitLage(z, lage) {
+  for (let s = 1; s < 200; s++) { z.welt.stadtSaat = s; if (lageVon(s, 'roemer', z.welt.voelker.roemer.seiten) === lage) return; }
+  assert.fail(lage);
+}
+
+test('Vorschlag nutzt, was der Spieler weiß: Er richtet sich nach der Aufstellung der Wachen, nie an die starke Seite', () => {
+  for (const lage of ['verteilt', 'bewacht', 'leibwache']) {
+    const z = dorf({ wache: 10, bogenschuetze: 8, speertraeger: 6 });
+    mitLage(z, lage);
+    z.welt.voelker.roemer.erkundetBis = z.zeit.takt + 3 * T;
+    const s = seitenInfo(z, 'roemer'), p = vorschlag(z, 'roemer'), g = p.gruppen, n = k => soldatenIn(g[k].trupps);
+    pruefeKeinUeberbuchen(p, soldaten(z));
+    assert.equal(n('vorhut') + n('haupt') + n('reserve'), 24, lage + ': alle sind verteilt');
+    for (const k of GRUPPEN) if (n(k)) assert.ok(s[g[k].seite] <= 1, lage + ': ' + k);
+    const vor = vorschauAngriff(z, 'roemer', { gruppen: g }), einfach = vorschauAngriff(z, 'roemer', { gruppen: startPlan(z, 'roemer').gruppen });
+    assert.equal(vor.lage, lage);
+    assert.ok(vor.eigene > einfach.eigene, lage + ': ' + vor.eigene + ' > ' + einfach.eigene);
+    const gruende = planGruende(z, 'roemer', p);
+    assert.equal(gruende[0].art, 'gut', JSON.stringify(gruende));
+    if (lage === 'verteilt') { assert.equal(s[g.haupt.seite], 0.8); assert.equal(n('vorhut'), 0); }
+    if (lage === 'bewacht') { assert.equal(vor.lagePlan, 'front'); assert.ok(s[g.haupt.seite] === 1 && s[g.vorhut.seite] === 1 && g.haupt.seite !== g.vorhut.seite && n('reserve') === 0); }
+    if (lage === 'leibwache') { assert.equal(vor.lagePlan, 'ruecken'); assert.ok(g.reserve.seite !== g.haupt.seite && n('reserve') === 12); }
+    if (lage !== 'verteilt') assert.equal(planGruende(z, 'roemer', startPlan(z, 'roemer'))[0].art, 'tipp', 'sonst steht der Rat ganz oben');
+  }
+});
+
+test('Vorschlag ohne Späher und mit Späher bei gleich verteilten Wachen', () => {
   const z = dorf({ wache: 10, bogenschuetze: 8, speertraeger: 6 });
+  mitLage(z, 'verteilt');
   const unerkundet = vorschlag(z, 'roemer');
   assert.equal(unerkundet.gruppen.haupt.seite, zugewandteSeite('roemer'), 'ohne Späher: die bekannte Seite zum Dorf');
   z.welt.voelker.roemer.erkundetBis = z.zeit.takt + 3 * T;
@@ -167,10 +196,9 @@ test('Vorschlag nutzt, was der Spieler weiß: erkundet → Hauptheer an die schw
   const p = vorschlag(z, 'roemer');
   assert.equal(p.gruppen.haupt.seite, schwach);
   for (const g of GRUPPEN) if (soldatenIn(p.gruppen[g].trupps)) assert.notEqual(p.gruppen[g].seite, stark, g);
-  /* mit genug Truppen zwei Fronten, und die Vorschau ist besser als „alles im Hauptheer an der Seite zum Dorf“ */
+  /* die Vorschau ist besser als „alles im Hauptheer an der Seite zum Dorf“ */
   const vor = vorschauAngriff(z, 'roemer', { gruppen: p.gruppen });
   const einfach = vorschauAngriff(z, 'roemer', { gruppen: startPlan(z, 'roemer').gruppen });
-  assert.equal(vor.zweiFronten, true);
   assert.ok(vor.eigene > einfach.eigene, vor.eigene + ' > ' + einfach.eigene);
 });
 

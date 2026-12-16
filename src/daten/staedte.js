@@ -25,6 +25,10 @@ export const BAUWEISE_VON = {
   skythen: 'steppe', aegypter: 'aegyptisch', perser: 'orientalisch'
 };
 
+/** Diese Völker stellen ihre Wachen immer so auf (sonst würfelt die Saat, welt/stadt.js lageVon). Die Etrusker sind der
+    erste Gegner: dort soll der einfachste Plan reichen. */
+export const LAGE_FEST = { etrusker: 'verteilt' };
+
 /** Anteil der Krieger an der Stärke je Volk (siehe oben „haende“); gemessen, nicht geschätzt. */
 export const HAENDE = {
   etrusker: 1.24, roemer: 1.28, illyrer: 1.28, gallier: 1.26, iberer: 1.3,

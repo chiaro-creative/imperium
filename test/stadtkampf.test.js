@@ -14,7 +14,7 @@ import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { BAUWEISEN, BAUWEISE_VON, HAENDE } from '../src/daten/staedte.js';
 import { armeeWert, gruppenWerte, gefechtRunde, rufeMiliz, sendeReserve } from '../src/welt/kampf.js';
 import { taktWelt, berichte, beginneUeberfall, beendeUeberfall, beginneGefecht, beendeGefecht, stadtInfo } from '../src/welt/welt.js';
-import { stadtVon, STADT_RING } from '../src/welt/stadt.js';
+import { stadtVon, lageVon, STADT_RING } from '../src/welt/stadt.js';
 import { neuerSturm, stadtSchritt, stadtZuEnde } from '../src/welt/stadtgefecht.js';
 
 /* ------------------------------------------------------------------ Hilfen */
@@ -70,7 +70,7 @@ function sturm(id, opt = {}) {
     const seiten = { n: 0.8, o: 1, s: 1, w: 1.2 };
     const trupps = opt.trupps || { wache: 14 }, formation = opt.formation || 'linie';
     const wert = opt.wert ?? armeeWert(trupps, { merkmale: def.merkmale, formation }).wert;
-    const G = neuerSturm({ rnd: festerZufall(i * 7919 + 13), stadt: stadtVon({ saat: i, volk: id, merkmale: def.merkmale, seiten }),
+    const G = neuerSturm({ rnd: festerZufall(i * 7919 + 13), stadt: stadtVon({ saat: i, volk: id, merkmale: def.merkmale, seiten, lage: 'verteilt' }),
       gruppen: { haupt: { wert, trupps, formation, seite: opt.seite || 's' } }, gegner: opt.gegner || 40, merkmale: def.merkmale });
     stadtZuEnde(G);
     if (G.sieg) siege++;
@@ -243,11 +243,11 @@ test('Die Vorhersage im Planer stimmt: 1,25-fach überlegen gewinnt ein guter Pl
     reserve: { trupps: { speertraeger: 4, legionaer: 2, reiter: 3 }, formation: f, seite: 'n' } });
   for (const id of ['etrusker', 'britannier', 'karthager', 'griechen', 'nubier', 'perser']) {
     const def = volkDef(id);
-    const gw = Object.keys(FORMATIONEN).map(f => gruppenWerte({ gruppen: plan(f), merkmale: def.merkmale, seiten })).sort((a, b) => b.gesamt - a.gesamt)[0];
+    const gw = Object.keys(FORMATIONEN).map(f => gruppenWerte({ gruppen: plan(f), merkmale: def.merkmale, seiten, lage: 'verteilt' })).sort((a, b) => b.gesamt - a.gesamt)[0];
     for (const q of [0.95, 1.25]) for (let i = 0; i < 16; i++) {
       const gruppen = {};
-      for (const n in gw.gruppen) { const g = gw.gruppen[n]; gruppen[n] = { ...g, wert: g.wert * g.seitenFaktor / (g.front === 'zwei' ? 1 + WELT.gruppen.zweiFronten : 1) }; }
-      const G = neuerSturm({ rnd: festerZufall(i * 7919 + 13), stadt: stadtVon({ saat: 100 + i, volk: id, merkmale: def.merkmale, seiten }), gruppen, gegner: gw.gesamt / q,
+      for (const n in gw.gruppen) { const g = gw.gruppen[n]; gruppen[n] = { ...g, wert: g.wert * g.seitenFaktor / (g.front === 'zwei' ? 1 + WELT.gruppen.zweiFronten : 1) / g.lageFaktor }; }
+      const G = neuerSturm({ rnd: festerZufall(i * 7919 + 13), stadt: stadtVon({ saat: 100 + i, volk: id, merkmale: def.merkmale, seiten, lage: 'verteilt' }), gruppen, gegner: gw.gesamt / q,
         merkmale: def.merkmale, zweiFronten: gw.zweiFronten });
       stadtZuEnde(G);
       quote[q][0] += G.sieg; quote[q][1]++;
@@ -257,6 +257,62 @@ test('Die Vorhersage im Planer stimmt: 1,25-fach überlegen gewinnt ein guter Pl
   console.log('  Vorhersage 0,95: ' + Math.round(knapp * 100) + ' % gewonnen · 1,25: ' + Math.round(klar * 100) + ' %');
   assert.ok(knapp > 0.2 && knapp < 0.7, 'knapp: ' + knapp);
   assert.ok(klar >= 0.8, 'klar überlegen: ' + klar);
+});
+
+test('Kein Plan ist immer der beste: Wo die Wachen stehen, entscheidet (Fassung 15)', () => {
+  const t = { wache: 14 }, f = { wache: 8 }, v = { wache: 6 }, h = { wache: 7 }, je = 2;
+  const plaene = {
+    schwach: { haupt: [t, 'n'] }, fronten: { vorhut: [v, 'o'], haupt: [f, 's'] }, ruecken: { haupt: [h, 'n'], reserve: [h, 's'] }
+  };
+  const seiten = { n: 0.8, o: 1, s: 1, w: 1.2 }, sieger = {};
+  for (const lage of Object.keys(WELT.stadt.lagen)) {
+    const quote = {};
+    for (const p in plaene) {
+      let siege = 0, zahl = 0;
+      for (const id of ['etrusker', 'gallier', 'griechen', 'numider', 'perser', 'germanen']) for (let i = 0; i < 12; i++) {
+        const def = volkDef(id), gruppen = {};
+        for (const n in plaene[p]) { const [trupps, seite] = plaene[p][n]; gruppen[n] = { wert: armeeWert(trupps, { merkmale: def.merkmale }).wert, trupps, seite, formation: 'linie' }; }
+        const G = neuerSturm({ rnd: festerZufall(i * 7919 + 13), stadt: stadtVon({ saat: 100 + i, volk: id, merkmale: def.merkmale, seiten, lage }), gruppen, gegner: t.wache * je / 0.8,
+          merkmale: def.merkmale, zweiFronten: p === 'fronten' });
+        while (!G.fertig) { if (G.runde >= 1) sendeReserve(G); stadtSchritt(G); }
+        siege += G.sieg; zahl++;
+      }
+      quote[p] = siege / zahl;
+    }
+    const reihe = Object.entries(quote).sort((a, b) => b[1] - a[1]);
+    console.log('  ' + lage + ': ' + reihe.map(([p, q]) => p + ' ' + Math.round(q * 100) + ' %').join(' · '));
+    sieger[lage] = reihe[0][0];
+    assert.ok(reihe[0][1] >= reihe[1][1] + 0.15, lage + ': der passende Plan ist deutlich besser');
+  }
+  assert.deepEqual(sieger, { verteilt: 'schwach', bewacht: 'fronten', leibwache: 'ruecken' });
+});
+
+test('Die Aufstellung der Wachen: fest je Saat und Seiten, alle drei kommen vor, die Etrusker sind immer einfach', () => {
+  const seiten = { n: 0.8, o: 1, s: 1, w: 1.2 }, zahl = {};
+  for (let saat = 1; saat <= 40; saat++) for (const def of VOELKER) {
+    const l = lageVon(saat, def.id, seiten);
+    assert.equal(l, lageVon(saat, def.id, { ...seiten }));
+    assert.equal(stadtVon({ saat, volk: def.id, merkmale: def.merkmale, seiten }).lage, l);
+    if (def.id === 'etrusker') assert.equal(l, 'verteilt'); else zahl[l] = (zahl[l] || 0) + 1;
+  }
+  const alle = Object.values(zahl);
+  assert.equal(alle.length, 3);
+  assert.ok(Math.min(...alle) > 0.25 * alle.reduce((a, b) => a + b), JSON.stringify(zahl));
+  const z = neuerZustand();
+  assert.equal(stadtInfo(z, 'roemer').stadt.lage, null, 'ohne Späher bleibt die Aufstellung geheim');
+});
+
+test('Große Leibwache: Sie stürmt heraus, sobald die Mauer offen ist, und nur dort', () => {
+  const def = volkDef('gallier'), seiten = { n: 0.8, o: 1, s: 1, w: 1.2 };
+  for (const lage of ['leibwache', 'verteilt']) {
+    const G = neuerSturm({ rnd: festerZufall(5), stadt: stadtVon({ saat: 5, volk: 'gallier', merkmale: def.merkmale, seiten, lage }), gegner: 30, merkmale: def.merkmale,
+      gruppen: { haupt: { wert: 40, trupps: { wache: 20 }, formation: 'linie', seite: 'n' } } });
+    while (!G.feld.breschen && stadtSchritt(G)) assert.ok(!G.ausfallLaeuft);
+    stadtSchritt(G);
+    assert.equal(!!G.ausfallLaeuft, lage === 'leibwache');
+    assert.equal(G.feld.ereignisse.filter(e => e.code === 'ausfall').length, lage === 'leibwache' ? 1 : 0);
+    assert.equal(G.feld.trupps.some(u => u.rolle === 'wache' && u.kraft > 0), lage !== 'leibwache');
+  }
 });
 
 test('Keine Formation ist immer die beste', () => {

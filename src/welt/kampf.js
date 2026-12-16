@@ -113,12 +113,13 @@ export function erfahrungsFaktor(erfahrung, id) {
 /** Die Werte der Gruppen eines Angriffs (reine Rechnung, auch für die Vorschau).
     plan = { gruppen: { vorhut?, haupt, reserve? } mit je { trupps, formation, seite }, merkmale, proviant (Faktor),
              seiten: { n, o, s, w } (Verteidigungsfaktor je Seite; fehlt oder null je Seite = 1),
-             erfahrung: { einheit: Faktor } (Veteranen, für alle Gruppen gleich; fehlt = 1) }
+             erfahrung: { einheit: Faktor } (Veteranen, für alle Gruppen gleich; fehlt = 1),
+             lage: Aufstellung der Wachen (welt/stadt.js lageVon), null = der Spieler kennt sie nicht }
     → { gruppen: { name: { wert, grund, soldaten, leute, formation, seite, seitenFaktor, front: 'zwei' | 'aufgerieben' | null,
                            bonus, mauerAuf, trupps } }, zweiFronten (bool), eigene (Vorhut + Hauptheer), reserve, gesamt }
     Ohne Vorhut und mit der Reserve in gleicher Formation an gleicher Seite wird wie früher die ganze Armee auf einmal
     gerechnet und nach Angriffswerten geteilt (gleiche Zahlen wie vor den Gruppen). */
-export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten = null, erfahrung = null } = {}) {
+export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten = null, erfahrung = null, lage = null } = {}) {
   const G = WELT.gruppen;
   const faktor = s => { const f = seiten ? seiten[s] : null; return typeof f === 'number' && f > 0 ? f : 1; };
   const aus = { gruppen: {}, zweiFronten: false, eigene: 0, reserve: 0, gesamt: 0 };
@@ -153,11 +154,33 @@ export function gruppenWerte({ gruppen = {}, merkmale = [], proviant = 1, seiten
     if (h) eintrag('haupt', h, armeeWert(h.trupps, { erfahrung, merkmale, formation: h.formation, proviant, seite: faktor(h.seite), front: front.haupt }));
     if (r) eintrag('reserve', r, armeeWert(r.trupps, { erfahrung, merkmale, formation: r.formation, proviant, seite: faktor(r.seite) }));
   }
+  passeAnLage(aus, G.lagen[lage]);
   for (const n in aus.gruppen) {
     if (n === 'reserve') aus.reserve += aus.gruppen[n].wert; else aus.eigene += aus.gruppen[n].wert;
   }
   aus.gesamt = aus.eigene + aus.reserve;
   return aus;
+}
+
+/* Passt der Plan zur Aufstellung der Wachen? (WELT.gruppen.lagen) Jede Gruppe bekommt lageFaktor (steckt schon im wert),
+   aus.lagePlan sagt, welcher Zuschlag gilt: 'front' | 'ruecken' | null. */
+function passeAnLage(aus, L) {
+  const { vorhut: v, haupt: h, reserve: r } = aus.gruppen;
+  aus.lagePlan = null;
+  if (L) {
+    if (L.front > 0 && aus.zweiFronten && v.seitenFaktor >= 1 && h.seitenFaktor >= 1) aus.lagePlan = 'front';
+    else if (L.ruecken > 0 && r && h && r.seite !== h.seite && (!v || r.seite !== v.seite)) aus.lagePlan = 'ruecken';
+  }
+  for (const n in aus.gruppen) {
+    const g = aus.gruppen[n];
+    let f = 1;
+    if (L) {
+      f = L.grund * (g.seitenFaktor < 1 ? L.schwach : 1) * (aus.lagePlan === 'ruecken' ? 1 + L.ruecken : 1);
+      if (aus.zweiFronten && n !== 'reserve') f *= (aus.lagePlan === 'front' ? 1 + L.front : 1) / (1 + WELT.gruppen.zweiFronten);
+    }
+    g.lageFaktor = f;
+    if (f !== 1) g.wert = eins(g.wert * f);
+  }
 }
 
 function sauber(trupps) {

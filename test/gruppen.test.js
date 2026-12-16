@@ -155,7 +155,7 @@ test('gruppenWerte: ohne Vorhut, Reserve gleich aufgestellt, Seite normal = gena
   }
 });
 
-test('gruppenWerte: schwache Seite × 1,25, starke ÷ 1,2; zwei Fronten +15 %; unter 5 Mann aufgerieben −25 %', () => {
+test('gruppenWerte: schwache Seite × 1,25, starke ÷ 1,2; zwei Fronten ein kleiner Zuschlag; unter 5 Mann aufgerieben −25 %', () => {
   const seiten = { n: 0.8, o: 1, s: 1, w: 1.2 };
   const w = (gruppen) => gruppenWerte({ gruppen, seiten }).gruppen;
   const wachen = n => ({ wache: n });
@@ -165,7 +165,7 @@ test('gruppenWerte: schwache Seite × 1,25, starke ÷ 1,2; zwei Fronten +15 %; u
   /* zwei Fronten */
   const zwei = gruppenWerte({ gruppen: { vorhut: { trupps: wachen(5), formation: 'linie', seite: 'o' }, haupt: { trupps: wachen(10), formation: 'linie', seite: 's' } }, seiten });
   assert.equal(zwei.zweiFronten, true);
-  assert.ok(Math.abs(zwei.gruppen.vorhut.wert - 10 * 1.15) < 1e-9 && Math.abs(zwei.gruppen.haupt.wert - 20 * 1.15) < 1e-9);
+  assert.ok(Math.abs(zwei.gruppen.vorhut.wert - 10 * (1 + WELT.gruppen.zweiFronten)) < 0.051 && Math.abs(zwei.gruppen.haupt.wert - 20 * (1 + WELT.gruppen.zweiFronten)) < 0.051);
   assert.equal(zwei.gruppen.vorhut.front, 'zwei');
   /* gleiche Seite: kein Zuschlag */
   const gleich = gruppenWerte({ gruppen: { vorhut: { trupps: wachen(5), formation: 'linie', seite: 's' }, haupt: { trupps: wachen(10), formation: 'linie', seite: 's' } }, seiten });

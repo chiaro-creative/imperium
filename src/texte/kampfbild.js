@@ -36,6 +36,8 @@ export const TEXTE_KAMPFBILD = {
   'kampfsatz.stadt.turm-faellt': 'Ein Turm schießt nicht mehr.',
   'kampfsatz.stadt.haus-brennt': '{haus} steht im Weg und brennt.',
   'kampfsatz.stadt.vorhut-aufgerieben': 'Die Vorhut ist aufgerieben.',
+  'kampfsatz.stadt.ausfall': 'Die Leibwache stürmt heraus.',
+  'kampfsatz.stadt.ausfall-reserve': 'Die Leibwache stürmt heraus. Jetzt ist der Sitz fast leer.',
   'kampfsatz.stadt.sitz-faellt': 'Der Sitz des Anführers fällt. Die Stadt gibt auf.',
   'kampfsatz.dorf.tor-bricht': 'Das Tor gibt nach.',
   'kampfsatz.dorf.mauer-bricht': 'Sie brechen durch die Mauer.',
@@ -98,6 +100,7 @@ export const TEXTE_KAMPFBILD = {
   'ueberfall.weitere-1': ' und 1 weitere Ware',
 
   /* Gründe und Ereignisse, die von vorhandenen Stellen über ihren Vorsatz gelesen werden */
+  'ereignis.ausfall': 'Die Leibwache stürmt heraus.',
   'ereignis.miliz-kommt': 'Die Leute aus dem Dorf kommen an die Mauer.',
   'betrieb.arbeit-ruht': 'Arbeit ruht nach dem Überfall',
   'rat.arbeit-ruht': 'Alle waren an der Mauer. Die Arbeit ruht noch eine Weile.',

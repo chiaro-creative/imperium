@@ -62,7 +62,7 @@ import {
   gruppenWerte, rundenCodes, GRUPPEN, SEITEN
 } from './kampf.js';
 import { neuerUeberfall, neuerSturm, stadtZuEnde } from './stadtgefecht.js';   // KONZEPT 15.3: der Kampf auf dem Raster
-import { stadtVon, bautenVomDorf } from './stadt.js';
+import { stadtVon, lageVon, bautenVomDorf } from './stadt.js';
 
 const TPT = TAKTE_PRO_TAG;
 const TAGE_JAHR = ZEIT.tageProJahreszeit * 4;
@@ -892,6 +892,7 @@ function kommeAn(z, w) {
 function vorne(f) { return ohne(f.trupps, f.reserve); }
 
 /* Die feste Stadt eines Volks (KONZEPT 15.3): aus stadtSaat, Volk und seinen vier Seiten. */
+function lageFuer(w, volkId) { return lageVon(w.stadtSaat, volkId, w.voelker[volkId].seiten); }
 function stadtFuer(w, volkId) {
   return stadtVon({ saat: w.stadtSaat, volk: volkId, merkmale: volkDef(volkId).merkmale, seiten: w.voelker[volkId].seiten });
 }
@@ -904,7 +905,7 @@ export function stadtInfo(z, volkId) {
   if (!volkDef(volkId)) return null;
   const s = stadtFuer(w, volkId);
   if (z.zeit.takt < w.voelker[volkId].erkundetBis) return { erkundet: true, stadt: s, gegner: gegnerWert(w, volkId) };
-  return { erkundet: false, stadt: { ...s, seiten: { n: null, o: null, s: null, w: null }, wachen: [],
+  return { erkundet: false, stadt: { ...s, lage: null, seiten: { n: null, o: null, s: null, w: null }, wachen: [],
     bauten: s.bauten.filter(b => b.art === 'sitz' || ((b.art === 'mauer' || b.art === 'tor') && !b.kern)).map(b => ({ ...b, schwach: false, typ: b.art === 'mauer' ? (s.stein ? 'steinmauer' : 'palisade') : b.typ })) } };
 }
 
@@ -920,7 +921,7 @@ export function beginneGefecht(z) {
   const w = welt(z), f = w.feldzug;
   if (!f || f.phase !== 'gefecht') return null;
   const def = volkDef(f.ziel), v = w.voelker[f.ziel];
-  const gw = gruppenWerte({ gruppen: f.gruppen, merkmale: def.merkmale, proviant: f.proviant.faktor, seiten: v.seiten, erfahrung: erfahrungVon(f.leute) });
+  const gw = gruppenWerte({ gruppen: f.gruppen, merkmale: def.merkmale, proviant: f.proviant.faktor, seiten: v.seiten, erfahrung: erfahrungVon(f.leute), lage: lageFuer(w, f.ziel) });
   const gegner = gegnerWert(w, f.ziel);
   const ein = {}, lageGruppen = {};
   let rammbock = false, katapult = false;
@@ -928,7 +929,7 @@ export function beginneGefecht(z) {
     const g = gw.gruppen[n];
     /* Seite und Fronten sind auf dem Raster Wirklichkeit (Türme, Graben, geteilte Wachen) – hier zählt nur die Truppe selbst */
     const front = g.front === 'zwei' ? 1 + WELT.gruppen.zweiFronten : g.front === 'aufgerieben' ? 1 + WELT.gruppen.aufgerieben : 1;
-    ein[n] = { wert: g.wert * g.seitenFaktor / front, trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute };
+    ein[n] = { wert: g.wert * g.seitenFaktor / front / g.lageFaktor, trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute };
     lageGruppen[n] = { trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute, wert: zwei(g.wert) };
     if (n !== 'reserve' && g.trupps.rammbock) rammbock = true;
     if (n !== 'reserve' && g.trupps.katapult) katapult = true;
@@ -1396,7 +1397,8 @@ export function armeeStaerke(z, trupps) { return armeeWert(trupps, { erfahrung: 
     Stärke des Gegners steht dann als Spanne da.
     → { ok, grund?, fehlt?, eigene (alle Gruppen samt Reserve), gegnerVon, gegnerBis, chance: 'schlecht' | 'offen' | 'gut',
         bonus, proviant { bedarf, vorhanden, faktor, winter }, reisetage, soldaten (Einheiten), leute (Einwohner),
-        erkundet, seiten { n, o, s, w: Faktor oder null }, zweiFronten,
+        erkundet, seiten { n, o, s, w: Faktor oder null }, zweiFronten, lage ('verteilt' | 'bewacht' | 'leibwache' | null = unbekannt),
+        lagePlan ('front' | 'ruecken' | null: der Plan nutzt die Aufstellung der Wachen aus),
         gruppen { name: { wert, soldaten, leute, formation, seite, seitenFaktor (null = unbekannt), front, bonus, mauerAuf } } }
     ok/grund wie kannAngreifen (dazu 'formation-unbekannt', 'seite-unbekannt', 'keine-front'); die Zahlen kommen
     trotzdem – außer bei unbekanntem Volk und bei Völkern im Nebel (dann nur { ok: false, grund: 'nicht-angreifbar', reisetage }). */
@@ -1415,7 +1417,7 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const seiten = seitenInfo(z, volkId);
   const erfahrung = erfahrungFuerTrupps(z, alle, leuteJe);                 // Veteranen, die mitzögen (KONZEPT 14.5)
   const gw = gruppenWerte({ gruppen: plan.ok ? plan.gruppen : { haupt: { trupps: alle, formation: FORMATIONEN[formation] ? formation : 'linie', seite: zugewandteSeite(volkId) } },
-    merkmale: def.merkmale, proviant: pr.faktor, seiten, erfahrung });
+    merkmale: def.merkmale, proviant: pr.faktor, seiten, erfahrung, lage: erkundet ? lageFuer(w, volkId) : null });
   const [von, bis] = spanne(gegnerWert(w, volkId), erkundet);
   const F = WELT.feldzug;
   const eigene = Math.round(gw.gesamt * 10) / 10;
@@ -1430,7 +1432,7 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const aus = { ok: p.ok, eigene, gegnerVon: von, gegnerBis: bis, chance,
     bonus: grund > 0 ? Math.round((eigene / grund / pr.faktor - 1) * 100) / 100 : 0,
     proviant: { bedarf: pr.bedarf, vorhanden: pr.vorhanden, faktor: pr.faktor, winter: pr.winter }, reisetage: tage, weg: er.weg, soldaten: n, leute,
-    erkundet, seiten, zweiFronten: gw.zweiFronten, gruppen };
+    erkundet, seiten, zweiFronten: gw.zweiFronten, lage: erkundet ? lageFuer(w, volkId) : null, lagePlan: gw.lagePlan, gruppen };
   const reise = echteReise(z.zeit.takt, tage, er.weg);                    // KONZEPT 14.8: der Hinweg mit dem Winter
   if (reise.winter) { aus.reisetage = reise.tage; aus.winterMarsch = true; }
   if (!p.ok) {

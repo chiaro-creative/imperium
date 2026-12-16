@@ -389,6 +389,9 @@ function tuV(F, u) {
   let leine = F.t * SCHRITT_S < u.wach ? Math.min(u.leine ?? 99, S.wachLeine) : u.leine ?? 99;
   /* Ring anderswo offen: Solange das angegriffene Stück steht, läuft niemand außen herum zur Lücke (stadtgefecht.js, empfang). */
   if (F.wand && steht(F.wand.bau)) leine = Math.min(leine, S.wandLeine);
+  /* Zwei Fronten: Wen die Vorhut beschäftigt, der bleibt an seiner Seite (stadtgefecht.js). */
+  const gebunden = !!F.gebunden && u.gruppe === F.gebunden;
+  if (gebunden) leine = Math.min(leine, S.bindLeine);
   if (hier < WEIT && hier <= leine && !(u.fern && hier <= u.fern - 1)) {
     /* In den eigenen Graben steigt niemand: Am Rand warten und zuschlagen, wer darin steckt. */
     const n = naechsteKachel(F, j, kachel(u.x, u.y));
@@ -397,7 +400,7 @@ function tuV(F, u) {
     return;
   }
   /* sonst: dorthin, wo der Feind an die Mauer drückt, oder auf den Posten */
-  const p = u.rolle === 'miliz' || u.rolle === 'wache' ? u.posten : F.sammel && (F.t * SCHRITT_S >= u.wach) ? F.sammel : u.posten;
+  const p = gebunden || u.rolle === 'miliz' || u.rolle === 'wache' ? u.posten : F.sammel && (F.t * SCHRITT_S >= u.wach) ? F.sammel : u.posten;
   if (p) {
     const zx = p.x + u.ox * (p.breit || 3), zy = p.y + u.oy * (p.breit || 3);
     if (Math.abs(zx - u.x) + Math.abs(zy - u.y) > 0.6) {

@@ -60,7 +60,7 @@ function gruppenStand(G) {
 }
 
 /* Was war in dieser Runde das Wichtigste? (eines je Runde, der Reihe nach) */
-const RANG = ['sitz-faellt', 'reserve-greift-an', 'miliz-kommt', 'vorhut-aufgerieben', 'tor-bricht', 'mauer-bricht', 'turm-faellt', 'falle', 'haus-brennt'];
+const RANG = ['sitz-faellt', 'reserve-greift-an', 'miliz-kommt', 'ausfall', 'vorhut-aufgerieben', 'tor-bricht', 'mauer-bricht', 'turm-faellt', 'falle', 'haus-brennt'];
 const CODE = { 'sitz-faellt': 'sitz-faellt', 'tor-bricht': 'tor-durchbrochen', 'mauer-bricht': 'mauer-bricht', 'turm-faellt': 'turm-faellt', falle: 'falle', 'haus-brennt': 'haus-brennt' };
 function rundenEreignis(G) {
   const F = G.feld, neu = F.ereignisse.slice(G.gemeldet);
@@ -305,11 +305,26 @@ export function neuerSturm(ein) {
       frei(F, u, w.x + ((i % 4) - 1.5) * 0.8, w.y + (Math.floor(i / 4) - 0.5) * 0.8);
     }
   }
+  G.ausfall = S.lagen[stadt.lage]?.ausfall || 0;
   G.codes = ein.codes || []; G.codeNr = 0;
   summen(G);
   G.e0 = Math.max(0.1, vorn); G.e = vorn; G.g0 = Math.max(0.1, G.g);
   G.verlauf = [{ eigene: eins(G.e), gegner: eins(G.g), ereignis: 'aufmarsch', gruppen: gruppenStand(G) }];
   return G;
+}
+
+/* Leibwachen-Stadt: Sobald die Mauer offen ist, stürmt die Leibwache dem Feind entgegen. Am Sitz bleibt niemand. */
+function ausfall(G) {
+  const s = mitteVon(G.feld.sitz);
+  G.ausfallLaeuft = true;
+  G.feld.ereignisse.push({ t: G.feld.t, code: 'ausfall', x: s.x, y: s.y });
+  for (const u of G.feld.trupps) if (u.rolle === 'wache' && u.kraft > 0) { u.rolle = null; u.leine = 99; u.hieb *= G.ausfall; }
+}
+
+/* Die Leibwache ist draußen, und die Reserve greift an einer Seite an, an der sonst niemand von dir steht. */
+function imRuecken(G) {
+  const r = G.gruppen.reserve;
+  return !!G.ausfallLaeuft && r?.stand === 'da' && r.e > 0 && r.seite !== G.gruppen.haupt?.seite && r.seite !== G.gruppen.vorhut?.seite;
 }
 
 function reserveKommt(G) {
@@ -369,8 +384,10 @@ export function stadtSchritt(G) {
   if (G.reserveStand === 'unterwegs') reserveKommt(G);
   if (G.miliz && G.miliz.stand === 'unterwegs') rufeBuerger(G);
   const geteilt = G.zweiFronten && G.gruppen.vorhut.stand === 'kaempft';
-  F.hiebV = geteilt ? WELT.stadt.zweiFrontenHieb : G.ueberfall ? WELT.stadt.dorfHieb : 1;
+  F.hiebV = imRuecken(G) ? WELT.stadt.rueckenHieb : geteilt ? WELT.stadt.zweiFrontenHieb : G.ueberfall ? WELT.stadt.dorfHieb : 1;
   F.bauA = geteilt ? WELT.stadt.zweiFrontenBau : 1;
+  F.gebunden = geteilt ? G.gruppen.vorhut.seite : null;
+  if (!G.ueberfall && G.ausfall && !G.ausfallLaeuft && F.breschen > 0) ausfall(G);
   feldSchritt(F);
   pruefe(G);
   if (!G.fertig && F.t % RUNDE_SCHRITTE === 0) {
