@@ -16,7 +16,9 @@
    Arten eines Modus (siehe art()):
      'geist'     bauen mit einem einzelnen Gebäude: Geist ziehen oder auf eine Kachel tippen
      'linie'     bauen mit ziehbarem Typ (Palisade, Steinmauer, Graben) und Modus 'weg': eine gerade Linie ziehen
-     'abriss'    Gebäude (oder Straße) antippen, rot markiert, „Abreißen“
+     'abriss'    sammeln (KONZEPT 15.2): eine gerade Linie ziehen nimmt alles darauf in die Auswahl (Mauern, Gräben,
+                 Gebäude, Straßen), Antippen nimmt eines dazu oder wieder heraus. Ein Haken für alles zusammen; bei mehr
+                 als einem Stück fragt er mit Summe und Rückgabe nach. Das Forum bleibt immer stehen.
      'versetzen' wie 'geist', mit dem Bild des vorhandenen Gebäudes
 
    Texte: alle über text() aus texte.js (Bedienung B). Fehlt ein Schlüssel, gelten die Rückfall-Worte hier unten. */
@@ -31,7 +33,7 @@ import { gebaeudeNachId } from '../kern/zustand.js';
 import { baufeld, gebaeudeAuf, hatWeg } from '../kern/raster.js';
 import { TAKTE_PRO_TAG } from '../kern/zeit.js';
 import {
-  kannBauen, baue, kannVersetzen, versetze, kannAbreissen, reisseAb,
+  kannBauen, baue, kannVersetzen, versetze, kannAbreissen, kannAlleAbreissen, reisseAlleAb,
   kannWegLegen, legeWeg, kannWegEntfernen, entferneWeg
 } from '../dorf/bauen.js';
 import { menge, fehlt } from '../dorf/lager.js';
@@ -43,8 +45,10 @@ import { tutorialErlaubt, tutorialMelde } from './tutorial-haken.js';
 import { kamera, kachelBei, schirmZuWelt, weltZuSchirm, zeige } from './kamera.js';
 import { festerPlatz } from '../dorf/hafen.js';
 import { melde } from './meldungen.js';
+import { rueckfrage } from './fenster.js';
 
 const LINIE_MAX = 40;                         // längste Linie in Stücken (größtes Feld ist 28)
+const ABRISS_MAX = 60;                        // … beim Abreißen über das ganze gerodete Feld
 
 /* ================================================================== Worte */
 
@@ -80,11 +84,12 @@ const ERSATZ = {
   'bauleiste.passt': 'Passt hierhin.',
   'bauleiste.passt-strasse': 'Passt. Braucht dann noch eine Straße bis zum Lager.',
   'bauleiste.strasse-weg': 'Passt – aber die Straße darunter verschwindet.',
+  'bauleiste.strasse-neu': 'Passt. Die Straße darunter weicht, wer sie braucht, wird neu angeschlossen.',
   'bauleiste.ziehe-geist': 'Ziehe den Bau an seinen Platz oder tippe auf eine Stelle.',
   'bauleiste.ziehe-linie': 'Ziehe mit dem Finger eine gerade Linie. Verschieben mit zwei Fingern.',
   'bauleiste.ziehe-linie-maus': 'Ziehe mit der Maus eine gerade Linie. Verschieben mit der rechten Maustaste.',
   'bauleiste.ziehe-entfernen': 'Ziehe über die Straße, die weg soll.',
-  'bauleiste.tippe-abriss': 'Tippe auf das Gebäude, das weg soll.',
+  'bauleiste.tippe-abriss': 'Ziehe über alles, was weg soll, oder tippe es einzeln an.',
   'bauleiste.stueck': '{zahl} Stück',
   'bauleiste.felder': '{zahl} Felder',
   'bauleiste.gehen-nicht': '{zahl} davon gehen nicht: {grund}',
@@ -96,7 +101,6 @@ const ERSATZ = {
   'bauleiste.ziehe-versetzen': 'Ziehe das Gebäude an seinen neuen Platz.',
   'bauleiste.ausfall': 'Fällt {dauer} aus.',
   'bauleiste.ausfall-keiner': 'Steht sofort am neuen Platz.',
-  'bauleiste.saat-weg': 'Die Saat auf dem Feld geht verloren.',
   'bauleiste.dauer-sofort': 'sofort',
   'bauleiste.dauer-halber-tag': '½ Tag',
   'bauleiste.dauer-tag': '1 Tag',
@@ -227,6 +231,29 @@ export function planeLinie(z, typ, kacheln, entfernen = false) {
   return { teile, stuecke, anzahl: stuecke.length, kosten, schonDa, fehler, ersterFehler, fehlt: fehltAlle };
 }
 
+/** Was liegt auf diesen Kacheln, das man abreißen könnte? Gebäude je einmal, dazu Straßen. → { ids: [id], wege: ['x,y'] } */
+export function abrissAuf(z, kacheln) {
+  const ids = new Set(), wege = new Set();
+  for (const [x, y] of kacheln) {
+    const g = gebaeudeAuf(z, x, y);
+    if (g) ids.add(g.id);
+    else if (kannWegEntfernen(z, x, y).ok) wege.add(x + ',' + y);
+  }
+  return { ids: [...ids], wege: [...wege] };
+}
+
+/** Aufzählung einer Abriss-Auswahl: „3 × Palisade, 1 × Mühle, 4 × Straße“ (ohne das, was stehen bleibt). */
+export function abrissListe(z, ids, wege) {
+  const je = new Map();
+  for (const id of ids) {
+    const g = gebaeudeNachId(z, id);
+    if (g && kannAbreissen(z, id).ok) je.set(g.typ, (je.get(g.typ) || 0) + 1);
+  }
+  const teile = [...je].sort((a, b) => b[1] - a[1]).map(([typ, n]) => n + '\u00a0×\u00a0' + GEBAEUDE[typ].name);
+  if (wege.length) teile.push(wege.length + '\u00a0×\u00a0' + wort('bauleiste.weg'));
+  return teile.join(', ');
+}
+
 /* Mauern und Gräben in der Vorschau gleich verbunden zeigen (Maske 1 oben, 2 rechts, 4 unten, 8 links,
    wie die Varianten der Sprites D). Nachbarn sind andere Stücke der Linie und vorhandene Mauern bzw. Gräben. */
 function linienVariante(z, typ, x, y, imPlan) {
@@ -340,7 +367,9 @@ const zu = {
   linie: null,        // { ax, ay, bx, by } die gezogene Linie ('linie')
   linieVorher: null,  // Linie vor dem aktuellen Ziehen (für Abbruch bei zwei Fingern)
   entfernen: false,   // Modus 'weg': Straße entfernen statt legen
-  markiert: null,     // 'abriss': { id } oder { weg: [x, y] }
+  markiert: null,     // 'abriss': { ids: Set, wege: Set('x,y') } oder null
+  strich: null,       // 'abriss': { ax, ay, bx, by } beim Ziehen; nach dem Loslassen gehört alles darauf zu markiert
+  fragt: false,       // 'abriss': die Rückfrage ist offen
   griff: null,        // beim Ziehen: { dx, dy } Abstand Finger–Geist in Weltpixeln, oder 'linie'
   plan: null,         // was die Leiste zeigt (aus plane())
   rueck: null,        // kurze Rückmeldung nach einer Aktion { text, art }
@@ -391,7 +420,7 @@ export const bauGeste = {
   aktiv() { return ui.modus !== 'normal' && art() !== null; },
 
   /** Im Linienmodus zieht ein Finger Linien; die Karte verschiebt man mit zwei Fingern. */
-  linienModus() { return art() === 'linie'; },
+  linienModus() { return art() === 'linie' || art() === 'abriss'; },
 
   /** Steht der Mauszeiger über dem Geist? (nur für den Mauszeiger am PC) */
   ueberGeist(sx, sy) {
@@ -442,6 +471,14 @@ export const bauGeste = {
       plane();
       return true;
     }
+    if (a === 'abriss') {
+      const k = kachelBei(sx, sy);
+      zu.strich = { ax: k.x, ay: k.y, bx: k.x, by: k.y };
+      zu.griff = 'strich';
+      zu.rueck = null;
+      plane();
+      return true;
+    }
     return false;
   },
 
@@ -449,6 +486,15 @@ export const bauGeste = {
   ziehe(sx, sy) {
     if (!zu.griff) return;
     const z = spiel.z;
+    if (zu.griff === 'strich') {
+      const k = kachelBei(sx, sy), l = zu.strich;
+      const kacheln = linieKacheln(l.ax, l.ay, k.x, k.y, ABRISS_MAX);
+      const [bx, by] = kacheln[kacheln.length - 1];
+      if (bx === l.bx && by === l.by) return;
+      zu.strich = { ...l, bx, by };
+      plane();
+      return;
+    }
     if (zu.griff === 'linie') {
       const k = kachelBei(sx, sy);
       const l = zu.linie;
@@ -472,6 +518,14 @@ export const bauGeste = {
 
   /** Finger los: das Ziehen ist vorbei (gebaut wird erst über den Haken – außer beim direkten Versetzen). */
   ende() {
+    if (zu.griff === 'strich') {
+      /* was stehen bleibt (Forum, Hafen), kommt nicht in die Auswahl – einmal sagen, warum */
+      const m = mitStrich(spiel.z), bleiben = kannAlleAbreissen(spiel.z, { ids: [...m.ids], wege: [] }).bleiben;
+      for (const b of bleiben) m.ids.delete(b.id);
+      if (bleiben.length) melde(grundText(bleiben[0]), 'info', { schluessel: 'abriss' });
+      zu.markiert = m;
+      zu.strich = null;
+    }
     zu.griff = null;
     plane();
     tutorialMelde('geist-losgelassen', zu.geist);
@@ -487,6 +541,7 @@ export const bauGeste = {
   /** Zweiter Finger oder Abbruch durch das System: eine angefangene Linie wird verworfen. */
   abbrechen() {
     if (zu.griff === 'linie') zu.linie = zu.linieVorher;
+    if (zu.griff === 'strich') zu.strich = null;
     zu.griff = null;
     if (zu.direkt) { zu.direkt = false; abbrechen(); return; }
     plane();
@@ -509,9 +564,17 @@ export const bauGeste = {
     } else if (a === 'abriss') {
       const g = gebaeudeBei(z, sx, sy);
       const k = kachelBei(sx, sy);
-      if (g) zu.markiert = { id: g.id };
-      else if (hatWeg(z, k.x, k.y)) zu.markiert = { weg: [k.x, k.y] };
-      else zu.markiert = null;
+      const m = mitStrich(z), weg = k.x + ',' + k.y;
+      if (g) {
+        const p = kannAbreissen(z, g.id);
+        if (!p.ok) { melde(grundText(p), 'info'); plane(); return; }          // Forum und Hafenstücke: gleich sagen, warum nicht
+        if (!m.ids.delete(g.id)) m.ids.add(g.id);
+      } else if (hatWeg(z, k.x, k.y)) {
+        const p = kannWegEntfernen(z, k.x, k.y);
+        if (!p.ok) { melde(grundText(p), 'info'); plane(); return; }
+        if (!m.wege.delete(weg)) m.wege.add(weg);
+      }
+      zu.markiert = m;
     }
     plane();
   },
@@ -530,6 +593,22 @@ export const bauGeste = {
     return r.height > 0 && r.bottom < 300 ? r.bottom : 0;
   }
 };
+
+/* Die Auswahl beim Abreißen samt dem, was der laufende Strich überdeckt (neue Mengen, zu.markiert bleibt unberührt).
+   Was es nicht mehr gibt, fällt heraus. */
+function mitStrich(z) {
+  const m = zu.markiert;
+  const aus = {
+    ids: new Set([...(m?.ids || [])].filter(id => gebaeudeNachId(z, id))),
+    wege: new Set([...(m?.wege || [])].filter(k => z.wege[k]))
+  };
+  if (zu.strich) {
+    const l = zu.strich, dazu = abrissAuf(z, linieKacheln(l.ax, l.ay, l.bx, l.by, ABRISS_MAX));
+    for (const id of dazu.ids) aus.ids.add(id);
+    for (const k of dazu.wege) aus.wege.add(k);
+  }
+  return aus;
+}
 
 /** Trifft der Schirmpunkt den Geist? Grundfläche samt Bild nach oben, dazu etwas Rand für den Daumen. */
 function trifftGeist(z, sx, sy) {
@@ -615,9 +694,8 @@ function planeVersetzen(z) {
   plan.zusatz = takte > 0 ? wort('bauleiste.ausfall', { dauer: dauerText(takte) }) : '';
   if (p.ok) {
     const strasse = strasseUnter(z, x, y, def.b, def.t);
-    let t = strasse ? wort('bauleiste.strasse-weg') : wort('bauleiste.passt');
-    if (g.feld && g.feld.gesaet) t += ' ' + wort('bauleiste.saat-weg');
-    plan.lage = { art: (g.feld && g.feld.gesaet) || strasse ? 'warnung' : 'gut', text: t };
+    /* Nichts steht still (KONZEPT 15.2); liegt eine Straße im Weg, wird neu angeschlossen, wer sie braucht */
+    plan.lage = { art: 'gut', text: wort(strasse ? 'bauleiste.strasse-neu' : 'bauleiste.passt') };
   } else if (amAlten && p.grund === 'nicht-moeglich') plan.lage = { art: 'hinweis', text: wort('bauleiste.ziehe-versetzen') };
   else plan.lage = { art: 'schlecht', text: grundText(p) };
   return plan;
@@ -683,39 +761,35 @@ function planeAbriss(z) {
     titel: wort('bauleiste.abriss-titel'), symbol: 'abriss', bild: null, kosten: null, teile: [], ok: false, zusatz: '',
     knopf: wort('bauleiste.abreissen'), knopfSymbol: 'abriss', gefahr: true
   };
-  const m = zu.markiert;
-  if (m && m.weg) {
-    const [x, y] = m.weg;
-    if (!hatWeg(z, x, y)) { zu.markiert = null; return planeAbriss(z); }
-    plan.titel = wort('bauleiste.weg');
-    plan.symbol = 'weg';
-    plan.teile = [{ typ: null, x, y, b: 1, t: 1, ok: false }];
-    const p = kannWegEntfernen(z, x, y);       // die Straße des Hafens außerhalb des Felds bleibt
-    plan.ok = p.ok;
-    plan.lage = p.ok ? { art: 'hinweis', text: wort('bauleiste.weg-abriss') } : { art: 'schlecht', text: grundText(p) };
-    return plan;
-  }
-  const g = m ? gebaeudeNachId(z, m.id) : null;
-  if (!g) {
-    zu.markiert = null;
-    plan.lage = { art: 'hinweis', text: wort('bauleiste.tippe-abriss') };
-    return plan;
-  }
-  const def = GEBAEUDE[g.typ];
-  plan.titel = def.name;
-  plan.symbol = null;
-  plan.bild = [g.typ, g.stufe || 1];
-  plan.teile = [{ typ: null, x: g.x, y: g.y, b: def.b, t: def.t, ok: false }];
-  const p = kannAbreissen(z, g.id);
+  const m = mitStrich(z), ids = [...m.ids], wege = [...m.wege].map(k => k.split(',').map(Number));
+  if (!zu.strich) zu.markiert = ids.length + wege.length ? m : null;
+  const p = kannAlleAbreissen(z, { ids, wege });
+  const bleiben = new Set(p.bleiben.map(b => b.id));
+  plan.auswahl = { ids, wege };
+  plan.summe = p;
   plan.ok = p.ok;
-  if (!p.ok) { plan.lage = { art: 'schlecht', text: grundText(p) }; return plan; }
-  const zurueck = p.zurueck || {};
-  if (Object.keys(zurueck).length) {
-    plan.kosten = zurueck;
-    plan.kostenArt = 'zurueck';
-    plan.zusatz = wort('bauleiste.zurueck');
-    plan.lage = g.status === 'bau' ? { art: 'hinweis', text: wort('bauleiste.abriss-baustelle') } : null;
-  } else plan.lage = { art: 'hinweis', text: wort('bauleiste.nichts-zurueck') };
+  for (const id of ids) {
+    const g = gebaeudeNachId(z, id), def = GEBAEUDE[g.typ];
+    if (!bleiben.has(id)) plan.teile.push({ typ: null, x: g.x, y: g.y, b: def.b, t: def.t, ok: false });
+  }
+  for (const [x, y] of wege) plan.teile.push({ typ: null, x, y, b: 1, t: 1, ok: false });
+  const fest = bleiben.size ? grundText(p.bleiben[0]) : '';
+  if (!p.ok) {
+    /* leere Stelle überstrichen: zeigen, wo der Strich liegt, sonst wie es geht */
+    plan.lage = fest ? { art: 'warnung', text: fest } : { art: 'hinweis', text: wort('bauleiste.tippe-abriss') };
+    return plan;
+  }
+  const einzeln = p.gebaeude === 1 && !p.wege ? gebaeudeNachId(z, ids.find(id => !bleiben.has(id))) : null;
+  if (einzeln) { plan.titel = GEBAEUDE[einzeln.typ].name; plan.symbol = null; plan.bild = [einzeln.typ, einzeln.stufe || 1]; }
+  else if (!p.gebaeude && p.wege === 1) { plan.titel = wort('bauleiste.weg'); plan.symbol = 'weg'; }
+  else plan.titel = wort('bauleiste.abriss-zahl', { zahl: p.gebaeude + p.wege });
+  if (Object.keys(p.zurueck).length) { plan.kosten = p.zurueck; plan.kostenArt = 'zurueck'; plan.zusatz = wort('bauleiste.zurueck'); }
+  const verloren = warenText(p.verloren);
+  plan.lage = fest ? { art: 'warnung', text: fest }
+    : verloren ? { art: 'warnung', text: wort('bauleiste.abriss-voll', { waren: verloren }) }
+    : einzeln && einzeln.status === 'bau' ? { art: 'hinweis', text: wort('bauleiste.abriss-baustelle') }
+    : !plan.kosten ? { art: 'hinweis', text: wort(p.gebaeude ? 'bauleiste.nichts-zurueck' : 'bauleiste.weg-abriss') }
+    : { art: 'hinweis', text: wort('bauleiste.abriss-weiter') };
   return plan;
 }
 
@@ -820,17 +894,7 @@ function bestaetige() {
     return;
   }
   if (a === 'abriss') {
-    const m = zu.markiert;
-    if (m?.weg) { entferneWeg(z, m.weg[0], m.weg[1]); rueckmeldung(wort('bauleiste.abgerissen')); }
-    else if (m) {
-      const r = reisseAb(z, m.id);
-      if (!r.ok) { plane(); return; }
-      const t = warenText(r.zurueck);
-      rueckmeldung(wort('bauleiste.abgerissen') + (t ? ' +' + t.split(', ').join(', +') : ''));
-    }
-    zu.markiert = null;
-    zu.gebaut++;
-    plane();
+    reisseAuswahlAb(z);
     return;
   }
   if (a === 'versetzen') {
@@ -839,6 +903,32 @@ function bestaetige() {
     if (!r.ok) { plane(); return; }
     beendeModus({ auswahl: id });
   }
+}
+
+/* Abreißen, was gewählt ist. Mehr als ein Stück: einmal nachfragen, mit Aufzählung, Rückgabe und dem, was nicht mehr passt. */
+async function reisseAuswahlAb(z) {
+  if (zu.fragt) return;
+  const { auswahl, summe } = zu.plan;
+  if (summe.gebaeude + summe.wege > 1) {
+    const zurueck = warenText(summe.zurueck), verloren = warenText(summe.verloren);
+    zu.fragt = true;
+    const ja = await rueckfrage({
+      frage: wort('bauleiste.abriss-frage', { zahl: summe.gebaeude + summe.wege }),
+      erklaerung: [abrissListe(z, auswahl.ids, auswahl.wege) + '.', zurueck ? wort('bauleiste.abriss-zurueck', { waren: zurueck }) : wort('bauleiste.nichts-zurueck'),
+        verloren ? wort('bauleiste.abriss-voll', { waren: verloren }) : ''].filter(Boolean).join(' '),
+      ja: wort('bauleiste.abreissen'), nein: wort('bauleiste.abbrechen')
+    });
+    zu.fragt = false;
+    if (!ja || art() !== 'abriss' || spiel.z !== z) { plane(); return; }
+  }
+  const r = reisseAlleAb(z, auswahl);
+  if (r.ok) {
+    const t = warenText(r.zurueck);
+    rueckmeldung(wort('bauleiste.abgerissen') + (t ? ' +' + t.split(', ').join(', +') : ''));
+    zu.gebaut++;
+  }
+  zu.markiert = null;
+  plane();
 }
 
 function abbrechen() {
@@ -909,7 +999,7 @@ export function starteBaumodus(uiElement) {
   setInterval(() => { if (art() && !zu.griff) plane(); else if (zu.rueck && Date.now() > zu.rueckBis) zeichneLeiste(); }, 250);
 
   addEventListener('keydown', e => {
-    if (!art() || e.ctrlKey || e.metaKey || e.altKey || istEingabefeld(e.target)) return;
+    if (!art() || zu.fragt || e.ctrlKey || e.metaKey || e.altKey || istEingabefeld(e.target)) return;
     if (e.key === 'Enter') { e.preventDefault(); bestaetige(); }
     else if (e.key === 'Escape') { e.preventDefault(); abbrechen(); }
   });
@@ -931,13 +1021,13 @@ function pruefeModus() {
   const schluessel = ui.modus + '|' + ui.bauTyp + '|' + ui.versetzeId;
   if (schluessel !== zu.schluessel) {
     zu.schluessel = schluessel;
-    zu.geist = null; zu.linie = null; zu.linieVorher = null; zu.markiert = null; zu.griff = null;
+    zu.geist = null; zu.linie = null; zu.linieVorher = null; zu.markiert = null; zu.strich = null; zu.griff = null;
     zu.entfernen = false; zu.rueck = null; zu.gebaut = 0; zu.bewegt = false; zu.direkt = false;
     zu.maus = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
     for (const k of [...uiEl.classList]) if (k.startsWith('modus-')) uiEl.classList.remove(k);
     uiEl.classList.add('modus-' + ui.modus);
     uiEl.classList.toggle('baumodus', ui.modus !== 'normal');
-    if (ui.modus !== 'normal' && ui.modus !== 'roden' && !art()) { beendeModus(); return; }    // unbekannter Typ oder fehlende ID ('roden': ui/rodung.js)
+    if (ui.modus !== 'normal' && ui.modus !== 'roden' && ui.modus !== 'umbau' && !art()) { beendeModus(); return; }    // unbekannter Typ oder fehlende ID ('roden': ui/rodung.js, 'umbau': ui/umbau.js)
     if (ui.modus === 'versetzen' && !gebaeudeNachId(spiel.z, ui.versetzeId)) { beendeModus(); return; }
     leiste.classList.toggle('an', !!art());
     if (art()) { plane(); starteSchweben(); } else { zu.plan = null; letzteVorschau = JSON.stringify(ui.vorschau ?? null); zeichneLeiste(); }
@@ -958,11 +1048,6 @@ function anker() {
     return { x: (zu.geist.x + info.b / 2) * KACHEL, oben: zu.geist.y * KACHEL - Math.min(56, spriteArt(info.typ)?.hoehe ?? 24), unten: (zu.geist.y + info.t) * KACHEL };
   }
   if (a === 'linie' && zu.linie) return { x: (zu.linie.bx + 0.5) * KACHEL, oben: zu.linie.by * KACHEL - 10, unten: (zu.linie.by + 1) * KACHEL };
-  if (a === 'abriss' && zu.markiert) {
-    if (zu.markiert.weg) return { x: (zu.markiert.weg[0] + 0.5) * KACHEL, oben: zu.markiert.weg[1] * KACHEL - 6, unten: (zu.markiert.weg[1] + 1) * KACHEL };
-    const g = gebaeudeNachId(z, zu.markiert.id), def = g && GEBAEUDE[g.typ];
-    if (g && def) return { x: (g.x + def.b / 2) * KACHEL, oben: g.y * KACHEL - Math.min(56, spriteArt(g.typ)?.hoehe ?? 24), unten: (g.y + def.t) * KACHEL };
-  }
   return null;
 }
 
@@ -1002,6 +1087,8 @@ function zeichneLeiste() {
   const plan = zu.plan;
   leiste.classList.toggle('an', !!plan);
   schwebe.classList.toggle('an', !!plan);
+  /* beim Abreißen sammelt man über das ganze Feld: Haken und Kreuz stehen fest unten rechts neben der Leiste (bau.css) */
+  for (const k of [leiste, schwebe]) k.classList.toggle('sammelt', art() === 'abriss');
   /* solange der Finger zieht, stehen Haken und Kreuz nicht im Weg */
   schwebe.classList.toggle('zieht', !!zu.griff);
   if (!plan) return;

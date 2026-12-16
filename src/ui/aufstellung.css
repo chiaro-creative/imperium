@@ -44,15 +44,19 @@
 .hud .aufst-karte.aktiv .aufst-info { color: var(--gold-dunkel); }
 .hud .aufst-info.warnung { color: var(--rot-dunkel); white-space: normal; }
 
-.hud .aufst-knoepfe { display: flex; gap: 6px; }
+.hud .aufst-dorf { display: flex; align-items: center; margin: 0; border-color: transparent; background: none; }
+.hud .aufst-knoepfe { display: flex; flex-direction: column; gap: 8px; }
+.hud .aufst-knopf[hidden], .hud .aufst-leeren[hidden] { display: none; }
+.hud .aufst-kopf { display: flex; gap: 6px; }
+.hud .aufst-kopf .aufst-name { flex: 1 1 auto; }
+.hud .aufst-leeren { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; }
 .hud .aufst-knopf {
-  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px;
+  flex: none; min-width: 0; min-height: 44px; padding: 0 4px;
   justify-content: center; font-size: 14px;
 }
 .hud .aufst-knopf .knopf-text { overflow: hidden; text-overflow: ellipsis; }
 
 /* sehr niedrige Bildschirme: Vorschau kleiner, damit die Knöpfe ohne Rollen sichtbar bleiben */
-@media (max-height: 360px) {
+@media (max-height: 380px) {
   .hud .aufst-bild { height: 76px; }
-  .hud .aufst-erklaerung { font-size: 12px; }
 }

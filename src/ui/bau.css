@@ -160,3 +160,10 @@
 .bl-schwebe .bl-knopf img { width: 32px; height: 32px; }
 .bl-schwebe .bl-nein { background: #b8302c; }
 .bl-schwebe .bl-ja.gefahr { background: #b8302c; }
+
+/* Sammelabriss (KONZEPT 15.2): die Leiste rückt nach links, Haken und Kreuz stehen fest daneben statt über dem Feld */
+.bauleiste.sammelt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; max-width: calc(100% - 168px); }
+.bl-schwebe.sammelt {
+  left: auto; top: auto; transform: none !important;
+  right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 9px);
+}

@@ -24,6 +24,7 @@ import { symbolUrl } from '../grafik/symbole.js';
 import { kamera, verschiebe, setzeZoom, zoomMin, zoomMax, begrenze } from './kamera.js';
 import { ui, setzeUi } from './uizustand.js';
 import { bauGeste, gebaeudeBei, grundText } from './baumodus.js';
+import { umbauGeste } from './umbau.js';
 import { rodungTippe } from './rodung.js';
 import { tutorialErlaubt } from './tutorial-haken.js';
 import { ereignisBei } from '../grafik/ereignis-figur.js';
@@ -37,6 +38,9 @@ const NACHLAUF_ZEIT = 260;      // ms: so schnell klingt der Nachlauf ab (größ
 const NACHLAUF_MAX = 4;         // Punkte je ms höchstens
 const RAST_DAUER = 140;         // ms für das Einrasten des Zooms
 const TASTEN_TEMPO = 0.7;       // Punkte je ms beim Verschieben mit Tasten
+/* Wem die Gesten gehören: dem Umbau (ui/umbau.js) oder den Baumodi (baumodus.js). Beide haben dieselben Namen. */
+const geste = () => ui.modus === 'umbau' ? umbauGeste : bauGeste;
+
 const RAND = 44;                // Punkte: Rand des Bildes, an dem beim Ziehen im Baumodus die Karte mitläuft
 const RAND_TEMPO = 0.5;         // Punkte je ms am äußersten Rand
 
@@ -106,7 +110,7 @@ function fingerAb(e) {
       const g = gebaeudeBei(spiel.z, f.sx, f.sy);
       if (!g || !tutorialErlaubt('auswahl', g)) return;
       if (ui.auswahl !== g.id) setzeUi({ auswahl: g.id, info: false, menue: null });
-      if (bauGeste.greife(g.id, f.sx, f.sy, false)) { f.rolle = 'bau'; f.gegriffen = true; starteSchleife(); setzeZeiger(); }
+      if (geste().greife(g.id, f.sx, f.sy, false)) { f.rolle = 'bau'; f.gegriffen = true; starteSchleife(); setzeZeiger(); }
     }, HALTE_DAUER);
   }
 
@@ -136,18 +140,18 @@ function fingerBewegt(e) {
     /* Das gewählte Gebäude ziehen: versetzen */
     if (!f.nachPinch && ui.modus === 'normal' && ui.auswahl != null && !ui.menue && spiel.z && (!f.maus || f.knopf === 0)) {
       const g = gebaeudeBei(spiel.z, f.sx, f.sy);
-      if (g && g.id === ui.auswahl && bauGeste.greife(g.id, f.sx, f.sy, f.maus)) {
+      if (g && g.id === ui.auswahl && geste().greife(g.id, f.sx, f.sy, f.maus)) {
         f.rolle = 'bau';
-        bauGeste.ziehe(f.x, f.y);
+        geste().ziehe(f.x, f.y);
         starteSchleife();
         setzeZeiger();
         return;
       }
     }
     /* Entscheidung: gehört das Ziehen dem Baumodus (Geist, Linie) oder der Kamera? */
-    if (!f.nachPinch && bauGeste.aktiv() && bauGeste.beginne(f.sx, f.sy, f.maus)) {
+    if (!f.nachPinch && geste().aktiv() && geste().beginne(f.sx, f.sy, f.maus)) {
       f.rolle = 'bau';
-      bauGeste.ziehe(f.x, f.y);
+      geste().ziehe(f.x, f.y);
       starteSchleife();                       // für das Mitlaufen am Rand
       setzeZeiger();
       return;
@@ -158,7 +162,7 @@ function fingerBewegt(e) {
   if (f.rolle === 'kamera') {
     verschiebe(f.x - f.lx, f.y - f.ly);
     f.lx = f.x; f.ly = f.y;
-  } else if (f.rolle === 'bau') bauGeste.ziehe(f.x, f.y);
+  } else if (f.rolle === 'bau') geste().ziehe(f.x, f.y);
 }
 
 function fingerAuf(e, abgebrochen) {
@@ -169,7 +173,7 @@ function fingerAuf(e, abgebrochen) {
   try { leinwand.releasePointerCapture(e.pointerId); } catch { /* schon los */ }
 
   if (f.rolle === 'pinch') { beendePinch(); setzeZeiger(); return; }
-  if (f.rolle === 'bau') { abgebrochen ? bauGeste.abbrechen() : bauGeste.ende(); setzeZeiger(); return; }
+  if (f.rolle === 'bau') { abgebrochen ? geste().abbrechen() : geste().ende(); setzeZeiger(); return; }
   if (f.rolle === 'kamera') {
     if (!abgebrochen) starteNachlauf(f);
     setzeZeiger();
@@ -185,7 +189,7 @@ function fingerAuf(e, abgebrochen) {
 
 /** Alles loslassen (Fenster verliert den Fokus, App geht in den Hintergrund): nichts darf hängen bleiben. */
 function allesLos() {
-  for (const f of zeiger.values()) { clearTimeout(f.halteUhr); if (f.rolle === 'bau') bauGeste.abbrechen(); }
+  for (const f of zeiger.values()) { clearTimeout(f.halteUhr); if (f.rolle === 'bau') geste().abbrechen(); }
   zeiger.clear();
   if (pinch) { pinch = null; rasteEin(kamera.breite / kamera.dpr / 2, kamera.hoehe / kamera.dpr / 2); }
   nachlauf = null;
@@ -198,7 +202,7 @@ function beginnePinch(a, b) {
   /* Was der erste Finger angefangen hat, wird abgebrochen (keine halbe Linie, kein Tippen) */
   for (const f of [a, b]) {
     clearTimeout(f.halteUhr);
-    if (f.rolle === 'bau') bauGeste.abbrechen();
+    if (f.rolle === 'bau') geste().abbrechen();
     f.rolle = 'pinch';
   }
   nachlauf = null;
@@ -345,13 +349,13 @@ function schleife(jetzt) {
     if (f.rolle !== 'bau') continue;
     weiter = true;
     /* freies Bild: unter der oberen Leiste (Bedienung B), über der Bauleiste */
-    const b = kamera.breite / kamera.dpr, h = Math.min(kamera.hoehe / kamera.dpr, bauGeste.leisteOben()), o = bauGeste.hudUnten();
+    const b = kamera.breite / kamera.dpr, h = Math.min(kamera.hoehe / kamera.dpr, geste().leisteOben()), o = geste().hudUnten();
     const kraft = (abstand) => abstand < RAND ? (1 - Math.max(0, abstand) / RAND) * RAND_TEMPO * dt : 0;
     const dx = kraft(f.x) - kraft(b - f.x), dy = kraft(f.y - o) - kraft(h - f.y);
     if (dx || dy) {
       verschiebe(dx, dy);
       if (spiel.z) begrenze(spiel.z);
-      bauGeste.ziehe(f.x, f.y);
+      geste().ziehe(f.x, f.y);
     }
   }
 
@@ -413,7 +417,7 @@ function istEingabefeld(ziel) {
 function tippe(sx, sy, maus) {
   const z = spiel.z;
   if (!z) return;
-  if (bauGeste.aktiv()) { bauGeste.tippe(sx, sy, maus); return; }
+  if (geste().aktiv()) { geste().tippe(sx, sy, maus); return; }
   if (rodungTippe(sx, sy)) return;                 // Land roden: Seite wählen (ui/rodung.js)
   /* Besucher eines Dorf-Ereignisses (KONZEPT 14.4): seine Karte öffnen */
   if (ereignisBei(z, sx, sy)) { if (tutorialErlaubt('menue', 'ereignis')) setzeUi({ menue: 'ereignis', auswahl: null, info: false }); return; }
@@ -463,8 +467,8 @@ function schwebe(sx, sy, inhalt, ware, art) {
 function setzeZeiger(maus) {
   if (!leinwand) return;
   const ziehen = [...zeiger.values()].some(f => f.rolle === 'kamera' || f.rolle === 'pinch' || f.rolle === 'bau');
-  const c = ziehen ? 'grabbing' : bauGeste.linienModus() ? 'crosshair'
-    : maus && bauGeste.ueberGeist(maus.x, maus.y) ? 'grab' : '';
+  const c = ziehen ? 'grabbing' : geste().linienModus() ? 'crosshair'
+    : maus && geste().ueberGeist(maus.x, maus.y) ? 'grab' : '';
   if (leinwand.style.cursor !== c) leinwand.style.cursor = c;
 }
 

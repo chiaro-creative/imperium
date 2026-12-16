@@ -33,7 +33,8 @@
      plan = planAusZustand(z)                 Kopie der jetzigen Lage
      planRaeumeAb(plan)                       alle außer dem Forum in die Ablage (x = null)
      planSetze(plan, id, x, y)                eines hinstellen (oder zurück in die Ablage mit x = null)
-     planPruefe(z, plan)                      → { ok, konflikte, draussen, ablage, imBau }
+     planPruefe(z, plan, { trotzUeberfall })  → { ok, konflikte, draussen, ablage, imBau }; trotzUeberfall: auch wenn einer
+                                              angekündigt ist (für Abläufe, die man nicht verschieben kann, KONZEPT 15.4)
      wendePlanAn(z, plan)                     wie ladeAufstellung; „Abbrechen“ = den Plan einfach wegwerfen
    Während des Umbaus steht die Spielzeit: Das regelt die Oberfläche mit setzeUi({ pause: true }) beim Öffnen und
    dem alten Wert beim Schließen. Die Logik hier verlässt sich nicht darauf: planPruefe/wendePlanAn vertragen
@@ -325,6 +326,7 @@ export function merkeEntwurf(z, nr, plan) {
   p.takt = z.zeit?.takt || 0;
   const f = baufeld(z);
   p.feld = [f.x0, f.y0, f.x1, f.y1];
+  if (nr !== null && z.aufstellungen.zuletzt?.nr === Number(nr)) z.aufstellungen.zuletzt = null;   // der Entwurf ist nicht mehr die Lage im Dorf
   return { ok: true, offen: offeneIds(z, p).length };
 }
 
@@ -337,10 +339,10 @@ export function verwirfEntwurf(z, nr = null) {
 
 /** Das Dorf so umstellen, wie der Entwurf es zeigt – erst wenn alles steht (sonst wie planPruefe, ok: false).
     Danach liegt die Lage weiter auf ihrem Platz; ein Entwurf ohne Platz ist damit erledigt. → { ok, versetzt, strassen } */
-export function uebernehmeEntwurf(z, nr = null) {
+export function uebernehmeEntwurf(z, nr = null, wahl = {}) {
   const plan = entwurf(z, nr);
   if (!plan) return nein(Number(nr) === DORF_PLATZ ? 'dorf' : 'unbekannt');
-  const r = wendePlanAn(z, plan, nr === null ? null : Number(nr));
+  const r = wendePlanAn(z, plan, nr === null ? null : Number(nr), wahl);
   if (!r.ok) return r;
   if (nr === null) delete z.aufstellungen.ohne;
   else { merkeEntwurf(z, nr, planAusZustand(z)); merkeZuletzt(z, Number(nr)); }
@@ -381,6 +383,9 @@ export function planRest(z, plan) {
     const ort = naechsterPlatz(bel, f, GEBAEUDE[g.typ], g.x, g.y, plan.wege);
     if (ort) setze(g, ort[0], ort[1]); else rest++;
   }
+  /* noch keine Straße im Entwurf: die des Dorfs kommen mit, wo nichts steht */
+  const imF = k => { const [x, y] = k.split(',').map(Number); return x >= f.x0 && y >= f.y0 && x <= f.x1 && y <= f.y1; };
+  if (!Object.keys(plan.wege).some(k => plan.wege[k] && imF(k))) for (const k in z.wege) if (z.wege[k] && imF(k)) plan.wege[k] = 1;
   for (const k in plan.wege) { const [x, y] = k.split(',').map(Number); if (bel[y * KARTE + x]) delete plan.wege[k]; }
   return { gesetzt: offen.length - rest, rest };
 }
@@ -556,7 +561,7 @@ function planOrt(plan, g) {
 /** Prüft einen Plan gegen das jetzige Dorf. Verändert nichts.
     → { ok, konflikte: [ids, die sich überlappen], draussen: [ids außerhalb des Baufelds], ablage: [ids ohne Platz],
         imBau: [ids, die gerade umziehen und sich bewegen würden], grund? ('ueberfall') } */
-export function planPruefe(z, plan) {
+export function planPruefe(z, plan, { trotzUeberfall = false } = {}) {
   const aus = { ok: false, konflikte: [], draussen: [], ablage: [], imBau: [] };
   if (!plan || !obj(plan.gebaeude)) return { ...aus, grund: 'unbekannt' };
   const f = baufeld(z), bel = neueBelegung(), konflikt = new Set();
@@ -573,15 +578,15 @@ export function planPruefe(z, plan) {
     }
   }
   aus.konflikte = [...konflikt].sort((a, b) => a - b);
-  if (z.welt?.ueberfall) return { ...aus, grund: 'ueberfall' };
+  if (z.welt?.ueberfall && !trotzUeberfall) return { ...aus, grund: 'ueberfall' };
   aus.ok = !aus.konflikte.length && !aus.draussen.length && !aus.ablage.length && !aus.imBau.length;
   return aus;
 }
 
 /** Wendet einen geprüften Plan an (alles oder nichts). nr = Platz für das Ereignis, null ohne Platz.
     → { ok, versetzt, strassen } (strassen wie schliesseWiederAn) | Ergebnis von planPruefe mit ok: false */
-export function wendePlanAn(z, plan, nr = null) {
-  const p = planPruefe(z, plan);
+export function wendePlanAn(z, plan, nr = null, wahl = {}) {
+  const p = planPruefe(z, plan, wahl);
   if (!p.ok) return p;
   const lage = new Map(), bel = neueBelegung(), f = baufeld(z), wege = {};
   for (const g of z.gebaeude) {

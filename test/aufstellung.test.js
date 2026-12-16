@@ -577,3 +577,42 @@ test('alter Stand: keine gespeicherte Aufstellung geht verloren', () => {
   assert.equal(loescheAufstellung(voll, 4).ok, true);
   assert.equal(aufstellungen(voll).length, 3, 'geleert verschwindet der vierte Platz');
 });
+
+test('Rest aufstellen: ohne eigene Straße im Entwurf kommen die des Dorfs mit, sonst bleiben nur die gelegten', () => {
+  const z = dorf();
+  const f = baufeld(z), frei = [];
+  for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) if (!gebaeudeAuf(z, x, y) && !z.wege[x + ',' + y]) frei.push([x, y]);
+  const [a, b, c] = frei.map(k => k.join(','));
+  z.wege[a] = 1; z.wege[b] = 1;
+  const p = entwurf(z, 2);
+  assert.deepEqual(planRest(z, p).rest, 0);
+  assert.ok(p.wege[a] && p.wege[b], 'die Straßen des Dorfs kommen mit');
+  const q = entwurf(z, 2);
+  planWeg(q, ...frei[2]);
+  planRest(z, q);
+  assert.equal(q.wege[c], 1);
+  assert.equal(q.wege[a], undefined, 'wer selbst schon Straßen gelegt hat, behält genau diese');
+});
+
+test('Überfall angekündigt: Übernehmen wartet, der Entwurf bleibt; mit trotzUeberfall geht es (Ablauf ohne Abbrechen, KONZEPT 15.4)', () => {
+  const z = dorf(), plan = entwurf(z);
+  planRest(z, plan);
+  merkeEntwurf(z, null, plan);
+  z.welt.ueberfall = { von: 'x', richtung: 'norden', ankunft: 99999, staerke: 5, erster: false };
+  const vorher = kopie(z.aufstellungen.ohne);
+  assert.equal(uebernehmeEntwurf(z).grund, 'ueberfall');
+  assert.deepEqual(z.aufstellungen.ohne, vorher);
+  assert.equal(uebernehmeEntwurf(z, null, { trotzUeberfall: true }).ok, true);
+  assert.equal(z.aufstellungen.ohne, undefined);
+});
+
+test('Ein Entwurf, an dem weitergeplant wird, gilt nicht mehr als die Lage im Dorf', () => {
+  const z = dorf();
+  speichereAufstellung(z, 2);
+  assert.equal(aufstellungen(z)[1].aktiv, true);
+  const p = entwurf(z, 2);
+  planSetze(p, nach(z, 'lager').id, null);
+  merkeEntwurf(z, 2, p);
+  assert.equal(aufstellungen(z)[1].aktiv, false);
+  assert.equal(aufstellungen(z)[1].offen, 1);
+});
