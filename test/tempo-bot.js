@@ -453,8 +453,9 @@ function wuensche(z, m) {
     const einheit = waehleEinheit(z);
     const planBrauchtLeute = W.some(w => w.sperre === 'arbeiter' && !w.senat && w.id !== 'ausbildung');
     const essenSicher = stil.blind || zivilisten(z) - 1 >= essenStellen + (stil.soldatenAus === 'grenze' ? 2 : 5);
-    /* Wer dem Senat folgt, zieht niemanden aus den Betrieben ab, solange das Forum auf eine Ware wartet (sonst steht die Ziegelei leer) */
-    const darf = stil.folgsam && frei === 0 && F < 3 ? false : frei > 0 ? (stil.soldatenAus === 'grenze' || !planBrauchtLeute || planDurch) : (essenSicher && (stil.soldatenAus === 'grenze' || planDurch));
+    /* Wer dem Senat folgt, zieht niemanden aus den Betrieben ab, solange das Forum auf eine Ware wartet,
+       und lässt Neue zuerst die leeren Betriebe besetzen (sonst steht die Ziegelei leer) */
+    const darf = stil.folgsam && frei <= offen && F < 3 ? false : frei > 0 ? (stil.soldatenAus === 'grenze' || !planBrauchtLeute || planDurch) : (essenSicher && (stil.soldatenAus === 'grenze' || planDurch));
     if (daheim < grenze && darf && !(stil.minimal && sold >= 12)) {
       const p = kannAusbilden(z, einheit);
       if (p.ok || p.grund === 'zu-teuer') ausbildWunsch(einheit);

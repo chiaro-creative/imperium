@@ -122,7 +122,8 @@ export const WELT = {
                                // Gemessen (4000 Läufe, gleiche Stärke, Reserve ein Drittel): ohne Reserve 50 %, gerufen nach
                                // Runde 1 63 %, nach Runde 2 62 %, nie gerufen 62 % (doku/militaer.md)
     verlustRueckzug: 0.4,      // Anteil der Kampfverluste, der bei einem geordneten Rückzug stirbt (Niederlage: verlustNiederlage)
-    chanceGut: 0.95,           // eigene ≥ obere Grenze × chanceGut → 'gut' …
+    chanceGut: 0.95,           // ohne Späher: eigene ≥ obere Grenze der Schätzung × chanceGut → 'gut' (die Grenze liegt meist über der Wahrheit)
+    chanceGutErkundet: 1.1,    // mit Späher ist die Stärke genau bekannt: erst ab 1,1-fach 'gut' (gewinnt rund drei von vier Kämpfen)
     chanceSchlecht: 1.0        // … eigene < untere Grenze × chanceSchlecht → 'schlecht', sonst 'offen'
   },
 

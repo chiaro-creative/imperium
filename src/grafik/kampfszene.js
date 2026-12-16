@@ -23,6 +23,7 @@
    Die fremde Stadt ist ein eigener kleiner Spielzustand aus den Gebäuden des Spiels, das Dorf eine Kopie. So zeichnen
    Boden, Schatten und Licht wie im Dorf. Boden und Schatten liegen fertig in einem Puffer. */
 
+import { zeichneFallgrube, zeichneVerband } from './kampfzeichen.js';
 import { KACHEL } from '../kern/konstanten.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { neuerZustand, erzeugeGebaeude, geaendert } from '../kern/zustand.js';
@@ -608,7 +609,7 @@ export function zeichneSzene(c, S, B, H, t) {
 
   /* am Boden: Trümmer, Fallen, Gefallene (ein Schild bleibt liegen) */
   for (const m of S.truemmer) zeichneTruemmer(c, m);
-  if (S.eigenesDorf) for (const b of F.fallen) (b.halt > 0 ? zeichneFalleOffen : zeichneFalleZu)(c, (b.x + 0.5) * K, (b.y + 0.5) * K);
+  if (S.eigenesDorf) for (const b of F.fallen) zeichneFallgrube(c, (b.x + 0.5) * K, (b.y + 0.5) * K, b.halt <= 0, b.x + b.y);
   for (const m of S.marken) {
     if (m.art === 'rammbock') { zeichneRammbock(c, 'seite', true, 0, true, m.x, m.y); continue; }
     if (m.art === 'katapult') { zeichneKatapult(c, m.x, m.y, 'seite', true, 0, false, true); continue; }
@@ -834,6 +835,7 @@ function zeichneEinheit(c, S, f, t, s) {
     return;
   }
   eigeneFigur(c, S.z, f.einheit, f.aussehen, r, geht ? 'geht' : 'steht', f.id, x, y, tt);
+  if (f.stand === 'verwundet' || f.stand === 'humpelt') zeichneVerband(c, x, y, r);
 }
 
 /* Ein getroffener Turm: Risse, abgeschlagene Zinne, Schutt am Fuß. (x, y) = linke obere Ecke der Grundfläche. */
@@ -865,27 +867,6 @@ function zeichneSack(c, x, y) {
   c.fillStyle = PAL.t; c.fillRect(x - 5, y - 18, 6, 6);
   c.fillStyle = PAL.T; c.fillRect(x - 5, y - 14, 6, 2); c.fillRect(x - 1, y - 18, 2, 4);
   c.fillStyle = PAL.b; c.fillRect(x - 3, y - 20, 2, 2);
-}
-
-/* Eine offene Falle: ein Rahmen aus Holz mit flach liegenden Eisenbügeln, halb im Gras. (x, y) = Mitte der Kachel. */
-function zeichneFalleOffen(c, x, y) {
-  x = Math.round(x); y = Math.round(y);
-  c.fillStyle = PAL.k; c.fillRect(x - 9, y - 4, 18, 8);
-  c.fillStyle = PAL.T; c.fillRect(x - 8, y - 3, 16, 6);
-  c.fillStyle = PAL.t; c.fillRect(x - 6, y - 2, 12, 4);
-  c.fillStyle = PAL.s; c.fillRect(x - 6, y - 3, 12, 1); c.fillRect(x - 6, y + 2, 12, 1);
-  c.fillStyle = PAL.k; c.fillRect(x - 1, y - 1, 2, 2);
-}
-
-/* Eine zugeschnappte Falle: Zähne ragen aus dem Boden. (x, y) = Mitte der Kachel. */
-function zeichneFalleZu(c, x, y) {
-  x = Math.round(x); y = Math.round(y);
-  c.fillStyle = PAL.k; c.fillRect(x - 9, y - 2, 18, 4);
-  for (let i = 0; i < 5; i++) {
-    const zx = x - 8 + i * 4;
-    c.fillStyle = PAL.k; c.fillRect(zx, y - 8, 3, 7);
-    c.fillStyle = PAL.s; c.fillRect(zx + 1, y - 7, 1, 5);
-  }
 }
 
 /* ------------------------------------------------------------------ Bild einer Formation (für das Angriffsfenster) */
