@@ -32,15 +32,20 @@ export const TEXTE_FUEHRUNG = {
   'hinweis.handel-1': 'Dein Marktplatz steht, und die {name} würden mit dir handeln. Öffne die Karte und tippe sie an.',
   'hinweis.handel-2': 'Unter „Handeln“ kaufst und verkaufst du gegen Münzen. Jedes Volk sucht andere Waren, und jeden Tag gibt es nur eine bestimmte Menge.',
 
-  'hinweis.planer-1': 'Vor einem Angriff kannst du einen Späher schicken. Danach siehst du {tage} Tage lang die genaue Stärke und alle vier Seiten.',
-  'hinweis.planer-2': 'Jede Siedlung hat eine schwache und eine starke Seite. An der schwachen kämpft der Gegner {prozent} % schwächer.',
+  'hinweis.planer-1': 'Vor einem Angriff kannst du einen Späher schicken. Danach siehst du {tage} Tage lang ihre ganze Stadt und die genaue Stärke.',
+  'hinweis.planer-2': 'Jede Stadt hat eine schwache und eine starke Seite: andere Mauern, mehr oder weniger Türme. An der schwachen ist der Gegner {prozent} % schwächer.',
   'hinweis.planer-3': 'Unter „Angriff planen“ teilst du dein Heer in Vorhut, Hauptheer und Reserve. Tippe dort auf „Vorschlag“, dann steht schon ein guter Plan.',
 
   'hinweis.kampf-1': 'Deine Gruppen greifen an zwei Seiten an. Zieh das Bild mit dem Finger, um die andere Front zu sehen.',
   'hinweis.kampf-2': 'Oder tippe unten auf „Vorhut“ oder „Hauptheer“. Das Bild springt dann zu ihrer Front.',
 
+  'hinweis.stadtkampf-1': 'Das Tor ist nur der Anfang. Deine Leute kämpfen sich durch die Stadt bis zum Sitz des Anführers. Fällt er, hast du gewonnen.',
+  'hinweis.stadtkampf-2': 'Unten zeigt dir „Übersicht“ die ganze Stadt. Oben steht, wie weit es noch ist.',
+  'hinweis.dorfkampf-1': 'Sie suchen sich den leichtesten Weg zu unserem Forum. Was daran liegt, plündern und beschädigen sie.',
+  'hinweis.dorfkampf-2': 'Sind sie durch die Mauer, kämpfen unsere Leute im Dorf weiter. Verloren ist erst, wenn das Forum fällt oder niemand mehr kämpft.',
+
   'hinweis.ueberfall-1': 'Statthalter, die {name} ziehen gegen unser Dorf. Bis sie da sind, bleibt Zeit zum Rüsten.',
-  'hinweis.ueberfall-2': 'Uns schützen Soldaten, die zu Hause sind, dazu Mauern und Türme. Ist deine Armee fort, fehlt sie hier.',
+  'hinweis.ueberfall-2': 'Uns schützen Soldaten, die zu Hause sind, dazu Mauern, Türme, Gräben und Fallen. Was außen liegt, trifft es zuerst: Das Lager gehört in die Mitte.',
   'hinweis.ueberfall-3': 'Im Kampf hast du zwei Befehle: „Alle an die Mauer“ holt das ganze Dorf zur Hilfe, „In die Häuser“ gibt das Lager preis und rettet die Leute.',
 
   'hinweis.bogen-1': 'Jetzt darfst du den Triumphbogen bauen. Er ist dein zweites Ziel, neben dem Tribut aller Völker.',
@@ -96,10 +101,12 @@ export const TEXTE_FUEHRUNG = {
   'hilfe.einheit-leute': 'braucht {zahl} Leute',
   'hilfe.grenze': 'Nur ein Teil deines Volks darf unter Waffen stehen, auch wer gerade fort ist. Ein Ausbau der Kaserne erlaubt mehr.',
   'hilfe.spaeher-titel': 'Späher und Seiten',
-  'hilfe.spaeher': 'Auf der Tafel eines Volks schickst du einen Späher. Danach siehst du {tage} Tage lang die genaue Stärke und alle vier Seiten. Eine Seite ist schwach (Gegner {schwach} % schwächer), eine stark (Gegner {stark} % stärker). Die rote Fahne zeigt, wo du ohne Plan ankommst.',
+  'hilfe.spaeher': 'Auf der Tafel eines Volks schickst du einen Späher. Danach siehst du {tage} Tage lang die genaue Stärke und die ganze Stadt; im Planer zeigt „Stadt ansehen“ sie groß. Jedes Volk behält seine Stadt das ganze Spiel. Eine Seite ist schwach (Gegner {schwach} % schwächer), eine stark (Gegner {stark} % stärker). Die rote Fahne zeigt, wo du ohne Plan ankommst.',
   'hilfe.gruppen-titel': 'Gruppen und Formationen',
   'hilfe.gruppen': '„Angriff planen“ teilt dein Heer in Vorhut, Hauptheer und Reserve; jede Gruppe bekommt eine Seite und eine Formation. Greifen Vorhut und Hauptheer an zwei Seiten an, sind beide {front} % stärker, wenn jede mindestens {mindest} Mann hat. An derselben Seite fängt die Vorhut den ersten Stoß ab. Die Reserve kommt, wenn du sie rufst, sonst nach Runde {runde} von selbst. „Vorschlag“ plant für dich, „Angreifen“ geht ohne Plan.',
   'hilfe.formationen': 'Ein grüner Strich unter einer Formation heißt: passt gegen dieses Volk, ein roter: passt schlecht.',
+  'hilfe.stadtkampf-titel': 'Kampf in der Stadt',
+  'hilfe.stadtkampf': 'Jeder Trupp steht auf einem Feld und geht seinen Weg. Tore, Mauern und Häuser halten ihn auf, Gräben bremsen, Türme schießen. Durch die Mauer zu sein heißt noch nicht gewonnen: Im Feldzug musst du bis zum Sitz des Anführers, beim Überfall wollen sie bis zu deinem Forum.',
   'hilfe.ueberfall-titel': 'Überfälle',
-  'hilfe.ueberfall': 'Kündigt sich ein Überfall an, steht oben, wann und von wo. Dich schützen die Soldaten zu Hause, Mauern, Tore, Türme, Fallen und Ballisten, dazu ein wenig die Bürger. Verlierst du, wird das Lager geplündert und was außen steht beschädigt, nie abgerissen. Darum: Lager und Wichtiges nach innen.'
+  'hilfe.ueberfall': 'Kündigt sich ein Überfall an, steht oben, wann und von wo. Dich schützen die Soldaten zu Hause, Mauern, Tore, Türme, Fallen und Ballisten, dazu ein wenig die Bürger. Sie plündern und beschädigen nur, was sie erreichen; abgerissen wird nie etwas. Nach {tage} Tag läuft alles wieder. Mehr als {hoechstens} % jeder Ware nehmen sie nie, und ein Grundvorrat ist immer sicher. Darum: Lager und Wichtiges in die Mitte, Felder nach außen.'
 };

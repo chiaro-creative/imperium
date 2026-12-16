@@ -605,6 +605,13 @@ export function fuelleBericht(ziel, b, ablauf) {
   if (b.beute && Object.keys(b.beute).length) fakten.push(TW('bericht.beute', { waren: warenText(b.beute) }));
   if (b.gepluendert && Object.keys(b.gepluendert).length) fakten.push(TW('bericht.gepluendert', { waren: warenText(b.gepluendert) }));
   if (b.beschaedigt?.length) fakten.push(TW('bericht.beschaedigt', { zahl: b.beschaedigt.length }));
+  if (b.erreicht) {                                                              // wie weit sie kamen (KONZEPT 15.3)
+    const e = b.erreicht;
+    if (e.forum) fakten.push(TW('bericht.forum-gefallen'));
+    else if (e.naehe >= 2) fakten.push(TW('bericht.naehe', { zahl: Math.floor(e.naehe) }));
+    if (e.lager) fakten.push(TW('bericht.lager-erreicht', { zahl: e.lager, von: e.lagerZahl }));
+    else if (e.lagerZahl && !b.sieg) fakten.push(TW('bericht.lager-sicher'));
+  }
   if (b.ernteVerloren?.length) fakten.push(TW('bericht.ernte-verloren', { zahl: b.ernteVerloren.length }));
   if (b.art === 'tribut' && b.waren && Object.keys(b.waren).length) fakten.push(warenText(b.waren));
   if (b.verfallen && Object.keys(b.verfallen).length) fakten.push(TW('bericht.verfallen', { waren: warenText(b.verfallen) }));

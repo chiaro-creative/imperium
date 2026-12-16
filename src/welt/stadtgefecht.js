@@ -11,7 +11,7 @@
 
 import { WELT } from '../daten/welt.js';
 import { EINHEITEN, leuteJe } from '../daten/einheiten.js';
-import { neuesFeld, neuerTrupp, feldSchritt, kraftVon, setzeSammel, wegZumSitz, mitteVon, naeheZumSitz, RUNDE_SCHRITTE, SCHRITT_S } from './stadtkampf.js';
+import { neuesFeld, neuerTrupp, feldSchritt, kraftVon, setzeSammel, wegZumSitz, mitteVon, naeheZumSitz, sektorVon, RUNDE_SCHRITTE, SCHRITT_S } from './stadtkampf.js';
 
 const eins = w => Math.round(w * 10) / 10;
 const GRUPPEN = ['vorhut', 'haupt', 'reserve'];
@@ -109,6 +109,7 @@ export function neuerUeberfall(ein) {
   F.weg = weg;
   const p = empfang(F, weg, start);
   F.empfang = p;
+  G.eingang = eingangVon(F, weg, ein.seite, p);
   const wachen = [];
   let zahl = 0;
   for (const id in ein.soldaten || {}) zahl += ein.soldaten[id];
@@ -183,6 +184,19 @@ function empfang(F, weg, start) {
   }
   if (!p) return { x: (start.x + s.x * 2) / 3, y: (start.y + s.y * 2) / 3 };
   return { x: p.x + 0.5 + Math.sign(s.x - p.x) * 0.8, y: p.y + 0.5 + Math.sign(s.y - p.y) * 0.8 };
+}
+
+/* Wo kommen sie ins Dorf? → { seite, art: 'tor' | 'mauer' | 'luecke' | 'offen', x, y (Kachel), stein } (für Karte und Bild) */
+function eingangVon(F, weg, seite, p) {
+  const wand = b => b && (b.art === 'mauer' || b.art === 'tor' || b.art === 'turm');
+  const stein = (x, y) => F.bauten.some(b => b.typ === 'steinmauer' && Math.abs(b.x - x) + Math.abs(b.y - y) <= 1);
+  const k = weg.find(q => wand(q.bau));
+  if (k) return { seite: sektorVon(k.x, k.y), art: k.bau.art === 'tor' ? 'tor' : 'mauer', x: k.x, y: k.y, stein: stein(k.x, k.y) };
+  const mauern = F.bauten.filter(b => (b.art === 'mauer' || b.art === 'tor') && b.halt > 0);
+  const nah = weg.map(q => mauern.some(b => Math.abs(b.x - q.x) + Math.abs(b.y - q.y) === 1)), i = nah.indexOf(true);
+  const l = i < 0 ? null : weg[nah.lastIndexOf(true, i + 3)];                  // die Kachel zwischen den Mauerstücken, nicht davor
+  if (l) return { seite: sektorVon(l.x, l.y), art: 'luecke', x: l.x, y: l.y, stein: stein(l.x, l.y) };
+  return { seite, art: 'offen', x: Math.floor(p.x), y: Math.floor(p.y), stein: false };
 }
 
 /* „Alle an die Mauer“: Die Bürger kommen aus den Häusern gelaufen. */
@@ -338,6 +352,7 @@ export function stadtSchritt(G) {
     if (G.nachspiel <= 0) return false;
     G.nachspiel--;
     feldSchritt(F);
+    if (F.lebendA.every(u => u.stand === 'steht')) G.nachspiel = 0;          // nichts mehr zu holen
     return true;
   }
   const FZ = WELT.feldzug;

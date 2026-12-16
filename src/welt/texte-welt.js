@@ -104,7 +104,14 @@ export const TEXTE_WELT = {
   'ereignis.reserve-greift-an': 'Deine Reserve greift ein.',
   'ereignis.pfeilhagel': 'Ein Pfeilhagel geht auf deine Leute nieder.',
   'ereignis.schildkroete-haelt': 'Die Pfeile prallen an den Schilden ab.',
-  'ereignis.tor-durchbrochen': 'Der Keil bricht durch das Tor.',
+  'ereignis.tor-durchbrochen': 'Das Tor ist durchbrochen.',
+  'ereignis.mauer-bricht': 'Ein Stück Mauer fällt.',
+  'ereignis.turm-faellt': 'Ein Turm ist ausgeschaltet.',
+  'ereignis.falle': 'Eine Falle schnappt zu.',
+  'ereignis.haus-brennt': 'Ein Gebäude brennt.',
+  'ereignis.sitz-faellt': 'Der Kampf ist am wichtigsten Platz der Stadt entschieden.',
+  'ereignis.sie-kommen': 'Die Angreifer rücken näher.',
+  'ereignis.anmarsch': 'Deine Leute rücken vor.',
   'ereignis.mauer-haelt': 'Die Mauer hält stand.',
   'ereignis.bergpfad': 'Der Weg in die Berge ist steil und eng.',
   'ereignis.hinterhalt': 'Ein Hinterhalt aus dem Wald.',
@@ -129,7 +136,7 @@ export const TEXTE_WELT = {
   'tipp.wenig-wachen': 'Ein paar Wachen mehr machen dein Dorf deutlich sicherer.',
   'tipp.kein-ring': 'Schließe eine Palisade ganz um das Forum. Ein geschlossener Ring zählt viel.',
   'tipp.kein-turm': 'Ein Wachturm schießt auf Angreifer und schützt alles in seiner Nähe.',
-  'tipp.lager-aussen': 'Lager nach innen, Felder nach außen. Was außen liegt, trifft es zuerst.',
+  'tipp.lager-aussen': 'Dein Lager steht außen. Näher am Forum kommen sie schwerer heran.',
   'tipp.armee-unterwegs': 'Deine Armee ist unterwegs. Das Dorf hat nur, wer zu Hause ist.',
 
   /* ---------- Meldungen (zu den Ereignissen auf dem Bus) ---------- */
@@ -165,6 +172,8 @@ export const TEXTE_WELT = {
   'bericht.beute': 'Beute: {waren}',
   'bericht.gepluendert': 'Geplündert: {waren}',
   'bericht.beschaedigt': 'Beschädigt: {zahl} Gebäude',
+  'bericht.lager-erreicht': 'Sie kamen bis an dein Lager ({zahl} von {von}).', 'bericht.lager-sicher': 'Dein Lager haben sie nicht erreicht.',
+  'bericht.forum-gefallen': 'Das Forum ist gefallen.', 'bericht.naehe': 'Näher als {zahl} Felder kamen sie nicht ans Forum.',
   'bericht.ernte-verloren': 'Ernte verloren: {zahl} Felder',
   'bericht.verfallen': 'Verfallen: {waren}',
 

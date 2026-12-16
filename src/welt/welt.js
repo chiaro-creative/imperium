@@ -903,7 +903,7 @@ export function stadtInfo(z, volkId) {
   const w = welt(z);
   if (!volkDef(volkId)) return null;
   const s = stadtFuer(w, volkId);
-  if (z.zeit.takt < w.voelker[volkId].erkundetBis) return { erkundet: true, stadt: s };
+  if (z.zeit.takt < w.voelker[volkId].erkundetBis) return { erkundet: true, stadt: s, gegner: gegnerWert(w, volkId) };
   return { erkundet: false, stadt: { ...s, seiten: { n: null, o: null, s: null, w: null }, wachen: [],
     bauten: s.bauten.filter(b => b.art === 'sitz' || ((b.art === 'mauer' || b.art === 'tor') && !b.kern)).map(b => ({ ...b, schwach: false, typ: b.art === 'mauer' ? (s.stein ? 'steinmauer' : 'palisade') : b.typ })) } };
 }

@@ -162,3 +162,25 @@
   .hud .planer-trupp-zahl { width: 26px; }
   .hud .planer-alle { width: 50px; }
 }
+
+/* ---------------- Stadt ansehen (stadtansicht.js): die fremde Stadt groß, nach dem Späher ---------------- */
+.hud .planer-spaeher { display: flex; flex-direction: column; gap: 4px; }
+.hud .planer-stadt-knopf { min-height: 44px; padding: 4px 8px; font-size: 15px; background: var(--perg-hell); }
+.hud .stadtansicht { position: absolute; inset: 0; background: #243f2a; overflow: hidden; }
+.hud .stadtansicht-bild { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; cursor: grab; }
+.hud .stadtansicht-kopf {
+  position: absolute; left: var(--voll-links); right: var(--voll-rechts); top: calc(var(--oben) + 6px); display: flex; align-items: center; gap: 8px; pointer-events: none;
+}
+.hud .stadtansicht-kopf > * { pointer-events: auto; }
+.hud .stadtansicht-kopf .planer-titel, .hud .stadtansicht-hilfe { padding: 5px 12px; background: var(--perg); border: var(--rand); box-shadow: var(--schatten); color: var(--text); }
+.hud .stadtansicht-kopf .planer-titel { font-size: 16px; line-height: 1.3; }
+.hud .stadtansicht-hilfe { font-size: 13px; line-height: 1.6; background: var(--tief); color: var(--perg-hell); }
+.hud .stadtansicht-zu { margin-left: auto; }
+.hud .stadtansicht-unten {
+  position: absolute; left: var(--voll-links); right: var(--voll-rechts); bottom: calc(var(--unten) + 10px); display: flex; justify-content: center; gap: 6px; pointer-events: none;
+}
+.hud .stadtansicht-knopf { pointer-events: auto; min-height: 44px; padding: 4px 12px; font-size: 14px; background: var(--perg); }
+.hud .stadtansicht-knopf.schwach .knopf-text { color: var(--gruen-dunkel); }
+.hud .stadtansicht-knopf.stark .knopf-text { color: var(--rot-dunkel); }
+.hud .stadtansicht-knopf.hier { background: var(--tief); }
+.hud .stadtansicht-knopf.hier .knopf-text { color: var(--perg-hell); }

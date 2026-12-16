@@ -29,6 +29,7 @@ import {
 import { wegInDieStadt } from '../welt/stadt.js';
 import { textWelt } from '../welt/texte-welt.js';
 import { formationsBild } from '../grafik/kampfszene.js';
+import { oeffneStadtansicht, schliesseStadtansicht, stadtansichtOffen } from './stadtansicht.js';
 import { zeichnePlanbild, seiteBei, GRUPPEN_FARBEN } from '../grafik/planbild.js';
 import { el, knopf, setzeText, setzeKlasse, setzeVerborgen } from './dom.js';
 import { warenText, uhrText } from './format.js';
@@ -362,7 +363,7 @@ export function startePlaner(uiEl) {
   schirm.addEventListener('pointerdown', e => e.stopPropagation());
   hud.appendChild(schirm);
   addEventListener('keydown', e => {
-    if (offen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); schliessePlaner(); }
+    if (offen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (stadtansichtOffen()) schliesseStadtansicht(); else schliessePlaner(); }
   }, true);
   bus.an('spiel-geladen', () => schliessePlaner());
   bus.an('spaeher-los', d => melde(T('meldung.spaeher-los', { volk: dativ(volkDef(d.volk)?.name || d.volk) }), 'info', { symbol: 'weltkarte' }));
@@ -384,6 +385,7 @@ export function oeffnePlaner(volk, { nachLos = null } = {}) {
 /** Schließt den Planer; der Plan bleibt für den nächsten Versuch gemerkt. */
 export function schliessePlaner() {
   if (uhr) { clearInterval(uhr); uhr = null; }
+  schliesseStadtansicht();
   if (!offen) return;
   if (spiel.z) merkePlan(spiel.z, offen.volk, offen.plan);
   offen = null;
@@ -667,6 +669,7 @@ export function aktualisiere() {
     o.spaeher.textContent = '';
     const teil = v ? spaeherTeil(z, v, 'planer-breit') : null;
     if (teil) o.spaeher.appendChild(teil);
+    if (v && spaeherLage(z, v.id).art === 'erkundet') o.spaeher.appendChild(knopf('planer-stadt-knopf planer-breit', T('planer.stadt.knopf'), null, () => oeffneStadtansicht(o.volk, schirm)));
   }
 
   /* Vorhersage und Gründe */

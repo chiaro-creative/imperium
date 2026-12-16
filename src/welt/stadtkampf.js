@@ -47,7 +47,7 @@ export function neuesFeld(bauten, { rnd, pluendern = false, innen = null, sektor
     bauten: bauten.map((b, nr) => ({ ...b, nr, halt0: b.halt, fiel: b.halt > 0 ? null : 0, angegriffen: 0 })),
     auf: new Int16Array(Z).fill(-1), boden: new Uint8Array(Z),
     trupps: [], naechste: 1, sitz: null, druck: null, sammel: null,
-    felder: {}, jagd: { a: null, v: null }, ereignisse: [], wurf: [], gebrannt: 0, aussen: 0, breschen: 0, fallenZu: 0
+    felder: {}, jagd: { a: null, v: null }, offen: {}, ereignisse: [], wurf: [], gebrannt: 0, aussen: 0, breschen: 0, fallenZu: 0
   };
   for (const b of F.bauten) {
     if (b.art === 'sitz') F.sitz = b;
@@ -127,7 +127,7 @@ export function sektorVon(x, y) {
 /* Feld der Wegzeiten zum Sitz für Angreifer: jede Kachel kostet Gehzeit, was im Weg steht, kostet dazu Zeit zum
    Einreißen (kraft = Kraft derer, die dort zuschlagen). Mit Sektoren bleibt jede Gruppe draußen auf ihrer Seite. */
 function wegeZumSitz(F, sektor, kraft) {
-  const S = WELT.stadt, aus = new Float64Array(Z).fill(WEIT), s = F.sitz;
+  const S = WELT.stadt, aus = new Float64Array(Z).fill(WEIT), nach = new Int16Array(Z).fill(-1), s = F.sitz;
   halde.n = 0;
   for (let y = s.y; y < s.y + s.t; y++) for (let x = s.x; x < s.x + s.b; x++) { const i = y * N + x; aus[i] = 0; hinein(0, i); }
   while (halde.n) {
@@ -136,7 +136,7 @@ function wegeZumSitz(F, sektor, kraft) {
     const x = i % N, y = (i - x) / N;
     /* Kosten, um von einer Nachbarkachel hierher zu kommen: was hier steht, muss fallen */
     const b = aus[i] === 0 ? null : imWeg(F, i);
-    const hier = (b ? b.halt / (S.bauHieb * kraft) * S.tempo + (sperrt(b) ? 0 : S.umweg) : 0) + (F.boden[i] === 1 ? S.grabenKosten : 0) + 1;
+    const hier = (b ? b.halt / (S.bauHieb * kraft) * S.tempo + (b.art === 'mauer' ? S.mauerUmweg : sperrt(b) ? 0 : S.umweg) : 0) + (F.boden[i] === 1 ? S.grabenKosten : 0) + 1;
     for (let r = 0; r < 8; r++) {
       const nx = x + NACHBARN[r][0], ny = y + NACHBARN[r][1];
       if (!drin(nx, ny)) continue;
@@ -144,10 +144,10 @@ function wegeZumSitz(F, sektor, kraft) {
       if (r > 3 && (imWeg(F, y * N + nx) || imWeg(F, ny * N + x) || b || imWeg(F, j))) continue;      // nicht um Ecken schneiden
       if (sektor && F.innen && !F.innen[j] && !imWeg(F, j) && sektorVon(nx, ny) !== sektor) continue;
       const k = d + (r > 3 ? hier * 1.41 : hier);
-      if (k < aus[j]) { aus[j] = k; hinein(k, j); }
+      if (k < aus[j]) { aus[j] = k; nach[j] = i; hinein(k, j); }
     }
   }
-  return aus;
+  return { aus, nach };
 }
 
 /* Wie weit ist es zum nächsten Trupp der Gegenseite, ohne etwas einzureißen? (Verteidiger) */
@@ -175,17 +175,17 @@ function wegFeld(F, sektor) {
   if (!w || w.rev !== F.rev) {
     let kraft = 0;
     for (const u of F.trupps) if (u.seite === 'a' && u.kraft > 0 && (!F.sektoren || u.sektor === sektor)) kraft += u.kraft * u.bauF;
-    w = F.felder[name] = { rev: F.rev, aus: wegeZumSitz(F, F.sektoren ? sektor : null, Math.max(1, kraft * WELT.stadt.anteilAmBau)) };
+    w = F.felder[name] = { rev: F.rev, ...wegeZumSitz(F, F.sektoren ? sektor : null, Math.max(1, kraft * WELT.stadt.anteilAmBau)) };
   }
-  return w.aus;
+  return w;
 }
 
 /** Der Weg, den Angreifer von (x, y) aus nehmen. → [{ x, y, bau: Bau im Weg | null }] bis zum Sitz */
 export function wegZumSitz(F, x, y, sektor = null) {
   const w = wegFeld(F, sektor), aus = [];
   let i = kachel(x, y);
-  for (let n = 0; n < 400 && w[i] > 0 && w[i] < WEIT; n++) {
-    const j = naechsteKachel(F, w, i);
+  for (let n = 0; n < 400 && w.aus[i] > 0 && w.aus[i] < WEIT; n++) {
+    const j = w.nach[i];
     if (j < 0) break;
     i = j;
     aus.push({ x: i % N, y: Math.floor(i / N), bau: imWeg(F, i) });
@@ -240,16 +240,16 @@ function waehleA(F, u) {
   const v = naechsterFeind(F, u, Math.max(S.sicht, u.fern), !u.fern);
   if (v) { u.ziel = v; u.bau = null; return; }
   u.ziel = null;
-  if (u.bauFern) {                                               // Katapult: das nächste Hindernis in Reichweite
+  if (u.bauFern) {                                               // Katapult: das nächste Hindernis in Reichweite; ist eine Bresche da, nur noch Türme
     let best = null, wert = u.bauFern;
     for (const b of F.bauten) {
-      if (b.halt <= 0 || !sperrt(b)) continue;
+      if (b.halt <= 0 || !sperrt(b) || (b.art !== 'turm' && F.offen[u.sektor || '-'])) continue;
       const d = zuBau(u, b) - (b.art === 'turm' ? 1.5 : 0) - (b.art === 'tor' ? 1 : 0);
       if (d < wert) { wert = d; best = b; }
     }
     if (best) { u.bau = best; return; }
   }
-  if (steht(u.bau) && zuBau(u, u.bau) < S.amWeg + 0.8) return;
+  if (steht(u.bau) && zuBau(u, u.bau) < S.amWeg + 0.8 && !(F.pluendern && F.gebrannt >= F.hoechstens && u.bau !== F.sitz)) return;
   u.bau = null;
   if (zuBau(u, F.sitz) < 1.3) { if (!F.schonSitz) u.bau = F.sitz; return; }
   /* So nah am Forum wollen sie nur noch das Forum: Was gleich daneben steht, bleibt heil. */
@@ -287,9 +287,10 @@ function tempoVon(F, u) {
   return S.tempo * u.tempo * (F.boden[kachel(u.x, u.y)] === 1 ? S.grabenTempo : 1);
 }
 
-function folge(F, u, w, sperreAuch) {
+/* Ein Stück weiter: w = Feld zum Sitz (mit nach: nächste Kachel) oder Entfernungen (Verteidiger). → Bau im Weg oder null */
+function folge(F, u, w) {
   const i = kachel(u.x, u.y);
-  let j = naechsteKachel(F, w, i);
+  let j = w.nach ? w.nach[i] : naechsteKachel(F, w, i);
   if (j < 0) return null;
   const b = imWeg(F, j);
   if (b) return b;
@@ -379,7 +380,7 @@ function tuV(F, u) {
     if (d <= S.nah && !mauerDazwischen(F, u, v)) { schlage(F, u, v, 1); u.stand = 'kaempft'; blick(u, v); return; }
     if (d <= reich) {
       if (u.fern) { schlage(F, u, v, S.fernHieb * v.pfeil); u.stand = 'schiesst'; blick(u, v); return; }
-      const m = mauerDazwischen(F, u, v);                        // über die Mauer werfen
+      const m = mauerDazwischen(F, u, v) || F.boden[kachel(v.x, v.y)] === 1;      // über die Mauer oder in den Graben werfen
       if (m) { schlage(F, u, v, F.wurfHieb); u.stand = 'wirft'; blick(u, v); return; }
     }
   }
@@ -387,6 +388,9 @@ function tuV(F, u) {
   const j = F.jagd.v, hier = j ? j[kachel(u.x, u.y)] : WEIT;
   const leine = F.t * SCHRITT_S < u.wach ? Math.min(u.leine ?? 99, S.wachLeine) : u.leine ?? 99;
   if (hier < WEIT && hier <= leine && !(u.fern && hier <= u.fern - 1)) {
+    /* In den eigenen Graben steigt niemand: Am Rand warten und zuschlagen, wer darin steckt. */
+    const n = naechsteKachel(F, j, kachel(u.x, u.y));
+    if (n >= 0 && F.boden[n] === 1 && F.boden[kachel(u.x, u.y)] !== 1) { u.stand = 'steht'; return; }
     folge(F, u, j);
     return;
   }
@@ -429,12 +433,17 @@ export function setzeSammel(F, p, breit = 3) {
 export function ereignis(F, code, x, y, mehr = {}) { F.ereignisse.push({ t: F.t, code, x, y, ...mehr }); }
 
 function faellt(F, b) {
+  if (F.pluendern && F.gebrannt >= F.hoechstens && (b.art === 'haus' || b.art === 'turm')) {      // mehr als so viele trifft es nie
+    b.halt = 1; F.rev++;
+    for (let y = b.y; y < b.y + b.t; y++) for (let x = b.x; x < b.x + b.b; x++) if (F.auf[y * N + x] === b.nr) F.auf[y * N + x] = -1;
+    return;
+  }
   b.halt = 0; b.fiel = F.t; F.rev++;
   const m = mitteVon(b);
   if (b.art === 'haus') { F.gebrannt++; ereignis(F, 'haus-brennt', m.x, m.y, { bau: b.nr }); }
   else if (b.art === 'sitz') ereignis(F, 'sitz-faellt', m.x, m.y, { bau: b.nr });
   else if (b.art === 'turm') { if (F.pluendern) F.gebrannt++; ereignis(F, 'turm-faellt', m.x, m.y, { bau: b.nr }); }
-  else { F.boden[b.y * N + b.x] = 3; F.breschen++; ereignis(F, b.art === 'tor' ? 'tor-bricht' : 'mauer-bricht', m.x, m.y, { bau: b.nr }); F.sammel = null; F.druck = null; }
+  else { F.boden[b.y * N + b.x] = 3; F.breschen++; if (!b.kern) F.offen[sektorVon(b.x, b.y)] = true; ereignis(F, b.art === 'tor' ? 'tor-bricht' : 'mauer-bricht', m.x, m.y, { bau: b.nr }); F.sammel = null; F.druck = null; }
 }
 
 /** Ein Schritt von 0,2 Sekunden. */

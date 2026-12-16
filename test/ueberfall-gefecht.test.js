@@ -28,6 +28,7 @@ const ks = await import('../src/grafik/kampfszene.js');
 const { neuerZustand, erzeugeGebaeude, erzeugeEinwohner, geaendert } = await import('../src/kern/zustand.js');
 const { taktWelt, beginneUeberfall, beendeUeberfall, arbeitRuht } = await import('../src/welt/welt.js');
 const { gefechtRunde, rufeMiliz, inDieHaeuser, kannMiliz } = await import('../src/welt/kampf.js');
+const { stadtSchritt } = await import('../src/welt/stadtgefecht.js');
 const { betriebZustand } = await import('../src/dorf/produktion.js');
 const { bus } = await import('../src/kern/bus.js');
 const { text, hatText } = await import('../src/texte.js');
@@ -181,34 +182,51 @@ test('„In die Häuser“: sofort verloren, keine toten Einwohner, weniger Verl
 
 test('Szene im eigenen Dorf: Eingang am Tor im Westen, Angreifer draußen, Verteidiger, Falle schnappt, Plünderung', () => {
   const { z } = dorfMitUeberfall({ staerke: 30 });
-  const G = beginneUeberfall(z);
-  const S = ks.neueSzene(z, G.lage, 3);
-  const st = ks.szeneStand(S).ueberfall;
+  erzeugeGebaeude(z, 'holzfaeller', 11, 24);           // draußen am Weg der Angreifer
+  geaendert(z);
+  const G = beginneUeberfall(z), S = ks.neueSzene(z, G);
+  let st = ks.szeneStand(S);
+  assert.ok(st.eigenesDorf);
   assert.equal(st.eingang.seite, 'w');
   assert.equal(st.eingang.art, 'tor');
-  assert.ok(st.angreifer >= 6 && st.verteidiger >= 3);
+  assert.ok(st.gegner >= 6 && st.eigene >= 3);
   assert.equal(st.tuerme, 1);
   assert.equal(st.fallen, 1);
-  assert.equal(S.z.gebaeude.length < z.gebaeude.length, true, 'die Falle zeichnet die Szene selbst');
+  assert.ok(!S.z.gebaeude.some(g => g.typ === 'fallen'), 'die Falle zeichnet die Szene selbst');
   assert.notEqual(S.z, z, 'die Szene arbeitet auf einer Kopie');
   ks.szeneStart(S);
   const c = neueLeinwand().getContext();
-  for (let i = 0; i < 260; i++) { ks.szeneSchritt(S, 0.05); if (i % 20 === 0) ks.zeichneSzene(c, S, 800, 400, i * 0.05); }
-  assert.equal(ks.szeneStand(S).ueberfall.fallenZu, 1);
-  const n = ks.szeneMiliz(S, 8);
-  assert.equal(n, 6);
-  assert.equal(ks.szeneMiliz(S, 8), 0, 'nur einmal');
-  ks.szeneEnde(S, 'haeuser', { brennt: [z.gebaeude.find(g => g.typ === 'muehle').id] });
-  for (let i = 0; i < 240; i++) { ks.szeneSchritt(S, 0.05); if (i % 20 === 0) ks.zeichneSzene(c, S, 800, 400, i * 0.05); }
-  const ende = ks.szeneStand(S).ueberfall;
-  assert.equal(ende.ausgang, 'haeuser');
-  assert.equal(ende.feuer, 1);
-  assert.ok(ende.saecke > 0, 'Plünderer tragen Säcke');
-  assert.equal(ende.verteidiger, 0, 'alle sind in den Häusern');
+  /* Rechnung und Bild zusammen weiter, wie ui/kampfschirm.js es tut */
+  const weiter = schritte => { for (let i = 0; i < schritte && stadtSchritt(G); i++) { ks.szeneTakt(S); for (let j = 1; j <= 4; j++) ks.szeneSchritt(S, 0.05, j / 4); if (i % 10 === 0) ks.zeichneSzene(c, S, 800, 400, i * 0.2); } };
+  weiter(65);
+  assert.equal(ks.szeneStand(S).fallenZu, 1);
+  /* „Alle an die Mauer“: Die Leute kommen aus den Häusern gelaufen */
+  const vorher = ks.szeneStand(S).miliz;
+  assert.ok(rufeMiliz(G, G.lage.miliz.wert, G.lage.miliz.leute));
+  weiter(15);
+  assert.ok(ks.szeneStand(S).miliz > vorher, 'mehr Leute als vorher');
+  assert.ok(!rufeMiliz(G, 1, 1), 'nur einmal');
+  inDieHaeuser(G, 1);
+  ks.szeneInDieHaeuser(S);
+  weiter(400);
+  ks.szeneEnde(S, 'haeuser');
+  st = ks.szeneStand(S);
+  assert.equal(st.ausgang, 'haeuser');
+  assert.ok(st.feuer >= 1, 'was sie erreicht haben, brennt');
+  assert.equal(st.feuer, G.feld.bauten.filter(b => b.fiel > 0 && b.art !== 'mauer' && b.art !== 'tor' && b.art !== 'falle').length);
+  assert.ok(st.saecke > 0, 'Plünderer tragen Säcke');
+  for (let i = 0; i < 80; i++) ks.szeneSchritt(S, 0.05);
+  assert.equal(ks.szeneStand(S).eigene, 0, 'alle sind in den Häusern');
   assert.ok(z.gebaeude.every(g => !g.schaden), 'die Szene verändert das echte Dorf nicht');
 });
 
+/* Wo kommen sie ins Dorf? Das sagt jetzt die Rechnung (G.eingang), vorher suchte es die Szene selbst. */
 test('Eingang: offener Ring → Lücke auf der Seite der Angreifer, ohne Mauer → offen', () => {
+  const eingang = (z, richtung) => {
+    z.welt.erster.stand = 'vorbei';
+    z.welt.ueberfall = { von: 'gallier', richtung, ankunft: z.zeit.takt, staerke: 20, erster: false, phase: 'gefecht', angekommen: z.zeit.takt, kampfSaat: 5 };
+    return beginneUeberfall(z).eingang;
+  };
   const z = neuerZustand();
   z.forum.stufe = 3;
   for (let i = 17; i <= 34; i++) for (const [x, y] of [[i, 17], [i, 34], [17, i], [34, i]]) {
@@ -216,14 +234,15 @@ test('Eingang: offener Ring → Lücke auf der Seite der Angreifer, ohne Mauer �
     erzeugeGebaeude(z, x === 26 && y === 17 ? 'tor' : 'palisade', x, y);
   }
   geaendert(z);
-  const e = ks.findeEingang(z, 'n', false);
+  const e = eingang(z, 'norden');
   assert.equal(e.seite, 'n');
   assert.equal(e.art, 'luecke');
-  assert.equal(e.y, 17);
+  assert.ok(e.y >= 16 && e.y <= 18);
   assert.ok(e.x === 21 || e.x === 22);
-  assert.equal(ks.findeEingang(z, 'n', true).art, 'tor');
-  const leer = neuerZustand();
-  assert.equal(ks.findeEingang(leer, 'o', false).art, 'offen');
+  for (const x of [21, 22]) erzeugeGebaeude(z, 'palisade', x, 17);
+  geaendert(z);
+  assert.equal(eingang(z, 'norden').art, 'tor');
+  assert.equal(eingang(neuerZustand(), 'osten').art, 'offen');
 });
 
 test('Texte: alle Überfall-Texte da, Befehle wie im Auftrag benannt', () => {

@@ -27,8 +27,8 @@ export const BAUWEISE_VON = {
 
 /** Anteil der Krieger an der Stärke je Volk (siehe oben „haende“); gemessen, nicht geschätzt. */
 export const HAENDE = {
-  etrusker: 1.24, roemer: 1.25, illyrer: 1.29, gallier: 1.25, iberer: 1.29,
-  britannier: 1.32, numider: 1.31, thraker: 1.31, phoenizier: 1.24, germanen: 1.32,
-  daker: 1.27, griechen: 1.29, nabataeer: 1.32, karthager: 1.31, makedonen: 1.29,
-  nubier: 1.22, armenier: 1.32, skythen: 1.39, aegypter: 1.22, perser: 1.22
+  etrusker: 1.24, roemer: 1.28, illyrer: 1.28, gallier: 1.26, iberer: 1.3,
+  britannier: 1.3, numider: 1.26, thraker: 1.3, phoenizier: 1.26, germanen: 1.34,
+  daker: 1.26, griechen: 1.32, nabataeer: 1.3, karthager: 1.3, makedonen: 1.34,
+  nubier: 1.2, armenier: 1.36, skythen: 1.38, aegypter: 1.2, perser: 1.26
 };

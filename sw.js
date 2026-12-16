@@ -119,6 +119,7 @@ const DATEIEN = [
   'src/ui/hinweise.js',
   'src/ui/weltschirm.js',
   'src/ui/planer.js',
+  'src/ui/stadtansicht.js',
   'src/ui/kampfschirm.js',
   'src/grafik/kampfszene.js',
   'src/grafik/planbild.js',
