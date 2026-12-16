@@ -973,7 +973,7 @@
 .hud .kampf-reserve { right: calc(var(--voll-rechts) + 4px); flex-wrap: wrap; column-gap: 6px; max-width: 250px; }
 .hud .kampf-reserve:disabled { background: var(--stein); box-shadow: none; }
 .hud .kampf-reserve:disabled .knopf-text { color: var(--stein-tief); }
-.hud .kampf-knopf-klein { flex-basis: 100%; font-size: 11px; line-height: 1.1; opacity: .9; text-align: center; }
+.hud .kampf-knopf-klein { flex-basis: 100%; font-size: 13px; line-height: 1.1; opacity: .9; text-align: center; }
 .hud .kampf-knopf-klein:empty { display: none; }
 .hud .kampf-karte {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); width: min(430px, calc(100% - 32px));

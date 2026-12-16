@@ -124,7 +124,8 @@ export const WELT = {
     verlustRueckzug: 0.4,      // Anteil der Kampfverluste, der bei einem geordneten Rückzug stirbt (Niederlage: verlustNiederlage)
     chanceGut: 0.95,           // ohne Späher: eigene ≥ obere Grenze der Schätzung × chanceGut → 'gut' (die Grenze liegt meist über der Wahrheit)
     chanceGutErkundet: 1.1,    // mit Späher ist die Stärke genau bekannt: erst ab 1,1-fach 'gut' (gewinnt rund drei von vier Kämpfen)
-    chanceSchlecht: 1.0        // … eigene < untere Grenze × chanceSchlecht → 'schlecht', sonst 'offen'
+    chanceSchlecht: 1.0,       // ohne Späher: eigene < untere Grenze × chanceSchlecht → 'schlecht', sonst 'offen'
+    chanceSchlechtErkundet: 0.85   // mit Späher: knapp unterlegen gewinnt man noch jeden zweiten Kampf, 'schlecht' erst darunter (dann 15 %)
   },
 
   /* ---------- Drei Gruppen und vier Seiten (KONZEPT 13.4, welt/kampf.js gruppenWerte) ---------- */

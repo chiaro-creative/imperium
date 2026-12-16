@@ -1420,7 +1420,7 @@ export function vorschauAngriff(z, volkId, trupps = {}, formation = 'linie') {
   const F = WELT.feldzug;
   const eigene = Math.round(gw.gesamt * 10) / 10;
   const grund = armeeWert(alle, { erfahrung }).grund;
-  const chance = eigene >= bis * (von === bis ? F.chanceGutErkundet : F.chanceGut) ? 'gut' : eigene < von * F.chanceSchlecht ? 'schlecht' : 'offen';
+  const chance = eigene >= bis * (von === bis ? F.chanceGutErkundet : F.chanceGut) ? 'gut' : eigene < von * (von === bis ? F.chanceSchlechtErkundet : F.chanceSchlecht) ? 'schlecht' : 'offen';
   const gruppen = {};
   for (const name in gw.gruppen) {
     const g = gw.gruppen[name];

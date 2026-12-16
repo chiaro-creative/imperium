@@ -19,7 +19,7 @@ export const TEXTE_CHRONIK = {
   'veteranen.gefallen': 'Gefallen: {namen}',
   'veteranen.dazu': '{namen}, dazu {zahl} Soldaten',
   'veteranen.dazu-1': '{namen}, dazu ein Soldat',
-  'veteranen.kampf-gefallen': '{satz}. Die Verwundeten kommen mit heim.',
+  'veteranen.kampf-gefallen': '{satz}.',
   'veteranen.ueberfall-gefallen': '{satz}.',
   'veteranen.neu-veteran': 'Neuer Veteran: {namen}.',
   'veteranen.neu-veteranen': 'Neue Veteranen: {namen}.',

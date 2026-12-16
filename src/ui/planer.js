@@ -251,8 +251,9 @@ export function planGruende(z, volk, plan, vorschau = vorschauAngriff(z, volk, {
   }
   if (vorschau.zweiFronten) dazu(60, 'gut', 'planer.grund.zwei-fronten', { zahl: prozent(G.zweiFronten) });
   else if (v && h && v.seite === h.seite) dazu(30, 'tipp', 'planer.grund.gleiche-seite');
-  /* Tipp „zwei Fronten“ nur, wenn die Vorhut dabei nicht den Rammbock verliert (er öffnet nur das Tor seiner Gruppe) */
-  else if (!v && h && h.leute >= 2 * G.frontMindestLeute && !(merkmale.includes('mauern') && h.mauerAuf > 0)) dazu(45, 'tipp', 'planer.grund.zwei-fronten-frei', { zahl: prozent(G.zweiFronten) });
+  /* Gibt es eine schwache Seite oder eine Reserve, lohnt die zweite Front nicht (gemessen: 82 % gegen 85 %, mit Reserve 47 %).
+     Sonst Tipp „zwei Fronten“ nur, wenn die Vorhut dabei nicht den Rammbock verliert (er öffnet nur das Tor seiner Gruppe) */
+  else if (!v && h && !vg.reserve?.leute && !(seiten && SEITEN.some(s => seiten[s] < 1)) && h.leute >= 2 * G.frontMindestLeute && !(merkmale.includes('mauern') && h.mauerAuf > 0)) dazu(45, 'tipp', 'planer.grund.zwei-fronten-frei', { zahl: prozent(G.zweiFronten) });
   if (merkmale.includes('mauern')) {
     const auf = Math.max(v?.mauerAuf || 0, h?.mauerAuf || 0);
     if (auf >= 0.999) dazu(55, 'gut', 'planer.grund.rammbock');

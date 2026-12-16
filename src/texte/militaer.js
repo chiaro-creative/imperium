@@ -50,7 +50,7 @@ export const TEXTE_MILITAER = {
   'ereignis.katapult-turm': 'Ein Stein vom Katapult trifft den Turm.',
 
   /* ---------- Bericht ---------- */
-  'bericht.feindlich': 'Die {volk} sind dir jetzt feindlich gesinnt.',
+  'bericht.feindlich': 'Die {volk} sind dir feindlich gesinnt.',
   'bericht.gruppe': '{gruppe} ({seite}): gefallen {zahl}',
   'meldung.spaeher-los': 'Ein Späher ist zu den {volk} unterwegs.',
   'meldung.spaeher-zurueck': 'Der Späher ist zurück. Die {volk} sind sechs Tage lang erkundet.'
