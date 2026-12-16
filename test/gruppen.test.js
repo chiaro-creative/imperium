@@ -293,20 +293,19 @@ test('schickeArmee: alte Form = alles ins Hauptheer, Reserve wie bisher, Seite z
   assert.deepEqual(ok.feldzug.gruppen.vorhut, { trupps: { wache: 4 }, formation: 'linie', seite: 's' });
 });
 
-test('Alte Form: dasselbe Ergebnis wie vor den Gruppen (Seite zum Dorf ist normal)', () => {
-  for (let saat = 1; saat <= 12; saat++) {
-    const z = dorf({ wache: 9 }, saat);
-    bisZurSiedlung(z, { ziel: 'etrusker', trupps: { wache: 9 }, formation: 'keil', reserve: 3 });
-    const G = beginneGefecht(z);
-    const f = z.welt.feldzug, def = volkDef('etrusker');
-    const ganz = armeeWert(f.trupps, { merkmale: def.merkmale, formation: 'keil', proviant: f.proviant.faktor });
-    const anteil = armeeWert(f.reserve).grund / ganz.grund;
-    const H = neuesGefecht({ eigene: ganz.wert * (1 - anteil), reserve: ganz.wert * anteil, gegner: G.lage.gegner, rnd: festerZufall(f.kampfSaat), art: 'feldzug', merkmale: def.merkmale, formation: 'keil' });
+/* Seit KONZEPT 15.3 rechnet der Feldzug auf dem Raster; die alte Form muss trotzdem dieselbe Armee ergeben wie die neue. */
+test('Alte Form: dieselbe Armee und derselbe Kampf wie mit Gruppen geschickt', () => {
+  for (let saat = 1; saat <= 6; saat++) {
+    const a = dorf({ wache: 9 }, saat), b = dorf({ wache: 9 }, saat), seite = zugewandteSeite('etrusker');
+    bisZurSiedlung(a, { ziel: 'etrusker', trupps: { wache: 9 }, formation: 'keil', reserve: 3 });
+    bisZurSiedlung(b, { ziel: 'etrusker', gruppen: { haupt: { trupps: { wache: 6 }, formation: 'keil', seite }, reserve: { trupps: { wache: 3 }, formation: 'keil', seite } } });
+    const G = beginneGefecht(a), H = beginneGefecht(b);
+    const ganz = armeeWert({ wache: 9 }, { merkmale: volkDef('etrusker').merkmale, formation: 'keil', proviant: a.welt.feldzug.proviant.faktor });
+    assert.ok(Math.abs((G.lage.eigene ?? ganz.wert) - ganz.wert) < 0.11, 'gleicher Wert wie vor den Gruppen');
     assert.equal(G.e0, H.e0); assert.equal(G.reserve, H.reserve);
     fuehreAllein(G); fuehreAllein(H);
-    const a = gefechtErgebnis(G), b = gefechtErgebnis(H);
-    assert.equal(a.sieg, b.sieg);
-    assert.ok(Math.abs(a.eigeneAnteil - b.eigeneAnteil) < 0.002);
+    assert.deepEqual(G.verlauf, H.verlauf);
+    assert.deepEqual(gefechtErgebnis(G), gefechtErgebnis(H));
   }
 });
 

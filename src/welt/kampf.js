@@ -24,6 +24,7 @@
 
 import { WELT, MERKMALE, FORMATIONEN } from '../daten/welt.js';
 import { EINHEITEN, leuteJe } from '../daten/einheiten.js';
+import { stadtRunde, stadtRueckzug, haeuserZu } from './stadtgefecht.js';
 
 /** Die drei Gruppen eines Angriffs und die vier Seiten einer Siedlung. */
 export const GRUPPEN = ['vorhut', 'haupt', 'reserve'];
@@ -179,7 +180,7 @@ export function siedlungsWert(staerke, merkmale) {
 }
 
 /* Ereignis-Codes für die Runden – je nach Lage. Texte in welt/texte-welt.js (TEXTE_WELT.ereignis). */
-function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring = false, mauerStuecke = -1, zweiFronten = false, rammbock = false, katapult = false }) {
+export function rundenCodes({ art, merkmale = [], formation = 'linie', tuerme = 0, ring = false, mauerStuecke = -1, zweiFronten = false, rammbock = false, katapult = false }) {
   const c = [];
   const hat = m => merkmale.includes(m);
   if (art === 'ueberfall') {
@@ -349,6 +350,7 @@ function schliesse(G) {
 /** Spielt die nächste Runde. → der neue Schritt des Verlaufs { eigene, gegner, ereignis } oder null, wenn der Kampf vorbei ist. */
 export function gefechtRunde(G) {
   if (G.fertig) return null;
+  if (G.stadt) return stadtRunde(G);                             // Kampf auf dem Raster (KONZEPT 15.3)
   const K = WELT.kampf, F = WELT.feldzug;
   if (G.reserveStand === 'wartet' && (G.eigeneBricht || (!G.endeFaellig && G.runde === Math.min(F.reserveSelbstNach, G.rundenMax - 1)))) {
     G.reserveStand = 'unterwegs'; G.reserveSelbst = true;        // niemand hat sie gerufen: sie kommt von selbst
@@ -406,6 +408,7 @@ export function sendeReserve(G) {
 /** Rückzug (einmal, beendet den Kampf). anteil = wie weit die laufende Runde gespielt ist (1 = ganz). */
 export function zieheZurueck(G, anteil = 1) {
   if (G.fertig) return false;
+  if (G.stadt) { stadtRueckzug(G); return true; }
   const a = Math.max(0, Math.min(1, anteil));
   if (G.runde > 0 && a < 1) {
     G.e = G.vor.e + (G.e - G.vor.e) * a;
@@ -440,6 +443,7 @@ export function rufeMiliz(G, wert, leute = 0) {
 /** „In die Häuser“ (beendet den Kampf). anteil wie bei zieheZurueck. */
 export function inDieHaeuser(G, anteil = 1) {
   if (!G || G.fertig) return false;
+  if (G.stadt) { haeuserZu(G); return true; }
   G.haeuser = true;
   return zieheZurueck(G, anteil);
 }

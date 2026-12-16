@@ -44,17 +44,18 @@ export const WELT = {
     reichAb: 200,              // … und das Dorf reich wirkt: so viele Waren liegen insgesamt im Lager
     streuung: 0.1,             // Angriffsstärke ± so viel Zufall
     /* Niederlage */
-    pluenderGrund: 0.08,       // so viel jeder Ware wird geplündert …
-    pluenderLager: 0.12,       // … mehr, wenn ein Lager (oder das Forum) beschädigt wurde …
-    pluenderKlar: 0.05,        // … mehr bei klarer Niederlage …
+    pluenderNichts: 0.03,      // so viel jeder Ware geht verloren, wenn sie kein einziges Gebäude erreichen …
+    pluenderGrund: 0.06,       // … so viel, wenn sie etwas erreichen …
+    pluenderLager: 0.2,        // … dazu dieser Anteil × (erreichte Lager ÷ alle Lager) …
+    pluenderKlar: 0.05,        // … und so viel, wenn das Forum fällt …
     pluenderHoechstens: 0.25,  // … aber nie mehr als 25 %
     schutzGrund: 10,           // diese Menge jeder Ware ist immer sicher …
     schutzJeLager: 15,         // … dazu so viel je unbeschädigtem Lagergebäude
     schadenTakte: 2400,        // beschädigte Gebäude stehen so lange still (1 Spieltag), dann sind sie repariert
-    getroffenGrund: 1,         // so viele Gebäude trifft es mindestens …
-    getroffenJeUnterlegen: 8,  // … plus so viele × (1 − Verhältnis) …
-    getroffenHoechstens: 8,    // … höchstens so viele
-    klarUnter: 0.5,            // Verhältnis Verteidigung/Angriff darunter = klare Niederlage: auch Innenliegendes trifft es
+    schadenSieg: 1200,         // … nach einem abgewehrten Überfall nur so lange
+    getroffenHoechstens: 5,    // mehr Gebäude zünden sie nicht an, egal wie stark sie sind
+    verlustSieg: 0.3,          // von der verlorenen Kraft der Soldaten fällt dieser Anteil wirklich (Rest: verwundet) …
+    verlustNiederlage: 0.42,   // … bei einer Niederlage (im Kampf bis zum letzten Mann)
     sicherheitSieg: 10,        // Bedürfnis Sicherheit springt nach einem Sieg so viel nach oben …
     sicherheitNiederlage: -20, // … nach einer Niederlage so viel nach unten (erholt sich dann langsam)
     angreiferSchwaechung: 0.85, // Stärke des Angreifers nach einem Sieg des Dorfes (× Faktor)
@@ -92,10 +93,6 @@ export const WELT = {
     verstaerktRingFaktor: 2,
     falle: 0.3,                // je Stück Fallen (ab Forum 4) …
     fallenHoechstens: 6,       // … höchstens so viel; eine Balliste zählt wie zwei Türme (daten/gebaeude.js: turm)
-    turmSchutz: 5,             // Gebäude bis zu so vielen Kacheln um einen Wachturm gelten als geschützt …
-    turmSchutzWert: 6,         // … und rücken in der Reihenfolge der Treffer so weit nach innen
-    kaserneSchutz: 4,          // dasselbe um die Kaserne
-    kaserneSchutzWert: 3,
     wenigWachenUnter: 3        // Tipp 'wenig-wachen' bei weniger Soldaten
   },
 
@@ -124,7 +121,6 @@ export const WELT = {
     reserveSelbstNach: 2,      // wird sie nie gerufen, greift sie nach so vielen Runden von selbst ein (oder wenn die Front bricht).
                                // Gemessen (4000 Läufe, gleiche Stärke, Reserve ein Drittel): ohne Reserve 50 %, gerufen nach
                                // Runde 1 63 %, nach Runde 2 62 %, nie gerufen 62 % (doku/militaer.md)
-    reserveAllein: 1,          // ohne Zuschauer ruft die Armee die Reserve nach so vielen Runden selbst
     verlustRueckzug: 0.4,      // Anteil der Kampfverluste, der bei einem geordneten Rückzug stirbt (Niederlage: verlustNiederlage)
     chanceGut: 0.95,           // eigene ≥ obere Grenze × chanceGut → 'gut' …
     chanceSchlecht: 1.0        // … eigene < untere Grenze × chanceSchlecht → 'schlecht', sonst 'offen'
@@ -154,6 +150,81 @@ export const WELT = {
     rundenStreuung: 0.15,      // ± Zufall je Runde
     glueck: 0.15,              // ± Tagesform je Seite (einmal je Kampf): so bleibt ein knapper Kampf offen
     abbruchUnter: 0.3          // fällt eine Seite unter diesen Anteil ihrer Anfangsstärke, ist der Kampf vorbei
+  },
+
+  /* ---------- Kampf auf dem Raster (KONZEPT 15.3, welt/stadtkampf.js; Regeln in Klartext: doku/kampf-15.md) ----------
+     Orte in Kacheln, Zeiten in Sekunden des Kampfs. Kraft = dieselben Punkte wie oben. */
+  stadt: {
+    runden: 7,                 // ein Kampf dauert höchstens so viele Runden zu 10 Sekunden, dann ziehen die Angreifer ab
+    tempo: 1.35,               // ein Trupp geht so viele Kacheln je Sekunde
+    hieb: 0.065,               // im Nahkampf nimmt ein Trupp dem Gegner je Sekunde so viel × seine eigene Kraft
+    fernHieb: 0.55,            // Schützen treffen aus der Ferne mit diesem Anteil …
+    wurf: 1.9,                 // … Verteidiger werfen so weit über die Mauer …
+    wurfHieb: 0.5,             // … mit diesem Anteil
+    nah: 1.35,                 // so nah muss ein Trupp zum Schlagen heran …
+    greif: 0.9,                // … und so nah an ein Gebäude
+    sicht: 2.4,                // Angreifer lassen sich auf Feinde ein, die so nah sind …
+    amWeg: 1.6,                // … und auf Gebäude, die höchstens so weit neben ihrem Weg stehen
+    nurForum: 4,               // näher als so viele Kacheln am Forum plündern sie nichts mehr: sie wollen das Forum
+    hoechstensAmHaus: 3,       // so viele Trupps plündern zugleich ein Gebäude, die anderen gehen weiter
+    platz: 4,                  // so viele Trupps haben auf einer Kachel Platz …
+    brescheplatz: 2,           // … in einer Bresche nur so viele
+    wachLeine: 5,              // bevor Alarm ist, laufen Wachen nur so weit von ihrem Posten weg
+    faelltUnter: 0.12,         // ein Trupp fällt, wenn ihm weniger als dieser Teil seiner Kraft bleibt
+    /* Bauten */
+    bauHieb: 1,                // je Punkt Kraft und Sekunde verliert ein Bau so viele Haltepunkte
+    anteilAmBau: 0.35,         // Wegsuche: mit diesem Teil der Truppe rechnen die Angreifer beim Einreißen
+    umweg: 6,                  // Wegsuche: durch ein Haus geht niemand gern (so viele Kacheln Umweg lieber)
+    halt: { palisade: 26, tor: 22, steinmauer: 60, verstaerkt: 95, wachturm: 34, balliste: 46, haus: 9, feld: 6, lager: 20, forum: 90 },
+    grabenTempo: 0.3,          // im Graben geht man so viel langsamer …
+    grabenHieb: 0.6,           // … schlägt schwächer zu …
+    grabenWunde: 1.4,          // … und wird stärker getroffen
+    brescheHieb: 0.75,         // in einer Bresche (gefallenes Tor, gefallene Mauer) schlägt ein Angreifer so viel schwächer zu …
+    brescheWunde: 1.25,        // … und wird so viel stärker getroffen
+    grabenKosten: 4,           // Wegsuche: so viele Kacheln Umweg ist ein Graben wert
+    falleSchaden: 0.9,         // eine Falle trifft den ersten Trupp, der darauf tritt, mit so viel Kraft (einmal je Kampf)
+    turmHieb: 0.045,           // ein Turm trifft je Sekunde mit so viel × seine Punkte (verteidigung.turm) …
+    turmWeit: 5.5,             // … so weit (Kacheln von seiner Mitte) …
+    ballisteWeit: 8,           // … eine Balliste weiter
+    /* Was die Einheiten besonders können (Kraft aus daten/einheiten.js) */
+    einheiten: {
+      bogenschuetze: { fern: 5, hieb: 0.9 }, schuetze: { fern: 5, hieb: 0.9 }, speertraeger: {}, legionaer: { pfeil: 0.9, bau: 1.1 },
+      reiter: { tempo: 1.6, bau: 0.6 }, streitwagen: { tempo: 1.5, bau: 0.6 }, elefant: { tempo: 0.8, bau: 2 },
+      rammbock: { tempo: 0.75, bau: 5, pfeil: 0.6, hieb: 0.4 }, katapult: { tempo: 0.7, bau: 3, bauFern: 7, hieb: 0.4 }
+    },
+    /* Was die Formationen unterwegs ausmachen (gegen Merkmale: FORMATIONEN unten) */
+    formationen: {
+      linie: {}, keil: { pfeil: 1.15, bau: 1.4 }, schildkroete: { pfeil: 0.7, tempo: 0.7, hieb: 0.78 }, zange: {}, aufgeloest: { pfeil: 0.8, tempo: 1.1, hieb: 0.8 }
+    },
+    /* Sturm auf eine fremde Stadt */
+    reserveFrisch: 0.35,       // je Runde, die sie wartet, ist die Reserve so viel stärker, sobald sie eingreift …
+    reserveFrischHoechstens: 0.7,   // … höchstens so viel
+    truppsArmee: 20,           // die ganze Armee läuft in höchstens etwa so vielen Trupps
+    mass: 20,                  // die Haltepunkte der Stadt gelten für einen Gegner dieser Stärke; stärkere bauen fester
+    sitzHalt: 1,               // der Sitz des Anführers hält so viel wie ein Forum × diesen Wert
+    seitenHalt: { schwach: 0.8, normal: 1, stark: 1 },     // Mauer und Tor je Seite …
+    seitenWachen: { schwach: 0.9, normal: 1, stark: 1 },   // … und wie viele Wachen dort stehen
+    leibwache: 0.3,            // dieser Teil der Krieger steht am Sitz
+    stadtTurm: 0.42,           // Türme einer fremden Stadt schießen so stark wie ein Wachturm × diesen Wert
+    besatzung: 24,             // so viele Trupps verteidigen die Stadt
+    leibwacheLeine: 9,         // die Leibwache bleibt so nah am Sitz des Anführers
+    alarm: 9,                  // Sekunden, bis die Wachen der anderen Seiten herbeilaufen …
+    alarmZwei: 26,             // … bei zwei Fronten wissen sie lange nicht, wohin
+    zweiFrontenHieb: 0.6,      // … alle in der Stadt (auch die Türme) schlagen so viel schwächer zu …
+    zweiFrontenBau: 1.8,       // … und Tore und Mauern fallen so viel schneller, weil weniger Leute dahinter stehen
+    /* Überfall auf das Dorf */
+    kraftJeTrupp: 1.6,         // ein Trupp der Angreifer hat etwa so viel Kraft (höchstens truppsHoechstens Trupps)
+    truppsHoechstens: 26,
+    dorfMauer: 2.6,            // deine eigenen Mauern und Tore halten so viel mehr aus als oben steht …
+    torAnteil: 0.85,           // … ein Tor hält diesen Teil der Mauer daneben (mindestens „tor“) …
+    dorfWurf: 0.7,             // … von der eigenen Mauer wird kräftiger geworfen (statt wurfHieb) …
+    dorfWurfWeit: 3.4,         // … und weiter (statt wurf) …
+    dorfDeckung: 0.4,          // … und wer dahinter steht, den treffen Pfeile nur noch so stark
+    dorfHieb: 1.2,             // wer sein Zuhause verteidigt, schlägt so viel kräftiger zu
+    milizLeine: 13,             // die Bürger laufen vom Forum höchstens so weit weg (bei „Alle an die Mauer“ überallhin)
+    fliehtUnter: 0.3,          // bleibt den Angreifern weniger als dieser Teil ihrer Kraft, fliehen sie
+    pluenderZeit: 10,          // ist niemand mehr da, der sich wehrt, plündern sie noch so viele Sekunden
+    haeuserZeit: 12            // „In die Häuser“: so lange nehmen sie draußen mit, was sie erreichen
   },
 
   /* ---------- Tribut und Loyalität (KONZEPT 5.3) ---------- */

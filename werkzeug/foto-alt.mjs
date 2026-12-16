@@ -17,7 +17,7 @@ const [pfad, aus, breite = '390', hoehe = '844', dpr = '2', warte = '3000'] = pr
 if (!pfad || !aus) { console.error('Aufruf: node werkzeug/foto.mjs "<pfad>" <ausgabe.png> [breite] [hoehe] [dpr] [warteMs]'); process.exit(2); }
 const url = /^https?:/.test(pfad) ? pfad : 'http://localhost:8126/' + pfad.replace(/^\//, '');
 const profil = mkdtempSync(join(tmpdir(), 'imperium-edge-'));
-const gemeinsam = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+const gemeinsam = ['--headless=new', '--mute-audio', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
   '--hide-scrollbars', '--user-data-dir=' + profil, '--window-size=' + breite + ',' + hoehe,
   '--force-device-scale-factor=' + dpr, '--virtual-time-budget=' + warte, '--run-all-compositor-stages-before-draw'];
 try {
