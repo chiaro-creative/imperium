@@ -11,7 +11,7 @@ import { bus } from '../src/kern/bus.js';
 import { WELT } from '../src/daten/welt.js';
 import { betriebZustand } from '../src/dorf/produktion.js';
 import { soldaten } from '../src/dorf/militaer.js';
-import { taktWelt, ueberfallInfo, verteidigungInfo, getroffeneGebaeude, berichte } from '../src/welt/welt.js';
+import { taktWelt, ueberfallInfo, verteidigungInfo, berichte } from '../src/welt/welt.js';
 
 const T = TAKTE_PRO_TAG, U = WELT.ueberfall;
 
@@ -86,7 +86,7 @@ test('Erster Überfall: Etrusker aus Norden, am 1. Wintertag, Vorwarnung genau 1
   const b = vorbei[0].daten.bericht;
   assert.equal(b.art, 'ueberfall');
   assert.equal(b.volk, 'etrusker');
-  assert.ok(b.verlauf.length >= 4 && b.verlauf.length <= 8);
+  assert.ok(b.verlauf.length >= 3 && b.verlauf.length <= 9);        // Anfang, Runden zu 10 Sekunden (höchstens 7), Ende
 });
 
 test('Erster Überfall fällt aus, wenn die Etrusker schon Tribut zahlen', () => {
@@ -189,54 +189,72 @@ test('Niederlage: höchstens 25 % geplündert, Grundmenge geschützt, Gebäude n
   assert.ok(z.zufriedenheit.sicherheit < 50, 'Sicherheit sinkt nach der Niederlage');
 });
 
+/* Seit KONZEPT 15.3 trifft es, was die Angreifer auf dem Raster erreichen (vorher: eine Reihenfolge von außen nach innen). */
+function treffer(bau, richtung, staerke, saat = 1) {
+  const z = vorDemWinter(saat), g = bau(z);
+  geaendert(z);
+  z.welt.erster.stand = 'vorbei';
+  z.welt.ueberfall = { von: 'gallier', richtung, ankunft: z.zeit.takt + 2, staerke, erster: false };
+  bis(z, z.zeit.takt + 2);
+  const b = berichte(z)[0];
+  return { b, hat: name => b.beschaedigt.includes(g[name].id), typen: b.beschaedigt.map(id => z.gebaeude.find(x => x.id === id).typ) };
+}
+
 test('Anordnung: außen liegende Gebäude trifft es vor innen liegenden – „Lager nach innen, Felder nach außen“', () => {
-  const z = vorDemWinter();
-  ring(z, 18, 33);
-  const aussen = erzeugeGebaeude(z, 'weizenfeld', 22, 13);        // nördlich des Rings
-  const aussen2 = erzeugeGebaeude(z, 'holzfaeller', 28, 14);
-  const lager = z.gebaeude.find(g => g.typ === 'lager');          // Startlager (20,29) liegt im Ring
-  const innenNord = erzeugeGebaeude(z, 'muehle', 22, 20);           // im Ring, aber im Norden
-  /* knappe Niederlage: nur außerhalb des Rings */
-  const knapp = getroffeneGebaeude(z, 'norden', 0.7);
-  assert.ok(knapp.length >= 2);
-  assert.ok(knapp.includes(aussen) && knapp.includes(aussen2));
-  assert.ok(!knapp.includes(lager) && !knapp.includes(innenNord));
-  assert.ok(!knapp.some(g => g.typ === 'forum' || g.typ === 'palisade'), 'Forum und Mauern bleiben');
-  /* klare Niederlage: auch innen – aber erst nach allem, was außen liegt, das Forum zuletzt */
-  const klar = getroffeneGebaeude(z, 'norden', 0.1);
-  assert.equal(klar.length, U.getroffenHoechstens);
-  assert.deepEqual(klar.slice(0, 2).map(g => g.id).sort(), [aussen.id, aussen2.id].sort());
-  assert.ok(klar.indexOf(innenNord) > 1);
-  /* ohne Ring zählt die abgewandte Hälfte als innen: Lager im Süden bleibt bei knapper Niederlage */
-  const z2 = vorDemWinter();
-  const feld = erzeugeGebaeude(z2, 'weizenfeld', 22, 17);
-  const lager2 = z2.gebaeude.find(g => g.typ === 'lager');
-  const knapp2 = getroffeneGebaeude(z2, 'norden', 0.8);
-  assert.ok(knapp2.includes(feld));
-  assert.ok(!knapp2.includes(lager2));
-  /* dasselbe Lager trifft es, wenn die Angreifer von Süden kommen */
-  assert.ok(getroffeneGebaeude(z2, 'sueden', 0.8).includes(lager2));
-  /* ein Wachturm schützt, was bei ihm steht */
-  const z3 = vorDemWinter();
-  const a = erzeugeGebaeude(z3, 'saegewerk', 20, 17), b = erzeugeGebaeude(z3, 'baeckerei', 30, 17);
-  erzeugeGebaeude(z3, 'wachturm', 33, 16);
-  const t = getroffeneGebaeude(z3, 'norden', 0.95);          // trifft genau eins
-  assert.equal(t.length, 1);
-  assert.equal(t[0], a, 'das ungeschützte trifft es, nicht das am Turm');
-  assert.ok(!t.includes(b));
+  for (let saat = 1; saat <= 6; saat++) {
+    const mitRing = z => {
+      ring(z, 18, 33);
+      for (let i = 0; i < 3; i++) soldat(z);
+      return { aussen: erzeugeGebaeude(z, 'weizenfeld', 22, 13), aussen2: erzeugeGebaeude(z, 'holzfaeller', 27, 14),     // nördlich des Rings
+        lager: z.gebaeude.find(g => g.typ === 'lager'), innen: erzeugeGebaeude(z, 'muehle', 21, 20) };
+    };
+    /* der Ring hält: nur draußen brennt etwas */
+    const knapp = treffer(mitRing, 'norden', 14, saat);
+    assert.equal(knapp.b.sieg, true);
+    assert.ok(knapp.hat('aussen') || knapp.hat('aussen2'), 'Saat ' + saat);
+    assert.ok(!knapp.hat('lager') && !knapp.hat('innen'));
+    assert.ok(!knapp.typen.includes('forum') && !knapp.typen.includes('palisade'), 'Forum und Mauern bleiben');
+    /* klare Niederlage: draußen trifft es alles am Weg, das Lager im Süden (Startlager) nicht */
+    const klar = treffer(mitRing, 'norden', 60, saat);
+    assert.equal(klar.b.sieg, false);
+    assert.ok(klar.hat('aussen') && klar.hat('aussen2'));
+    assert.ok(!klar.hat('lager'));
+    /* ohne Ring: Das Feld im Norden trifft es, das Lager im Süden bleibt – und umgekehrt, wenn sie von Süden kommen */
+    const ohne = z => {
+      const lager = z.gebaeude.find(g => g.typ === 'lager');
+      lager.x = 23; lager.y = 33;
+      return { feld: erzeugeGebaeude(z, 'weizenfeld', 22, 14), lager };
+    };
+    const nord = treffer(ohne, 'norden', 14, saat), sued = treffer(ohne, 'sueden', 14, saat);
+    assert.ok(nord.hat('feld') && !nord.hat('lager'), 'aus Norden, Saat ' + saat);
+    assert.ok(sued.hat('lager') && !sued.hat('feld'), 'aus Süden, Saat ' + saat);
+  }
+});
+
+test('Ein Wachturm schützt, was bei ihm steht', () => {
+  let mit = 0, ohne = 0;
+  for (let saat = 1; saat <= 10; saat++) for (const turm of [true, false]) {
+    const t = treffer(z => {
+      for (let i = 0; i < 3; i++) soldat(z);
+      if (turm) erzeugeGebaeude(z, 'wachturm', 28, 14);
+      return { haus: erzeugeGebaeude(z, 'haus', 22, 14) };
+    }, 'norden', 14, saat);
+    if (t.hat('haus')) turm ? mit++ : ohne++;
+  }
+  assert.ok(mit < ohne, 'mit Turm ' + mit + ' von 10 getroffen, ohne ' + ohne);
 });
 
 test('Lager innen schützt: weniger geplündert, wenn kein Lager getroffen wird', () => {
   /* gleicher Überfall, einmal mit Lager im Norden (außen), einmal im Süden (innen) */
-  const ergebnis = lagerY => {
+  const ergebnis = (lagerX, lagerY) => {
     const z = vorDemWinter(5);
     const l = z.gebaeude.find(g => g.typ === 'lager');
-    l.y = lagerY;
+    l.x = lagerX; l.y = lagerY;                  // außen: am Weg vom Nordrand zum Forum
     geaendert(z);
     soldat(z);                                   // knappe, keine klare Niederlage
     return ersterUeberfall(z);
   };
-  const aussen = ergebnis(17), innen = ergebnis(29);
+  const aussen = ergebnis(23, 16), innen = ergebnis(20, 29);
   assert.equal(aussen.sieg, false); assert.equal(innen.sieg, false);
   assert.ok(aussen.pluenderAnteil > innen.pluenderAnteil, 'mit beschädigtem Lager wird mehr geplündert');
   assert.ok((aussen.gepluendert.holz || 0) > (innen.gepluendert.holz || 0));

@@ -1,4 +1,4 @@
-/* Kampfbild (KONZEPT 13.5): Siedlung in der Mitte, Gruppen an ihren Seiten, Verluste je Gruppe, Völker-Looks.
+/* Kampfbild (KONZEPT 13.5 und 15.3): die Stadt auf dem Raster, Gruppen an ihren Seiten, Verluste je Gruppe, Völker-Looks.
    Läuft ohne Browser: eine Leinwand-Attrappe ersetzt document.createElement('canvas'). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,6 +30,11 @@ const { KREISE, VOLK_LOOK, lookVon, kreisBau, KREIS_BAU_ARTEN } = await import('
 const { feindRasterText, halbeBreite } = await import('../src/grafik/kampffiguren.js');
 const ks = await import('../src/grafik/kampfszene.js');
 const { neuerZustand } = await import('../src/kern/zustand.js');
+const { festerZufall } = await import('../src/kern/zufall.js');
+const { stadtVon } = await import('../src/welt/stadt.js');
+const { neuerSturm, stadtSchritt, stadtZuEnde } = await import('../src/welt/stadtgefecht.js');
+const { wegZumSitz, sektorVon } = await import('../src/welt/stadtkampf.js');
+const { sendeReserve, zieheZurueck } = await import('../src/welt/kampf.js');
 const { text } = await import('../src/texte.js');
 
 const SEITEN = ['n', 'o', 's', 'w'];
@@ -63,121 +68,149 @@ test('Feinde tragen die Kleidfarbe ihres Volks; Sonderfiguren haben eine Breite'
   for (const art of ['reiter', 'streitwagen', 'elefant', 'rammbock', 'katapult']) assert.ok(halbeBreite(art) >= 9, art);
 });
 
-test('Figuren je Gruppe: im Verhältnis, höchstens 30 zu Fuß, Belagerung höchstens 2', () => {
-  const g = {
-    vorhut: { trupps: { wache: 20 } }, haupt: { trupps: { wache: 30, bogenschuetze: 10, rammbock: 3, katapult: 1 } }, reserve: { trupps: { wache: 2 } }
-  };
-  const f = ks.figurenJeGruppe(g);
-  const fuss = f.vorhut.wache + f.haupt.wache + f.haupt.bogenschuetze + f.reserve.wache;
-  assert.ok(fuss <= 31, 'zu viele: ' + fuss);
-  assert.equal(f.haupt.rammbock, 2);
-  assert.equal(f.haupt.katapult, 1);
-  assert.ok(f.reserve.wache >= 1);
-  assert.ok(f.haupt.wache > f.vorhut.wache);
+/* Ein Sturm auf dem Raster, so wie welt.js ihn baut. gruppen = { name: { trupps, formation, seite, wert } } */
+function sturm({ volk = 'gallier', merkmale = ['mauern'], gegner = 30, seiten = {}, gruppen, saat = 5, zweiFronten = false } = {}) {
+  const G = neuerSturm({ rnd: festerZufall(saat), stadt: stadtVon({ saat: 3, volk, merkmale, seiten }), gegner, merkmale, zweiFronten, gruppen });
+  G.lage = { volk, name: volk, merkmale, gegner, gruppen };
+  return G;
+}
+const DREI = () => ({
+  vorhut: { trupps: { wache: 4 }, formation: 'keil', seite: 'n', wert: 8 },
+  haupt: { trupps: { wache: 6, bogenschuetze: 2, rammbock: 1 }, formation: 'linie', seite: 'w', wert: 22 },
+  reserve: { trupps: { wache: 3 }, formation: 'linie', seite: 'w', wert: 6 }
+});
+/* Rechnung und Bild zusammen weiter, wie ui/kampfschirm.js es tut */
+function weiter(G, S, sekunden) {
+  for (let t = 0; t < sekunden; t += 0.2) {
+    const geht = stadtSchritt(G); ks.szeneTakt(S);
+    for (let i = 0; i < 4; i++) ks.szeneSchritt(S, 0.05, (i + 1) / 4);
+    if (!geht || G.fertig) return;
+  }
+}
+
+test('Figuren je Trupp: im Verhältnis zu den Leuten, höchstens drei, Belagerungsgerät eine', () => {
+  const G = sturm({ gruppen: { haupt: { trupps: { wache: 60, bogenschuetze: 20, rammbock: 2, katapult: 1 }, formation: 'linie', seite: 'w', wert: 200 } } });
+  const S = ks.neueSzene(neuerZustand(3), G), je = id => S.figuren.filter(f => f.einheit === id).length;
+  assert.equal(je('rammbock'), 2);
+  assert.equal(je('katapult'), 1);
+  assert.ok(je('wache') > je('bogenschuetze') * 2, 'im Verhältnis');
+  const fuss = je('wache') + je('bogenschuetze');
+  assert.ok(fuss >= 30 && fuss <= 75, 'nicht zu viele: ' + fuss);
+  for (const [, liste] of S.jeTrupp) assert.ok(liste.length <= 3);
+  /* eine kleine Armee: jeder Mann eine Figur */
+  const K = ks.neueSzene(neuerZustand(3), sturm({ gruppen: DREI() }));
+  assert.equal(K.figuren.filter(f => f.gruppe === 'haupt' && f.einheit === 'wache').length, 6);
 });
 
 test('Verteidiger nach Merkmalen: Elefanten wenige, Streitwagen, Reiter, Phalanx, mehr Schützen bei Bogen', () => {
-  const p = (merkmale, gegner = 40) => ks.verteidigerPlan({ merkmale, gegner }, ['w'], { w: 1 }).w;
-  const ele = p(['elefanten']);
-  const n = ele.besondere.filter(b => b === 'elefant').length;
-  assert.ok(n >= 1 && n <= 2);
-  assert.ok(p(['streitwagen']).besondere.includes('streitwagen'));
-  assert.ok(p(['reiter']).besondere.includes('reiter'));
-  assert.equal(p(['phalanx']).fuss, 'phalanx');
-  assert.ok(p(['bogen']).schuetzen > p([]).schuetzen);
-  /* zwei Fronten: die Stärke wird nach Gewicht geteilt */
-  const zwei = ks.verteidigerPlan({ merkmale: [], gegner: 40 }, ['n', 'w'], { n: 1, w: 3 });
-  const summe = f => zwei[f].nah + zwei[f].schuetzen + zwei[f].besondere.length;
-  assert.ok(summe('w') > summe('n'));
-});
-
-test('Front-Raster: jede Seite führt von draußen auf ihr Tor zu', () => {
-  const mitte = ks.SZENE.mitte * 32 + 16;
-  for (const f of SEITEN) {
-    const nah = ks.welt(f, 9 * 32 - 16, 5 * 32 + 21), weit = ks.welt(f, 9 * 32 - 6 * 32, 5 * 32 + 21);
-    const d = p => Math.hypot(p[0] - mitte, p[1] - mitte);
-    assert.ok(d(weit) > d(nah) + 5 * 32, f + ': weiter draußen ist weiter weg');
-  }
-  assert.ok(ks.welt('n', 0, 5 * 32 + 21)[1] < mitte);
-  assert.ok(ks.welt('s', 0, 5 * 32 + 21)[1] > mitte);
-  assert.ok(ks.welt('w', 0, 5 * 32 + 21)[0] < mitte);
-  assert.ok(ks.welt('o', 0, 5 * 32 + 21)[0] > mitte);
-});
-
-test('Alte Form (Heer + Reserve) steht an der zugewandten Seite', () => {
-  const g = ks.gruppenAusLage({ vorhut: { wache: 5 }, reserve: { wache: 2 }, formation: 'keil', zugewandt: 's' });
-  assert.deepEqual(Object.keys(g), ['haupt', 'reserve']);
-  assert.equal(g.haupt.seite, 's');
-  assert.equal(g.reserve.seite, 's');
-});
-
-function szeneMitGruppen() {
-  const lage = {
-    volk: 'gallier', merkmale: ['mauern'], gegner: 30, zugewandt: 'w',
-    gruppen: {
-      vorhut: { trupps: { wache: 4 }, formation: 'keil', seite: 'n' },
-      haupt: { trupps: { wache: 6, bogenschuetze: 2, rammbock: 1 }, formation: 'linie', seite: 'w' },
-      reserve: { trupps: { wache: 3 }, formation: 'linie', seite: 'w' }
-    }
+  const p = merkmale => {
+    const zahl = {}, S = ks.neueSzene(neuerZustand(3), sturm({ merkmale, gegner: 40, gruppen: DREI() }));
+    for (const f of S.figuren) if (f.u.seite === 'v') zahl[f.einheit] = (zahl[f.einheit] || 0) + 1;
+    return zahl;
   };
-  return ks.neueSzene(neuerZustand(3), lage, 5);
-}
+  const ele = p(['elefanten']).elefant;
+  assert.ok(ele >= 1 && ele <= 4, 'Elefanten: ' + ele);
+  assert.ok(p(['streitwagen']).streitwagen > 0);
+  assert.ok(p(['reiter']).reiter > 0);
+  assert.ok(p(['phalanx']).phalanx > 0 && !p([]).phalanx);
+  assert.ok(p(['bogen']).schuetze > p([]).schuetze);
+  /* an der starken Seite stehen mehr Wachen als an der schwachen */
+  const G = sturm({ gegner: 40, seiten: { n: 0.8, w: 1.2, o: 1, s: 1 }, gruppen: DREI() }), kraft = f => G.feld.trupps.filter(u => u.gruppe === f).reduce((s, u) => s + u.kraft, 0);
+  assert.ok(kraft('w') > kraft('n'));
+});
+
+test('Jede Seite führt von draußen auf ihre eigene Mauer zu', () => {
+  for (const f of SEITEN) {
+    const G = sturm({ gruppen: { haupt: { trupps: { wache: 8 }, formation: 'linie', seite: f, wert: 20 } } }), F = G.feld;
+    const mitte = F.sitz.x + 2, u = F.trupps.find(t => t.seite === 'a');
+    assert.equal(sektorVon(Math.floor(u.x), Math.floor(u.y)), f, f + ': sie stehen vor ihrer Seite');
+    const weg = wegZumSitz(F, u.x, u.y, f), wand = weg.find(k => k.bau);
+    assert.equal(sektorVon(wand.x, wand.y), f, f + ': sie treffen auf die Mauer dieser Seite');
+    assert.ok(Math.hypot(u.x - mitte, u.y - mitte) > Math.hypot(wand.x - mitte, wand.y - mitte) + 5, f + ': weiter draußen ist weiter weg');
+  }
+});
+
+test('Die Figuren stehen, wo die Rechnung sie hinstellt; das Bild ändert an ihr nichts', () => {
+  const A = sturm({ gruppen: DREI() }), B = sturm({ gruppen: DREI() }), S = ks.neueSzene(neuerZustand(3), A);
+  ks.szeneStart(S);
+  weiter(A, S, 8);
+  for (const f of S.figuren) if (f.stand === 'lebt') assert.ok(Math.hypot(f.x - f.u.x * 32, f.y - f.u.y * 32) < 40, 'höchstens gut eine Kachel daneben');
+  weiter(A, S, 200);
+  stadtZuEnde(B);
+  assert.deepEqual(A.verlauf, B.verlauf, 'mit und ohne Bild derselbe Kampf');
+});
 
 test('Szene mit drei Gruppen: zwei Fronten, Mauer aus Stein, vier Tore, Verteidiger an beiden', () => {
-  const S = szeneMitGruppen();
-  assert.deepEqual([...S.fronten].sort(), ['n', 'w']);
-  assert.ok(S.stein);
-  for (const f of SEITEN) assert.equal(S.tore[f].typ, 'tor');
-  const feinde = f => S.einheiten.filter(u => u.seite === 'g' && u.front === f).length;
-  assert.ok(feinde('n') > 0 && feinde('w') > 0);
-  assert.equal(S.einheiten.filter(u => u.gruppe === 'vorhut').every(u => u.front === 'n'), true);
-  assert.equal(S.einheiten.filter(u => u.gruppe === 'reserve').every(u => u.reserve), true);
-  assert.equal(S.gruppen.haupt.figuren, S.einheiten.filter(u => u.gruppe === 'haupt').length);
+  const G = sturm({ gruppen: DREI() }), S = ks.neueSzene(neuerZustand(3), G);
+  assert.equal(S.z.gebaeude.filter(g => g.typ === 'tor').length, 4);
+  assert.ok(S.z.gebaeude.filter(g => g.typ === 'steinmauer').length > 40);
+  for (const f of ['n', 'w']) assert.ok(S.figuren.some(q => q.u.seite === 'v' && sektorVon(Math.floor(q.u.x), Math.floor(q.u.y)) === f), 'Verteidiger im ' + f);
+  for (const q of S.figuren) if (q.gruppe === 'vorhut') assert.equal(sektorVon(Math.floor(q.u.x), Math.floor(q.u.y)), 'n');
+  /* die Reserve kommt erst, wenn man sie ruft */
+  assert.ok(!S.figuren.some(q => q.gruppe === 'reserve'));
+  ks.szeneStart(S);
+  assert.ok(sendeReserve(G));
+  weiter(G, S, 0.4);
+  assert.equal(S.figuren.filter(q => q.gruppe === 'reserve').length, 3);
 });
 
-test('Verluste je Gruppe: genau so viele Figuren fallen, wie das Soll sagt (Belagerung zuletzt)', () => {
-  const S = szeneMitGruppen();
+test('Verluste je Gruppe: genau so viele Figuren fallen, wie die Rechnung Trupps verliert', () => {
+  const G = sturm({ gegner: 60, gruppen: DREI() }), S = ks.neueSzene(neuerZustand(3), G);
   ks.szeneStart(S);
-  for (let i = 0; i < 200; i++) ks.szeneSchritt(S, 0.05);
-  const soll = { vorhut: 2, haupt: S.gruppen.haupt.figuren - 3, reserve: S.gruppen.reserve.figuren };
-  ks.szeneSoll(S, soll, 10);
-  for (let i = 0; i < 600; i++) ks.szeneSchritt(S, 0.05);
-  const stehen = n => S.einheiten.filter(u => u.gruppe === n && u.stand !== 'weg' && u.stand !== 'faellt').length;
-  assert.equal(stehen('vorhut'), 2);
-  assert.equal(stehen('haupt'), soll.haupt);
-  assert.equal(stehen('reserve'), soll.reserve);
-  assert.ok(S.einheiten.some(u => u.gruppe === 'haupt' && u.einheit === 'rammbock' && u.stand !== 'weg'), 'der Rammbock fällt zuletzt');
+  for (let i = 0; i < 40 && !G.fertig; i++) {
+    weiter(G, S, 1);
+    for (const f of S.figuren) if (f.u.kraft > 0 && f.n === 1) assert.equal(f.stand, 'lebt');
+  }
+  for (let i = 0; i < 20; i++) ks.szeneSchritt(S, 0.05);
   const st = ks.szeneStand(S);
-  assert.equal(st.gruppen.vorhut.stehen, 2);
+  for (const g of ['vorhut', 'haupt']) assert.equal(st.gruppen[g].stehen, G.feld.trupps.filter(u => u.gruppe === g && u.kraft > 0).length, g);
+  assert.ok(st.liegen > 0);
 });
 
-test('Ereignisse sagen, an welcher Seite sie spielen; Rammbock bricht das Tor', () => {
-  const S = szeneMitGruppen();
+test('Das Tor bricht: Es verschwindet, Trümmer bleiben, das Ereignis nennt den Ort', () => {
+  const g = DREI(); g.haupt.trupps = { wache: 6, rammbock: 2 };
+  const G = sturm({ gegner: 14, gruppen: g }), S = ks.neueSzene(neuerZustand(3), G), codes = [];
   ks.szeneStart(S);
-  assert.equal(ks.szeneEreignis(S, 'rammbock-tor'), 'w');
-  for (let i = 0; i < 400 && !S.offen.w; i++) ks.szeneSchritt(S, 0.05);
-  assert.ok(S.offen.w, 'das Tor im Westen ist offen');
-  assert.ok(S.marken.some(m => m.art === 'splitter'));
-  assert.equal(ks.szeneEreignis(S, 'vorhut-aufgerieben'), 'n');
-  assert.equal(ks.szeneEreignis(S, 'zwei-fronten'), null);
+  for (let i = 0; i < 200 && !G.fertig; i++) { stadtSchritt(G); codes.push(...ks.szeneTakt(S)); ks.szeneSchritt(S, 0.2); }
+  const tor = codes.find(e => e.code === 'tor-bricht' || e.code === 'mauer-bricht');
+  assert.ok(tor && tor.x > 0 && tor.y > 0);
+  assert.equal(S.truemmer.length, G.feld.breschen);
+  assert.ok(!S.z.gebaeude.some(b => b.x === Math.floor(tor.x) && b.y === Math.floor(tor.y)), 'das Stück ist weg');
+  assert.ok(codes.some(e => e.code === 'sitz-faellt'));
+  ks.szeneEnde(S, 'sieg');
+  assert.ok(S.fahne, 'Siegesfahne');
+  assert.ok(S.feuer.length > 0);
 });
 
-test('Kamera: Sprung zur Front, Ziehen verschiebt, nichts springt von selbst', () => {
-  const S = szeneMitGruppen();
-  ks.szeneSpringe(S, 'vorhut');
-  for (let i = 0; i < 100; i++) ks.szeneSchritt(S, 0.05);
+test('Rückzug: Die Figuren laufen den Weg zurück, den sie gekommen sind', () => {
+  const G = sturm({ gegner: 40, gruppen: DREI() }), S = ks.neueSzene(neuerZustand(3), G);
+  ks.szeneStart(S); weiter(G, S, 6);
+  zieheZurueck(G, 1); ks.szeneEnde(S, 'rueckzug');
+  ks.szeneVerwundete(S, 'a', { vorhut: 0, haupt: 0 });
+  for (let i = 0; i < 500; i++) ks.szeneSchritt(S, 0.05);
+  assert.equal(S.figuren.filter(f => f.u.seite === 'a' && f.stand !== 'weg').length, 0, 'alle sind fort');
+});
+
+test('Kamera: Sprung zur Front, Ziehen verschiebt, danach springt nichts von selbst; Übersicht und zurück', () => {
+  const G = sturm({ gruppen: DREI() }), S = ks.neueSzene(neuerZustand(3), G), ruhe = () => { for (let i = 0; i < 200; i++) ks.szeneSchritt(S, 0.05); };
+  ks.szeneStart(S);
+  ks.szeneSpringe(S, 'vorhut'); ruhe();
   const n = { x: S.kamera.x, y: S.kamera.y };
-  assert.ok(n.y < ks.SZENE.ring[0] * 32, 'die Vorhut-Front liegt im Norden');
-  ks.szeneZiehe(S, 40, 0);
-  for (let i = 0; i < 100; i++) ks.szeneSchritt(S, 0.05);
+  assert.ok(n.y < 16 * 32, 'die Vorhut-Front liegt im Norden');
+  ks.szeneZiehe(S, 40, 0); ruhe();
   assert.equal(Math.round(S.kamera.x), Math.round(n.x + 40));
-  ks.szeneEreignis(S, 'rammbock-tor');                   // passiert im Westen: die Kamera bleibt
-  for (let i = 0; i < 100; i++) ks.szeneSchritt(S, 0.05);
+  weiter(G, S, 5);                                       // im Westen geschieht etwas: die Kamera bleibt
   assert.equal(Math.round(S.kamera.x), Math.round(n.x + 40));
+  const nah = ks.szeneZoom(S, 1688, 780);
+  assert.equal(ks.szeneWeite(S), 'ganz');
+  assert.ok(ks.szeneZoom(S, 1688, 780) < nah && 780 / ks.szeneZoom(S, 1688, 780) >= 20 * 32, 'die ganze Stadt passt ins Bild');
+  assert.equal(ks.szeneWeite(S), 'nah');
 });
 
 test('Texte des Kampfbilds sind da, neue Dateien stehen im Service-Worker', () => {
-  for (const k of ['kampfbild.gruppe-zeile', 'kampfbild.zur-vorhut', 'kampfbild.zum-haupt', 'kampfbild.anderswo', 'kampfbild.ort.n', 'kampfbild.je-gruppe', 'kampfbild.leute']) {
+  for (const k of ['kampfbild.gruppe-zeile', 'kampfbild.zur-vorhut', 'kampfbild.zum-haupt', 'kampfbild.anderswo', 'kampfbild.ort.n', 'kampfbild.je-gruppe', 'kampfbild.leute', 'kampfbild.ganz',
+    ...['tor-bricht', 'mauer-bricht', 'turm-faellt', 'haus-brennt'].flatMap(c => ['kampfsatz.stadt.' + c, 'kampfsatz.dorf.' + c]), 'kampfsatz.stadt.vorhut-aufgerieben', 'kampfsatz.dorf.falle',
+    'kampfsatz.naehe.ziel', 'kampfsatz.naehe.forum']) {
     assert.notEqual(text(k), k, 'Text fehlt: ' + k);
   }
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');

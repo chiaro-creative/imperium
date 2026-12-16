@@ -77,6 +77,8 @@ test('Hinweise: jeder hat ein bis drei Blasen, alle Texte da, keine Platzhalter 
   const mine = erzeugeGebaeude(z, 'mine', 14, 10, 'aktiv');
   const weide = erzeugeGebaeude(z, 'weide', 18, 10, 'aktiv');
   const lagen = {
+    stadtkampf: { ort: 'kampf', kampfVor: true, kampfArt: 'feldzug' },
+    dorfkampf: { ort: 'kampf', kampfVor: true, kampfArt: 'ueberfall' },
     'kampf-gruppen': { ort: 'kampf', kampfVor: true, kampfSprung: true },
     planer: { ort: 'welt', weltModus: 'volk', planerKnopf: true, spaeherKnopf: true, feldzugFertig: true },
     gunst: { ort: 'welt', weltModus: 'volk', gunstTeil: true },                 // Diplomatie (KONZEPT 14.1)
@@ -158,6 +160,11 @@ test('Hinweise: Zustands-Hinweise nur im Dorf ohne offenes Fenster, am Ort nur d
   assert.equal(k.id, 'kampf-gruppen');
   assert.equal(k.hoch, true, 'liegt über dem Kampfbild');
   assert.equal(naechsterHinweis(z3, { ort: 'kampf', kampfVor: true, kampfSprung: false }, LANGE), null, 'eine Front: kein Hinweis');
+  /* Kampf in der Stadt (KONZEPT 15.3): vor jedem Angriff bzw. Überfall einmal, bei zwei Fronten kürzer */
+  const eine = naechsterHinweis(z3, { ort: 'kampf', kampfVor: true, kampfSprung: false, kampfArt: 'feldzug' }, LANGE);
+  assert.equal(eine.id, 'stadtkampf');
+  assert.equal(eine.zeilen.length, 2);
+  assert.equal(naechsterHinweis(z3, { ort: 'kampf', kampfVor: true, kampfSprung: false, kampfArt: 'ueberfall' }, LANGE).id, 'dorfkampf');
 });
 
 test('Hinweise: Wahl nur an fertigen Gebäuden mit Wahl', () => {

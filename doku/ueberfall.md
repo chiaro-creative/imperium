@@ -1,16 +1,18 @@
 # Sichtbarer Überfall auf das eigene Dorf (KONZEPT 13.6)
 
+Seit KONZEPT 15.3 geht der Kampf im Dorf weiter; die Regeln dazu stehen in `kampf-15.md`. Hier: Ablauf, Befehle, Prüfen.
+
 Kommt ein Überfall an und jemand sieht zu, wird er ein Gefecht in Runden im eigenen Dorf – mit demselben Bildschirm wie
 der Angriff auf fremde Siedlungen, nur mit getauschten Rollen („Dorf“ gegen das Volk). Sieht niemand zu (Seite im
-Hintergrund, Tests, Ladeprobe), kämpft das Dorf allein: Ergebnis, Zufall und Bericht sind genau wie vor dem Umbau
-(Prüfsummen in `test/ueberfall-gefecht.test.js`).
+Hintergrund, Tests, Ladeprobe), kämpft das Dorf allein – mit derselben Rechnung und demselben Ergebnis
+(`test/stadtkampf.test.js`, `test/ueberfall-gefecht.test.js`).
 
 | Datei | Inhalt |
 |---|---|
 | `src/welt/welt.js` | `kommeUeberfall` (Ereignis, Übernahme), `beginneUeberfall`, `beendeUeberfall`, `arbeitRuht` |
-| `src/welt/kampf.js` | `kannMiliz`, `rufeMiliz`, `inDieHaeuser`; Miliz kommt in `gefechtRunde` dazu |
+| `src/welt/stadtgefecht.js` | `neuerUeberfall`, die Runden, `haeuserZu`; `kannMiliz`, `rufeMiliz`, `inDieHaeuser` bleiben in `kampf.js` |
 | `src/daten/welt.js` | Zahlen unter `WELT.ueberfall.mauer` und `WELT.ueberfall.haeuser` |
-| `src/grafik/kampfszene.js` | Szene im eigenen Dorf: `neueSzene` erkennt `lage.ueberfall`, `findeEingang`, `szeneMiliz` |
+| `src/grafik/kampfszene.js` | Szene im eigenen Dorf (`G.ueberfall`) |
 | `src/ui/kampfschirm.js` | Ablauf, Karten, Knöpfe, Prüf-Zugang `&ueberfall=` |
 | `src/texte/kampfbild.js`, `src/ui/kampfbild.css` | Texte `ueberfall.*` (dazu vier Schlüssel ohne Vorsatz, s. u.), Stil |
 | `src/dorf/produktion.js` | Arbeitsruhe: Betriebe stehen, Grund `arbeit-ruht` |
@@ -54,21 +56,13 @@ Hintergrund, Tests, Ladeprobe), kämpft das Dorf allein: Ergebnis, Zufall und Be
 - Das echte Dorf als Kopie (`dorfKopie`): alle Gebäude an ihren Plätzen, Straßen, Forum-Stufe, Uhrzeit. Zwei
   Abweichungen: vor dem Eingang lässt die Szene die Bäume weg (13 Kacheln hinaus, 5 zu jeder Seite), und Fallen
   zeichnet sie selbst (offen / zugeschnappt).
-- `findeEingang(z, seite, geschlossen)`: Strahlen vom Forum nach außen finden die Mauer der Seite. Ring zu: Tor auf der
-  Seite der Angreifer (nah an der Achse), sonst ein Tor auf einer anderen Seite, sonst die Mauer. Ring offen: die Lücke
-  auf ihrer Seite (oder eine Seite ohne Mauer), sonst eine andere. → `{ seite, art: tor|mauer|luecke|offen, x, y }`.
-- Das Front-Raster der Angriffs-Szene wird an den Eingang verschoben (`GEO`), dadurch funktionieren Laufen, Tor,
-  Pfeile und Kamera wie beim Angriff. Der Angriff auf fremde Siedlungen ist unverändert (gleiche Bewegungen Bild für
-  Bild, nachgeprüft gegen den alten Stand).
-- Angreifer: eine Gruppe, Krieger ihres Volks mit Schützen und besonderen Truppen (Reiter, Streitwagen, Elefanten, je
-  nach Merkmal), kommen von außen. Verteidiger: eigene Soldaten in ihren Figuren vor dem Tor (bei Lücke dahinter),
-  Bogenschützen hinter der Mauer, dazu 1–4 Leute aus dem Dorf mit Werkzeug. Türme und Ballisten in 10 Kacheln schießen
-  (Ballisten mit Bolzen), Fallen in 12 Kacheln schnappen zu, wenn jemand darüber läuft („Eine Falle schnappt zu.“).
-- „Alle an die Mauer“: drei von vier Einwohnern (höchstens 12 Figuren) rennen aus den Häusern nahe am Tor hinaus, das
-  Tor geht kurz auf, das Bild schwenkt ans Tor.
-- Verloren / „In die Häuser“: das Tor bricht, die Verteidiger laufen in die nächsten Häuser, Plünderer holen Säcke aus
-  einem Lager nahe am Tor (sonst aus den nächsten Betrieben) und tragen sie hinaus, die beschädigten Gebäude brennen in
-  der Szene. Die Flammen im Dorf danach sind nicht Teil dieser Arbeit (nur `g.schaden`).
+- `G.eingang` (aus `stadtgefecht.js`) sagt, wo der Weg der Angreifer durch deinen Ring führt: `{ seite, art:
+  tor|mauer|luecke|offen, x, y, stein }`. Die Startkarte nennt ihn.
+- Alle Figuren stehen, wo die Rechnung sie hat. Türme und Ballisten schießen auf den, den sie gerade treffen, Fallen
+  schnappen zu, wenn jemand darauf tritt.
+- „Alle an die Mauer“: Die Bürger laufen als eigene Trupps dorthin, wo der Feind drückt.
+- Verloren / „In die Häuser“: Die Verteidiger laufen in die nächsten Häuser, die Plünderer nehmen mit, was sie erreichen,
+  und ziehen auf ihrem Weg ab. Es brennt genau, was danach beschädigt ist.
 
 ## 4. Schnittstellen
 
@@ -79,8 +73,7 @@ Hintergrund, Tests, Ladeprobe), kämpft das Dorf allein: Ergebnis, Zufall und Be
 - Zustand: `z.welt.ueberfall.phase = 'gefecht'`, `.kampfSaat`, `.angekommen`; `z.welt.arbeitRuhtBis` (Takt).
 - Bericht zusätzlich (nur gesehen): `gesehen`, `befehle { mauer, haeuser }`, `miliz { leute, wert, runde } | null`,
   `toteEinwohner` (Namen), `arbeitRuhtBis`.
-- Szene: `neueSzene(vorlage, lage, saat)` mit `lage.ueberfall`, `findeEingang`, `szeneMiliz(S, leute)`,
-  `szeneEnde(S, 'gehalten'|'gepluendert'|'haeuser', { brennt: [ids] })`, `szeneStand(S).ueberfall`.
+- Bericht immer: `erreicht { lager, lagerZahl, forum, breschen, naehe }`. Szene: siehe `kampfbild.md`, Abschnitt 4.
 - `betriebZustand` liefert `grund: 'arbeit-ruht'`. Texte dafür: `betrieb.arbeit-ruht`, `rat.arbeit-ruht`,
   `grund.arbeit-ruht`, dazu `ereignis.miliz-kommt` (alle in `src/texte/kampfbild.js`).
 

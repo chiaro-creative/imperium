@@ -58,10 +58,11 @@ import { taeglichRivale, rivaleFaellt } from './rivale.js';
 import { istAbwesend } from '../kern/abwesenheit.js';   // Während du weg warst (KONZEPT 14.7): nichts Schlimmes, Fristen verschieben sich
 import { istWinter, ankunftNach, marschAnteil, echteReise } from './winter.js';   // KONZEPT 14.8: Winter-Marsch, Eis
 import {
-  kaempfe, armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, neuesGefecht, gefechtRunde, sendeReserve, gefechtErgebnis,
-  gruppenWerte, GRUPPEN, SEITEN
+  armeeWert, siedlungsWert, soldatenIn, leuteIn, reserveAus, gefechtRunde, gefechtErgebnis,
+  gruppenWerte, rundenCodes, GRUPPEN, SEITEN
 } from './kampf.js';
-void kaempfe;                                    // der Überfall rechnet seit KONZEPT 13.6 als Gefecht in Runden (gleiche Zahlen)
+import { neuerUeberfall, neuerSturm, stadtZuEnde } from './stadtgefecht.js';   // KONZEPT 15.3: der Kampf auf dem Raster
+import { stadtVon, bautenVomDorf } from './stadt.js';
 
 const TPT = TAKTE_PRO_TAG;
 const TAGE_JAHR = ZEIT.tageProJahreszeit * 4;
@@ -129,6 +130,7 @@ export function neueWelt(z) {
   for (const def of VOELKER) voelker[def.id] = neuesVolk(def, saat);
   return {
     saat,
+    stadtSaat: saat,                               // daraus sind die fremden Städte gebaut (KONZEPT 15.3), ändert sich nie
     tag: Math.floor(takt / TPT),
     voelker,
     erster: { ankunft: ersteAnkunft(takt), stand: 'offen' },
@@ -148,6 +150,7 @@ export function richteWeltEin(z) {
   if (!obj(z.welt)) { z.welt = neueWelt(z); return z.welt; }
   const w = z.welt, frisch = neueWelt(z);
   if (!zahl(w.saat)) w.saat = frisch.saat;
+  if (!zahl(w.stadtSaat)) w.stadtSaat = w.saat | 0;                               // alter Spielstand: ab jetzt fest
   if (!zahl(w.tag)) w.tag = frisch.tag;
   if (!obj(w.voelker)) w.voelker = {};
   for (const def of VOELKER) {
@@ -389,50 +392,10 @@ function verteidigung(z) {
 }
 
 /* Wie weit liegt ein Gebäude „außen“ in Angriffsrichtung? (Kacheln, größer = mehr ausgesetzt) */
-function aussenWert(z, g, richtung, ring, schutz) {
-  const V = WELT.verteidigung, d = RICHTUNG[richtung] || RICHTUNG.norden;
+function aussenWert(g, richtung, ring) {
+  const d = RICHTUNG[richtung] || RICHTUNG.norden;
   const m = gebaeudeMitte(g), f = ring.forum ? gebaeudeMitte(ring.forum) : { x: KARTE * KACHEL / 2, y: KARTE * KACHEL / 2 };
-  let wert = ((m.x - f.x) * d[0] + (m.y - f.y) * d[1]) / KACHEL;
-  for (const s of schutz) {
-    if ((s.x - m.x) ** 2 + (s.y - m.y) ** 2 <= (s.r * KACHEL) ** 2) wert -= s.wert;
-  }
-  return wert;
-}
-
-/* Welche Gebäude trifft ein verlorener Überfall? Erst die außen liegenden und ungeschützten (in Angriffsrichtung,
-   außerhalb des Mauerrings, fern von Türmen und Kaserne). Was innerhalb des Rings liegt – und das Forum – trifft es
-   nur bei klarer Niederlage, und dann zuletzt. Ohne Ring zählt die dem Angreifer abgewandte Hälfte als innen.
-   Mauern, Gräben, Deko und Baustellen werden nicht beschädigt. */
-export function getroffeneGebaeude(z, richtung, verhaeltnis) {
-  const U = WELT.ueberfall, V = WELT.verteidigung;
-  if (verhaeltnis >= 1) return [];
-  const anzahl = Math.max(1, Math.min(U.getroffenHoechstens, Math.round(U.getroffenGrund + U.getroffenJeUnterlegen * (1 - verhaeltnis))));
-  const klar = verhaeltnis < U.klarUnter;
-  const ring = ringInfo(z);
-  const schutz = [];
-  for (const g of z.gebaeude) {
-    if (!inBetrieb(g)) continue;
-    const m = gebaeudeMitte(g);
-    if (g.typ === 'wachturm' || g.typ === 'balliste') schutz.push({ x: m.x, y: m.y, r: V.turmSchutz * stufenWert(GEBAEUDE[g.typ], g.stufe, 'turm', 1), wert: V.turmSchutzWert });
-    if (g.typ === 'kaserne') schutz.push({ x: m.x, y: m.y, r: V.kaserneSchutz, wert: V.kaserneSchutzWert });
-  }
-  const aussen = [], innen = [];
-  let forum = null;
-  for (const g of z.gebaeude) {
-    const def = GEBAEUDE[g.typ];
-    if (!def || def.mauer || def.deko || g.typ === 'graben' || g.typ === 'fallen' || g.status === 'bau' || g.schaden > 0) continue;
-    if (g.typ === 'forum') { forum = g; continue; }
-    const wert = aussenWert(z, g, richtung, ring, schutz);
-    /* Geschlossener Ring: Zuerst trifft es, was draußen auf der Seite des Angreifers liegt. Was draußen auf der abgewandten
-       Seite steht (der Hafen am Fluss bei einem Angriff aus Norden), trifft es wie das Innere nur bei klarer Niederlage. */
-    const drin = ring.geschlossen ? (liegtInnen(ring, g) || aussenWert(z, g, richtung, ring, []) < 0) : wert < 0;
-    (drin ? innen : aussen).push({ g, wert });
-  }
-  const ordne = (a, b) => b.wert - a.wert || a.g.id - b.g.id;
-  aussen.sort(ordne); innen.sort(ordne);
-  let liste = aussen;
-  if (klar) { liste = liste.concat(innen); if (forum) liste.push({ g: forum, wert: -Infinity }); }
-  return liste.slice(0, anzahl).map(t => t.g);
+  return ((m.x - f.x) * d[0] + (m.y - f.y) * d[1]) / KACHEL;
 }
 
 /* ================================================================== Soldaten aus- und heimschicken */
@@ -529,6 +492,7 @@ export function taktWelt(z) {
   if (f) {
     if (f.phase === 'hin' && takt >= f.ankunft) { if (!istAbwesend(z)) kommeAn(z, w); }   // abwesend: die Armee wartet vor dem Ziel
     else if (f.phase === 'zurueck' && takt >= f.heimkehr) heimkehr(z, w);
+    else if (f.phase === 'gefecht' && takt >= Math.max(f.ankunft, zahl(f.angekommen) ? f.angekommen : 0) + 2 * TPT) kaempfeAllein(z);   // Notausgang wie beim Überfall
   }
   if (w.spaeher && w.spaeher.length) for (const s of w.spaeher) if (takt >= s.rueckkehr) { spaeherZurueck(z, w, s); break; }
   const tag = Math.floor(takt / TPT);
@@ -597,22 +561,17 @@ function aendereSicherheit(z, um) {
 }
 
 /* Der Überfall kommt an (KONZEPT 13.6). Wer zusehen will (ui/kampfschirm.js), ruft im Ereignis uebernimm() – dann
-   steht der Überfall in der Phase 'gefecht', bis die Oberfläche beendeUeberfall() meldet; der Zufall des Kampfs ist
-   der Stand der Welt in diesem Augenblick (kampfSaat, nichts wird gezogen). Übernimmt niemand (Tests, Probelauf beim
-   Laden), kämpft das Dorf sofort allein und ohne Befehl – mit denselben Zufallszahlen und demselben Ergebnis wie vor
-   dem sichtbaren Überfall. Zusehen ohne Befehl ergibt darum denselben Kampf wie Wegsehen. */
+   steht der Überfall in der Phase 'gefecht', bis die Oberfläche beendeUeberfall() meldet; der Zufall des Kampfs hängt
+   an der Ankunft (kampfSaat). Übernimmt niemand (Tests, Probelauf beim Laden), kämpft das Dorf sofort allein und ohne
+   Befehl – mit derselben kampfSaat. Zusehen ohne Befehl ergibt darum genau denselben Kampf wie Wegsehen. */
 function kommeUeberfall(z, w) {
   const u = w.ueberfall;
   let uebernommen = false;
   bus.melde('ueberfall-angekommen', { volk: u.von, richtung: u.richtung, uebernimm: () => { uebernommen = true; } });
   if (w.ueberfall !== u) return;
-  if (uebernommen) {
-    u.phase = 'gefecht'; u.kampfSaat = w.saat | 0; u.angekommen = z.zeit.takt;
-    return;
-  }
-  const G = ueberfallGefecht(z, u, () => rnd(w));
-  while (gefechtRunde(G)) { /* allein: kein Befehl */ }
-  beendeUeberfall(z, G);
+  u.kampfSaat = Math.floor(rnd(w) * 2147483647);
+  if (uebernommen) { u.phase = 'gefecht'; u.angekommen = z.zeit.takt; return; }
+  beendeUeberfall(z, ueberfallGefecht(z, u));
 }
 
 const SEITE_VON = { norden: 'n', osten: 'o', sueden: 's', westen: 'w' };
@@ -624,10 +583,13 @@ function milizLeute(z) {
   return n;
 }
 
-/* Das Gefecht eines Überfalls: Verteidigung des Dorfs (wie immer) gegen die Angriffsstärke. */
-function ueberfallGefecht(z, u, zufallFn) {
+/* Das Gefecht eines Überfalls auf dem Raster: das Dorf, wie es dasteht, gegen die Angriffsstärke (welt/stadtgefecht.js). */
+function ueberfallGefecht(z, u) {
   const v = verteidigung(z), def = volkDef(u.von);
-  const G = neuesGefecht({ eigene: v.wert, gegner: u.staerke, rnd: zufallFn, art: 'ueberfall', tuerme: v.tuerme, ring: v.ring.geschlossen, mauerStuecke: v.ring.stuecke });
+  const G = neuerUeberfall({
+    rnd: festerZufall(u.kampfSaat | 0), bauten: bautenVomDorf(z), innen: v.ring.geschlossen ? v.ring.innen : null, seite: SEITE_VON[u.richtung] || 'n',
+    gegner: u.staerke, merkmale: def ? def.merkmale : [], soldaten: v.soldaten, erfahrung: erfahrungImDorf(z), miliz: v.miliz, ring: v.ring.geschlossen
+  });
   const leute = milizLeute(z);
   G.vert = v;
   G.lage = {
@@ -650,7 +612,7 @@ function ueberfallGefecht(z, u, zufallFn) {
 export function beginneUeberfall(z) {
   const w = welt(z), u = w.ueberfall;
   if (!u || u.phase !== 'gefecht') return null;
-  const G = ueberfallGefecht(z, u, festerZufall(u.kampfSaat | 0));
+  const G = ueberfallGefecht(z, u);
   G.gesehen = true;
   return G;
 }
@@ -675,12 +637,16 @@ export function arbeitRuht(z) { return !!z.welt && zahl(z.welt.arbeitRuhtBis) &&
 
 /** Schließt einen Überfall ab: Verluste, Beute oder Plünderung und Schaden, Bericht, Ruhe. Ein noch laufendes Gefecht
     wird ohne weiteren Eingriff zu Ende gerechnet. → Bericht oder null.
+    Beschädigt ist genau, was die Angreifer auf dem Raster erreicht und angezündet haben (höchstens
+    WELT.ueberfall.getroffenHoechstens); nichts wird zerstört, Mauern und Tore sind danach wieder heil. Geplündert wird
+    nur nach einer Niederlage: ein Grundanteil, dazu je erreichtem Lager, dazu wenn das Forum fällt.
+    Neu im Bericht: erreicht { lager, lagerZahl, forum (gefallen), breschen, naehe (Kacheln bis zum Forum) }.
     Gesehene Überfälle (G aus beginneUeberfall) haben im Bericht zusätzlich: gesehen: true, befehle { mauer, haeuser },
     miliz { leute, wert, runde } | null, toteEinwohner [Namen], arbeitRuhtBis (Takt) | null. */
 export function beendeUeberfall(z, G) {
   const w = welt(z), u = w.ueberfall;
   if (!u || !G || !G.vert) return null;
-  while (gefechtRunde(G)) { /* zu Ende */ }
+  stadtZuEnde(G);                                                              // auch das Plündern nach der Entscheidung
   const U = WELT.ueberfall, takt = z.zeit.takt;
   w.ueberfall = null;
   w.ruheBis = (zahl(u.angekommen) ? u.angekommen : takt) + U.ruheTage * TPT;
@@ -688,7 +654,7 @@ export function beendeUeberfall(z, G) {
   const v = G.vert, volk = w.voelker[u.von];
   const k = gefechtErgebnis(G);
   const haeuser = !!G.haeuser, mauer = !!G.miliz && G.miliz.stand === 'da';
-  const toteAnteil = (1 - k.eigeneAnteil) * (haeuser ? U.haeuser.verlust : k.sieg ? 0.3 : 0.5);
+  const toteAnteil = (1 - k.eigeneAnteil) * (haeuser ? U.haeuser.verlust : k.sieg ? U.verlustSieg : U.verlustNiederlage);
   const imDorf = () => z.einwohner.filter(e => e.rolle === 'soldat' && !e.fort);
   const vorher = imDorf();                                                     // Veteranen: wer fällt, wer überlebt
   const verluste = verliereSoldaten(z, Math.round(v.soldatenZahl * toteAnteil));
@@ -712,6 +678,26 @@ export function beendeUeberfall(z, G) {
     Object.assign(bericht, { gesehen: true, befehle: { mauer, haeuser }, miliz: mauer ? { leute: G.miliz.leute, wert: zwei(G.miliz.wert), runde: G.miliz.runde } : null,
       toteEinwohner: tote, arbeitRuhtBis: mauer ? w.arbeitRuhtBis : null });
   }
+  /* Was haben sie erreicht? Nur das ist beschädigt – nach einem Sieg kürzer, weil schnell gelöscht wird. */
+  const erreicht = { lager: 0, lagerZahl: 0, forum: !!G.forumGefallen, breschen: G.feld.breschen, naehe: G.naehe };
+  const nachId = new Map(z.gebaeude.map(g => [g.id, g]));
+  for (const b of G.feld.bauten) {
+    if (b.art !== 'haus' && b.art !== 'turm' && b.art !== 'sitz') continue;
+    const g = nachId.get(b.id), heil = b.halt > 0;
+    if (!g) continue;
+    if (b.typ === 'lager') { if (heil || b.fiel > 0) erreicht.lagerZahl++; if (!heil && b.fiel > 0) erreicht.lager++; }
+    if (heil || !(b.fiel > 0)) continue;
+    g.schaden = k.sieg ? U.schadenSieg : U.schadenTakte;
+    bericht.beschaedigt.push(g.id);
+    if (g.feld && g.feld.gesaet) {
+      g.feld = { gesaet: false, wuchs: 0, rest: 0 };
+      bericht.ernteVerloren.push(g.id);
+      bus.melde('ernte-verloren', { gebaeude: g, anlass: 'ueberfall' });
+    }
+  }
+  bericht.erreicht = erreicht;
+  w.schaeden = z.gebaeude.filter(g => g.schaden > 0).length;
+  if (bericht.beschaedigt.length) geaendert(z);
   if (k.sieg) {
     const beute = { bretter: Math.round(u.staerke * U.beuteBretter), muenzen: Math.round(u.staerke * U.beuteMuenzen) };
     bericht.beute = {};
@@ -719,27 +705,9 @@ export function beendeUeberfall(z, G) {
     if (volk) volk.staerke = zwei(volk.staerke * U.angreiferSchwaechung);
     aendereSicherheit(z, U.sicherheitSieg);
   } else {
-    /* „In die Häuser“: Die Angreifer müssen nicht kämpfen und zünden nur an, was außen liegt – nie eine klare
-       Niederlage (nichts im Ring, nicht das Forum, kein Zuschlag beim Plündern). Wer ganz gewonnen hätte, wird wie bei
-       einer knappen Niederlage behandelt: was draußen vor dem Ring steht, kann brennen. */
-    const vh = haeuser ? Math.min(0.99, Math.max(k.verhaeltnis, U.klarUnter)) : k.verhaeltnis;
-    const getroffen = getroffeneGebaeude(z, u.richtung, vh);
-    let lagerGetroffen = false;
-    for (const g of getroffen) {
-      g.schaden = U.schadenTakte;
-      bericht.beschaedigt.push(g.id);
-      if (g.typ === 'lager' || g.typ === 'forum') lagerGetroffen = true;
-      if (g.feld && g.feld.gesaet) {
-        g.feld = { gesaet: false, wuchs: 0, rest: 0 };
-        bericht.ernteVerloren.push(g.id);
-        bus.melde('ernte-verloren', { gebaeude: g, anlass: 'ueberfall' });
-      }
-    }
-    w.schaeden = z.gebaeude.filter(g => g.schaden > 0).length;
-    if (getroffen.length) geaendert(z);
     /* Plündern: höchstens 25 %, eine Grundmenge je Ware bleibt (mehr mit jedem heilen Lager) */
-    const anteil = Math.min(U.pluenderHoechstens,
-      U.pluenderGrund + (lagerGetroffen ? U.pluenderLager : 0) + (vh < U.klarUnter ? U.pluenderKlar : 0));
+    const anteil = zwei(Math.min(U.pluenderHoechstens, (bericht.beschaedigt.length ? U.pluenderGrund : U.pluenderNichts) +
+      U.pluenderLager * erreicht.lager / Math.max(1, erreicht.lagerZahl) + (erreicht.forum ? U.pluenderKlar : 0)));
     let lager = 0;
     for (const g of z.gebaeude) if (g.typ === 'lager' && g.status !== 'bau' && !(g.schaden > 0)) lager++;
     const schutz = U.schutzGrund + U.schutzJeLager * lager;
@@ -913,6 +881,7 @@ export function schickeArmee(z, angaben = {}) {
 function kommeAn(z, w) {
   const f = w.feldzug;
   f.phase = 'gefecht';
+  f.angekommen = z.zeit.takt;
   f.kampfSaat = Math.floor(rnd(w) * 2147483647);
   let uebernommen = false;
   bus.melde('feldzug-angekommen', { volk: f.ziel, uebernimm: () => { uebernommen = true; } });
@@ -921,6 +890,23 @@ function kommeAn(z, w) {
 
 /* Alles, was sofort kämpft (Vorhut und Hauptheer) – für G.lage.vorhut (alter Name, die Kampfszene liest ihn). */
 function vorne(f) { return ohne(f.trupps, f.reserve); }
+
+/* Die feste Stadt eines Volks (KONZEPT 15.3): aus stadtSaat, Volk und seinen vier Seiten. */
+function stadtFuer(w, volkId) {
+  return stadtVon({ saat: w.stadtSaat, volk: volkId, merkmale: volkDef(volkId).merkmale, seiten: w.voelker[volkId].seiten });
+}
+
+/** Die Stadt eines Volks, wie der Spieler sie kennt. → { erkundet: true, stadt } nach einem Späher, sonst
+    { erkundet: false, stadt } – dann stimmen nur Umriss, Tore und Sitz; die Seiten in stadt.seiten sind null und
+    Türme, Gräben, Häuser und Wachen fehlen (zeigen darf man sie nicht). null bei unbekanntem Volk. */
+export function stadtInfo(z, volkId) {
+  const w = welt(z);
+  if (!volkDef(volkId)) return null;
+  const s = stadtFuer(w, volkId);
+  if (z.zeit.takt < w.voelker[volkId].erkundetBis) return { erkundet: true, stadt: s, gegner: gegnerWert(w, volkId) };
+  return { erkundet: false, stadt: { ...s, seiten: { n: null, o: null, s: null, w: null }, wachen: [],
+    bauten: s.bauten.filter(b => b.art === 'sitz' || ((b.art === 'mauer' || b.art === 'tor') && !b.kern)).map(b => ({ ...b, schwach: false, typ: b.art === 'mauer' ? (s.stein ? 'steinmauer' : 'palisade') : b.typ })) } };
+}
 
 /** Beginnt den Kampf vor der Siedlung (nur in der Phase 'gefecht'). → Gefecht G (welt/kampf.js) oder null.
     G.gruppen[name] = { e, e0, wartet, stand, wert, trupps, formation, seite, seitenFaktor, front, leute, … } (kampf.js).
@@ -940,14 +926,16 @@ export function beginneGefecht(z) {
   let rammbock = false, katapult = false;
   for (const n in gw.gruppen) {
     const g = gw.gruppen[n];
-    ein[n] = { wert: g.wert, trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute };
+    /* Seite und Fronten sind auf dem Raster Wirklichkeit (Türme, Graben, geteilte Wachen) – hier zählt nur die Truppe selbst */
+    const front = g.front === 'zwei' ? 1 + WELT.gruppen.zweiFronten : g.front === 'aufgerieben' ? 1 + WELT.gruppen.aufgerieben : 1;
+    ein[n] = { wert: g.wert * g.seitenFaktor / front, trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute };
     lageGruppen[n] = { trupps: { ...g.trupps }, formation: g.formation, seite: g.seite, seitenFaktor: g.seitenFaktor, front: g.front, leute: g.leute, wert: zwei(g.wert) };
     if (n !== 'reserve' && g.trupps.rammbock) rammbock = true;
     if (n !== 'reserve' && g.trupps.katapult) katapult = true;
   }
-  const G = neuesGefecht({
-    gruppen: ein, gegner, rnd: festerZufall(f.kampfSaat), art: 'feldzug', merkmale: def.merkmale, formation: f.formation,
-    zweiFronten: gw.zweiFronten, rammbock, katapult
+  const G = neuerSturm({
+    gruppen: ein, gegner, rnd: festerZufall(f.kampfSaat), stadt: stadtFuer(w, f.ziel), merkmale: def.merkmale, zweiFronten: gw.zweiFronten,
+    codes: rundenCodes({ merkmale: def.merkmale, formation: f.formation, zweiFronten: gw.zweiFronten, rammbock, katapult })
   });
   G.lage = { volk: f.ziel, name: def.name, merkmale: [...def.merkmale], formation: f.formation, vorhut: vorne(f), reserve: { ...(f.reserve || {}) },
     eigene: zwei(gw.gesamt), gegner: zwei(gegner), gruppen: lageGruppen, zweiFronten: gw.zweiFronten, seiten: { ...v.seiten },
@@ -955,12 +943,10 @@ export function beginneGefecht(z) {
   return G;
 }
 
-/** Wie die Armee kämpft, wenn niemand zusieht: Sie ruft die Reserve nach der ersten Runde und zieht sich nie zurück. */
+/** Wie die Armee kämpft, wenn niemand zusieht: genau wie mit einem Zuschauer, der nichts befiehlt. Die Reserve greift von
+    selbst ein (WELT.feldzug.reserveSelbstNach), zurückgezogen wird nie. */
 export function fuehreAllein(G) {
-  for (;;) {
-    if (G.runde === WELT.feldzug.reserveAllein) sendeReserve(G);
-    if (!gefechtRunde(G)) break;
-  }
+  while (gefechtRunde(G)) { /* bis zum Ende */ }
   return G;
 }
 
@@ -1371,7 +1357,7 @@ export function verteidigungInfo(z) {
   if (v.tuerme === 0) tipps.push('kein-turm');
   const richtung = w.ueberfall ? w.ueberfall.richtung : 'norden';
   const lager = z.gebaeude.filter(g => g.typ === 'lager' && g.status !== 'bau');
-  if (lager.some(g => v.ring.geschlossen ? !liegtInnen(v.ring, g) : aussenWert(z, g, richtung, v.ring, []) >= 0)) tipps.push('lager-aussen');
+  if (lager.some(g => v.ring.geschlossen ? !liegtInnen(v.ring, g) : aussenWert(g, richtung, v.ring) >= 0)) tipps.push('lager-aussen');
   if (w.feldzug) tipps.push('armee-unterwegs');
   return {
     wert: v.wert, soldaten: v.soldatenZahl, soldatenWert: v.soldatenWert, bauten: v.bauten, miliz: v.miliz,

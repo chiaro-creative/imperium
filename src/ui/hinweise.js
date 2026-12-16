@@ -12,7 +12,7 @@
 
    lage (aus tutorial.js, beschreibt die Bedienung):
      { ort: 'dorf' | 'welt' | 'kampf' | 'anderes', auswahl: Gebäude-ID | null, weltModus, planerKnopf, spaeherKnopf,
-       kampfVor, kampfSprung, feldzugFertig }
+       kampfVor, kampfSprung, kampfArt: 'feldzug' | 'ueberfall', feldzugFertig }
    Jede Zeile: { schluessel, werte?, zeigeAuf? (CSS-Auswahl), feld? ({ x, y, b, t } markieren und zeigen) } */
 
 import { GEBAEUDE } from '../daten/gebaeude.js';
@@ -62,6 +62,18 @@ export const HINWEISE = [
       { schluessel: 'hinweis.kampf-1' },
       { schluessel: 'hinweis.kampf-2', zeigeAuf: '.kampfschirm .kampf-sprung' }
     ]
+  },
+  {
+    /* Kampf in der Stadt (KONZEPT 15.3): vor dem ersten eigenen Angriff und vor dem ersten Überfall mit neuer Regel */
+    id: 'stadtkampf', amOrt: true, hoch: true,
+    wann: (z, l) => l.ort === 'kampf' && l.kampfVor && l.kampfArt === 'feldzug',
+    zeilen: (z, l) => l.kampfSprung ? [{ schluessel: 'hinweis.stadtkampf-1' }]      // davor kam schon „kampf-gruppen“
+      : [{ schluessel: 'hinweis.stadtkampf-1' }, { schluessel: 'hinweis.stadtkampf-2' }]
+  },
+  {
+    id: 'dorfkampf', amOrt: true, hoch: true,
+    wann: (z, l) => l.ort === 'kampf' && l.kampfVor && l.kampfArt === 'ueberfall',
+    zeilen: () => [{ schluessel: 'hinweis.dorfkampf-1' }, { schluessel: 'hinweis.dorfkampf-2' }]
   },
   {
     id: 'planer', amOrt: true,

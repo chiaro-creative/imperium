@@ -257,7 +257,8 @@ function merkeForumStufe() {
 function hinweisLage(z) {
   const sicht = s => { const e = uiEl.querySelector(s); return !!e && !e.hidden && !e.closest('[hidden]'); };
   if (sicht('.frage-ebene') || sicht('.sieg-schirm')) return { ort: 'anderes' };
-  if (sicht('.kampfschirm')) return { ort: 'kampf', kampfVor: sicht('.kampfschirm .kampf-karte.vor'), kampfSprung: sicht('.kampfschirm .kampf-sprung') };
+  if (sicht('.kampfschirm')) return { ort: 'kampf', kampfVor: sicht('.kampfschirm .kampf-karte.vor'), kampfSprung: sicht('.kampfschirm .kampf-sprung-knopf'),      // der erste ist „Vorhut“: nur bei zwei Fronten zu sehen
+    kampfArt: uiEl.querySelector('.kampfschirm.ueberfall') ? 'ueberfall' : 'feldzug' };
   if (sicht('.planer') || uiEl.querySelector('.handel-ebene > *')) return { ort: 'anderes' };
   const w = weltStand();
   if (w && w.offen) {

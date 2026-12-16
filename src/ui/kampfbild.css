@@ -17,6 +17,9 @@
 .hud .kampf-marke-seite { color: var(--stein-tief); }
 .hud .kampf-marke-wert { font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 .hud .kampf-marke.aus { opacity: .6; }
+/* Wie nah sind die Vordersten am Forum oder am Sitz des Anführers? */
+.hud .kampf-naehe { background: var(--tief); color: var(--perg-hell); font-variant-numeric: tabular-nums; }
+.hud .kampf-naehe.gefahr { background: var(--rot); }
 /* Satz-Band („Vom Wachturm fliegen Pfeile.“) unten über der Knopfreihe: oben stehen die hinteren Reihen der Kämpfer
    gleich unter dem Kopf, unten liegen meist nur Mauer, Tor und Boden (vorher top: oben + 74px, über den Figuren) */
 .hud .kampf-ereignis { top: auto; bottom: calc(var(--unten) + 70px); }
@@ -30,7 +33,7 @@
 .hud .kampf-unten .kampf-knopf { position: static; flex: 0 0 auto; }
 .hud .kampf-unten .kampf-reserve { max-width: 214px; font-size: 14px; padding: 4px 12px; }
 .hud .kampf-sprung { display: flex; gap: 6px; margin: 0 auto; }
-.hud .kampf-sprung[hidden] { display: none; }
+.hud .kampf-sprung[hidden], .hud .kampf-sprung-knopf[hidden] { display: none; }
 .hud .kampf-sprung-knopf { min-height: 44px; min-width: 44px; padding: 4px 12px; font-size: 14px; background: var(--perg); }
 .hud .kampf-sprung-knopf.hier { background: var(--tief); }
 .hud .kampf-sprung-knopf.hier .knopf-text { color: var(--perg-hell); }

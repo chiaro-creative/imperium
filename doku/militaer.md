@@ -1,5 +1,8 @@
 # Militär und Kampflogik (KONZEPT 13.3 / 13.4)
 
+Seit KONZEPT 15.3 entscheidet das Raster (`kampf-15.md`) über den Ausgang. Einheiten, Grenze, Gruppen und Vorschau unten
+gelten weiter; die Quoten in Abschnitt 4 stammen aus der alten Rechnung.
+
 Stand 15.12.2026, Zweig `bau-militaer`. Was hier steht, ist gebaut und getestet. Die Bedienung des Angriffsplaners
 (Gruppen, Seiten, Späher auf der Karte) ist **nicht** gebaut – die Logik dafür steht bereit (Schnittstellen unten).
 
