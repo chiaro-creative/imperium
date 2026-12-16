@@ -27,8 +27,9 @@ const leeren = z => { for (const w in z.lager) z.lager[w] = 0; };
 
 test('Gebäude aus Tabelle 13.1: Größe, Forum-Stufe, einmalig', () => {
   const soll = {
-    weide: [4, 4, 4], gerberei: [2, 2, 4], weberei: [2, 2, 4], kaeserei: [2, 2, 4], badehaus: [3, 3, 4], fallen: [1, 1, 4],
-    balliste: [2, 2, 5], muenzpraegerei: [2, 2, 5], garumsiederei: [2, 2, 5], salbenkueche: [2, 2, 6], theater: [4, 3, 6], triumphbogen: [3, 2, 8]
+    /* Stufen seit KONZEPT 15.1 neu verteilt */
+    weide: [4, 4, 5], gerberei: [2, 2, 5], weberei: [2, 2, 5], kaeserei: [2, 2, 7], badehaus: [3, 3, 7], fallen: [1, 1, 7],
+    balliste: [2, 2, 8], muenzpraegerei: [2, 2, 6], garumsiederei: [2, 2, 7], salbenkueche: [2, 2, 7], theater: [4, 3, 8], triumphbogen: [3, 2, 8]
   };
   for (const typ in soll) {
     const d = GEBAEUDE[typ];
@@ -43,11 +44,11 @@ test('Gebäude aus Tabelle 13.1: Größe, Forum-Stufe, einmalig', () => {
   assert.deepEqual(GEBAEUDE.weide.rezepte.map(r => Object.keys(r.raus)[0]), ['rinder', 'schafe', 'pferde', 'milch']);
   assert.deepEqual(GEBAEUDE.mine.rezepte.map(r => Object.keys(r.raus)[0]), ['eisenerz', 'golderz']);
   assert.deepEqual(GEBAEUDE.schmied.rezepte.map(r => Object.keys(r.raus)[0]), ['waffen', 'werkzeug']);
-  assert.ok(GEBAEUDE.schmelze.rezepte.some(r => r.raus.gold && r.abForum === 5), 'Schmelze macht ab Forum 5 Gold');
-  /* Haus Stufe 3 und verstärkte Mauer erst ab Forum 7 */
-  assert.equal(GEBAEUDE.haus.wohnplaetze[2], 8);
-  assert.equal(GEBAEUDE.haus.stufen[1].abForum, 7);
-  assert.ok(GEBAEUDE.haus.stufen[1].kosten.toga > 0);
+  assert.ok(GEBAEUDE.schmelze.rezepte.some(r => r.raus.gold && r.abForum === 6), 'Schmelze macht ab Forum 6 Gold');
+  /* Häuser: sechs Stufen, über die Forum-Stufen verteilt; die oberen zwei kosten Togen. Verstärkte Mauer ab Forum 7 */
+  assert.deepEqual(GEBAEUDE.haus.wohnplaetze, [4, 6, 8, 10, 12, 14]);
+  assert.deepEqual(GEBAEUDE.haus.stufen.map(s => s.abForum), [2, 3, 4, 6, 7]);
+  assert.deepEqual(GEBAEUDE.haus.stufen.map(s => !!s.kosten.toga), [false, false, false, true, true]);
   assert.equal(GEBAEUDE.steinmauer.stufen[0].abForum, 7);
   /* Feldgröße wie in KONZEPT 4.6 und Forum bis 8 */
   assert.equal(FORUM_MAX, 8);
@@ -70,14 +71,16 @@ test('Jede neue Ware hat einen Namen; die Warenketten führen bis zu Luxus und M
 /* ------------------------------------------------------------------ Wahl */
 
 test('Wahl: Weide hält, was gewählt ist; alter Spielstand ohne g.rezept bleibt bei Rezept 0', () => {
-  const z = dorf(); z.forum.stufe = 4;
+  const z = dorf(); z.forum.stufe = 5;
   const g = besetze(z, stelle(z, 'weide', 16, 16));
   delete g.rezept;                                          // alter Spielstand
   assert.equal(gewaehltesRezept(z, g), 0);
   arbeite(z, GEBAEUDE.weide.rezepte[0].takte + 5);
   assert.ok(menge(z, 'rinder') >= 1, 'ohne Wahl: Rinder');
   assert.equal(menge(z, 'schafe'), 0);
-  assert.deepEqual(wahlListe(z, g).map(w => [w.ware, w.gewaehlt, w.frei]), [['rinder', true, true], ['schafe', false, true], ['pferde', false, true], ['milch', false, true]]);
+  assert.deepEqual(wahlListe(z, g).map(w => [w.ware, w.gewaehlt, w.frei]), [['rinder', true, true], ['schafe', false, true], ['pferde', false, false], ['milch', false, false]]);
+  assert.deepEqual(kannRezept(z, g.id, 3), { ok: false, grund: 'forum-stufe', abForum: 7 }, 'Milch erst mit der Käserei');
+  z.forum.stufe = 7;
 
   const [ereignis] = lausche(['rezept-gewaehlt'], () => assert.equal(setzeRezept(z, g.id, 3).ok, true));
   assert.equal(ereignis.daten.rezept, 3);
@@ -94,14 +97,14 @@ test('Wahl: Weide hält, was gewählt ist; alter Spielstand ohne g.rezept bleibt
   assert.equal(kopie(z).gebaeude.find(x => x.id === g.id).rezept, 3);
 });
 
-test('Wahl: Golderz erst ab Forum 5; die Mine fördert dann nur Gold, die Schmelze macht Gold daraus', () => {
-  const z = dorf(); z.forum.stufe = 4;
+test('Wahl: Golderz erst ab Forum 6; die Mine fördert dann nur Gold, die Schmelze macht Gold daraus', () => {
+  const z = dorf(); z.forum.stufe = 5;
   const mine = besetze(z, stelle(z, 'mine', 16, 16));
   const p = kannRezept(z, mine.id, 1);
-  assert.deepEqual([p.ok, p.grund, p.abForum], [false, 'forum-stufe', 5]);
+  assert.deepEqual([p.ok, p.grund, p.abForum], [false, 'forum-stufe', 6]);
   assert.equal(setzeRezept(z, mine.id, 1).ok, false);
   assert.equal(wahlListe(z, mine)[1].frei, false);
-  z.forum.stufe = 5;
+  z.forum.stufe = 6;
   assert.equal(setzeRezept(z, mine.id, 1).ok, true);
   const schmelze = besetze(z, stelle(z, 'schmelze', 24, 16));
   leeren(z); z.lager.holz = 50;
@@ -149,7 +152,7 @@ test('Werkzeug: ein Betrieb nimmt eins, arbeitet schneller, bis es verbraucht is
 /* ------------------------------------------------------------------ Essen, Luxus, Verbrauch */
 
 test('Essen: Brot allein ≈ 80, Wein und Öl je +10 – auch wenn Brot da ist', () => {
-  const z = dorf(); z.forum.stufe = 3;
+  const z = dorf(); z.forum.stufe = 6;
   const n = 10;
   for (let i = 0; i < n; i++) z.einwohner.push({ id: 900 + i, heim: null });
   z.lager.brot = 200;
@@ -165,7 +168,7 @@ test('Essen: Brot allein ≈ 80, Wein und Öl je +10 – auch wenn Brot da ist',
 });
 
 test('Luxus: Käse, Garum, Duftöl heben die Zufriedenheit, zusammen höchstens +12, und werden verbraucht', () => {
-  const z = dorf(); z.forum.stufe = 6;
+  const z = dorf(); z.forum.stufe = 7;
   for (let i = 0; i < 20; i++) z.einwohner.push({ id: 900 + i, heim: null });
   z.lager.brot = 500;
   let info = zufriedenheitInfo(z);

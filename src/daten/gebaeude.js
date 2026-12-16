@@ -16,7 +16,7 @@
                          Erzeugnis zuerst und der Anfang der Kette zuletzt (Kelterei: erst Most → Wein, dann Trauben → Most).
                          Solche Ketten immer 1 zu 1 halten, dann bleibt nie ein Rest liegen.
                          Zusätze eines Rezepts (Dorf-Ausbau, 15.12.2026):
-                           abForum   das Rezept gibt es erst ab dieser Forum-Stufe (Gold in Mine und Schmelze ab 5)
+                           abForum   das Rezept gibt es erst ab dieser Forum-Stufe (Gold in Mine und Schmelze ab 6)
                            behalte   { ware: n } – das Rezept beginnt nur, wenn danach noch n übrig bleiben, und auch nur,
                                      solange ein Gebäude im Dorf diese Ware verbraucht (Weberei lässt dem Theater Stoff)
      wahl                true = der Spieler wählt, welches Rezept läuft (g.rezept, Vorgabe 0 – dorf/ausbau.js). Nur
@@ -48,20 +48,25 @@
                            ausbildungTempo  so viel schneller bildet die Kaserne aus
                            sicherheit       Punkte für das Bedürfnis Sicherheit (Wachturm)
                            turm             zählt bei Überfällen als so viele Türme, Schutzkreis entsprechend größer (Wachturm)
-                         Ausbau-Regel: Stufe 2 ab Forum 2 mit Brettern und Ziegeln, Stufe 3 ab Forum 3 mit Quadern und Münzen.
+                         Ausbau-Regel (KONZEPT 15.1): Stufe 2 ab Forum 3 mit Brettern und Ziegeln, Stufe 3 ab Forum 5 mit Quadern
+                         und Münzen; Häuser haben sechs Stufen, das Lager 2 und 3 ab Forum 2 und 4.
                          Wo nur mehr Leistung herauskommt, kostet der Ausbau je Wirkung mehr als ein zweites Gebäude – er spart
                          dafür Platz und (bei Betrieben) Arbeiter. Felder, Deko, Mauern und Straßen haben keine Stufen.
      ziehbar             wird im Baumodus als Linie gezogen (Mauern, Gräben)
 
    Balance (ein Arbeiter, ohne Straße; ein Spieltag zählt wegen der halben Nachtleistung wie 2100 Takte Arbeit):
      Holzfäller 42 Holz · Steinbruch 31 Stein · Sägewerk 14 Bretter · Steinmetz 11 Quader · Lehmgrube 28 Ton ·
-     Ziegelei 19 Ziegel · Mühle 28 Mehl · Bäckerei 31 Brot je Tag. Mit Straße alles × 1,25.
+     Ziegelei 19 Ziegel · Mühle 30 Mehl · Bäckerei 31 Brot je Tag. Mit Straße alles × 1,25.
      Ein Holzfäller trägt zwei Sägewerke samt Bäckerei, ein Steinbruch einen Steinmetz, eine Lehmgrube eine Ziegelei.
-     Ein Weizenfeld: 48 Weizen je Ernte, 3 Ernten im Jahr → 216 Brot → ernährt etwa 8 Einwohner übers Jahr.
+     Ein Weizenfeld: 60 Weizen je Ernte, 3 Ernten im Jahr → 270 Brot → ernährt gut 10 Einwohner übers Jahr.
      Die ersten sieben Bauten (Holzfäller, Steinbruch, Weizenfeld, Mühle, Bäckerei, Sägewerk, Haus) kosten zusammen
      105 Holz und 45 Stein – das Startlager (daten/start.js) reicht dafür in jeder Reihenfolge.
-     Forum 2 (120 Bretter, 80 Stein) steht nach etwa 15–23 Minuten, Forum 3 nach etwa 45–68 Minuten – je nachdem,
-     wie zügig man spielt. Die ganze Rechnung druckt „node --test test/balance.test.js“ aus.
+     Wann welche Forum-Stufe steht, misst test/gemuetlicher-bot.js (Zahlen in doku/balance-15.md). Die Rechnung druckt
+     „node --test test/balance.test.js“ aus.
+
+   Verteilung (KONZEPT 15.1): Stufe 1 nur der Grundstock, danach drei bis sechs neue Gebäude je Stufe (Schmuck extra).
+     Ketten bleiben zusammen, und nichts kostet oder verlangt, was es auf der Stufe noch nicht gibt – das hält
+     test/balance-15.test.js fest. Was ein vernünftiges Dorf je Stufe hat, steht in daten/stufen.js.
 
    Balance Forum 4–8 (Dorf-Ausbau, 15.12.2026; je Arbeiter und Tag auf Stufe 1, ohne Werkzeug und Stärke):
      Weide 7 Rinder oder 8 Schafe oder 3,5 Pferde oder 14 Milch · Gerberei, ganze Kette 4,2 Schilde (aus ebenso vielen
@@ -72,9 +77,8 @@
      Eine Weide trägt also genau einen Folgebetrieb; Mine und Schmelze tragen einander.
      Werkzeug (daten/regeln.js): 1 Stück je Betrieb und zwei Arbeitstage, dafür +25 %. Ein Schmied auf Werkzeug
      versorgt 14 Betriebe – das ist die Entscheidung „Waffen oder Wirtschaft“.
-     Der Engpass jeder Forum-Stufe sind die Quader (150 → 400): Ein Steinmetz schafft 11,7 je Tag, ausgebaut und mit
-     Werkzeug bis 22. Wer je Forum-Stufe einen Steinmetz (samt Steinbruch) dazubaut oder ausbaut, braucht für jede
-     Stufe 30–45 Minuten. Die Rechnung je Stufe steht in daten/forum.js, die Probe in test/ausbau-balance.test.js.
+     Der Engpass der Forum-Stufen ab 4 sind Quader und Ziegel: Ein Steinmetz schafft 11,7 Quader je Tag, ausgebaut und
+     mit Werkzeug bis 22. Die Rechnung je Stufe steht in daten/forum.js, die Probe in test/ausbau-balance.test.js.
 
    Keine Sackgasse: Holz ist der Anfang von allem (jeder Bau, Bretter, Brot, Ziegel). Darum kostet der Holzfäller
      nichts – auch wer sein ganzes Holz verbaut oder zersägt hat, kommt wieder auf die Beine. Alles andere lässt
@@ -181,7 +185,7 @@ export const GEBAEUDE = {
   /* ---------- Handwerk ---------- */
   muehle: {
     name: 'Mühle', gruppe: 'handwerk', b: 2, t: 2, abForum: 1, kosten: { holz: 20, stein: 15 }, bauzeit: 200,
-    arbeitsplaetze: 1, rezepte: [{ rein: { weizen: 2 }, raus: { mehl: 2 }, takte: 150 }],
+    arbeitsplaetze: 1, rezepte: [{ rein: { weizen: 2 }, raus: { mehl: 2 }, takte: 140 }],
     stufen: werkStufen()
   },
   baeckerei: {

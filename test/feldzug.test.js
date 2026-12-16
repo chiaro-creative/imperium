@@ -182,7 +182,7 @@ test('Tribut: was nicht ins Lager passt, verfällt; Loyalität sinkt ohne Armee,
   const e = z.welt.voelker.etrusker;
   e.haltung = 'tribut'; e.loyalitaet = 22;
   ruhigeNachbarn(z);
-  z.lager.weizen = 255;                           // Lager fasst 270 (Forum 120 + Lager 150)
+  z.lager.weizen = 305;                           // Lager fasst 320 (Forum 120 + Lager 200)
   const ev = lausche(['tribut-erhalten', 'tribut-wackelt', 'volk-abgefallen'], () => {
     for (let tag = 26; tag <= 50; tag++) bis(z, tag * T + 10);
   });

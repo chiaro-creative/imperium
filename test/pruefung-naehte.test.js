@@ -17,10 +17,10 @@ import { dorf, stelle } from './dorf-a-hilfe.js';
 
 const PLATZ = GEBAEUDE.hafen.festerPlatz;
 
-/* Dorf auf Forum 4 mit fertigem Hafen und seiner festen Straße. */
+/* Dorf auf Forum 5 mit fertigem Hafen und seiner festen Straße. */
 function dorfMitHafen() {
   const z = dorf();
-  z.forum.stufe = 4; z.gebaeude.find(g => g.typ === 'forum').stufe = 4;
+  z.forum.stufe = 5; z.gebaeude.find(g => g.typ === 'forum').stufe = 5;
   Object.assign(z.lager, { bretter: 500, quader: 500, muenzen: 500 });
   const r = baue(z, 'hafen', PLATZ.x, PLATZ.y);
   assert.ok(r.ok, 'Hafen gebaut');
@@ -44,7 +44,7 @@ test('Aufstellung laden: der Hafen bleibt an seinem festen Platz, seine Straße 
 
 test('Aufstellung von vor dem Hafen laden: der Hafen bleibt, wo er ist', () => {
   const z = dorf();
-  z.forum.stufe = 4; z.gebaeude.find(g => g.typ === 'forum').stufe = 4;
+  z.forum.stufe = 5; z.gebaeude.find(g => g.typ === 'forum').stufe = 5;
   assert.ok(speichereAufstellung(z, 2, 'ohne Hafen').ok);
   Object.assign(z.lager, { bretter: 500, quader: 500, muenzen: 500 });
   const hafen = baue(z, 'hafen', PLATZ.x, PLATZ.y).gebaeude;

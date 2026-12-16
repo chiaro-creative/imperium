@@ -18,6 +18,7 @@ import { taktProduktion } from '../src/dorf/produktion.js';
 import { taktMilitaer, soldaten } from '../src/dorf/militaer.js';
 import { taktEinwohner, einwohnerZahl } from '../src/dorf/einwohner.js';
 import { taktZufriedenheit } from '../src/dorf/zufriedenheit.js';
+import { taktMiete } from '../src/dorf/miete.js';
 import { taktAuftraege } from '../src/dorf/auftraege.js';
 import { richteWeltEin, schickeArmee, feldzugInfo } from '../src/welt/welt.js';
 import {
@@ -348,7 +349,7 @@ test('Abwesenheit: in Stücken nachgeholt ergibt genau dasselbe wie auf einmal',
 /* Nur das Dorf, ohne Welt (taktWelt fehlt) – wie kern/spiel.js spielTakt sonst */
 function dorfTakt(z) {
   taktZeit(z); taktBauen(z); taktRodung(z); taktProduktion(z); taktMilitaer(z);
-  taktEinwohner(z); taktZufriedenheit(z); taktAuftraege(z);
+  taktEinwohner(z); taktZufriedenheit(z); taktMiete(z); taktAuftraege(z);
 }
 
 test('Abwesenheit: das Dorf arbeitet beim Nachholen genau wie beim normalen Spielen (Vergleich ohne Welt)', () => {

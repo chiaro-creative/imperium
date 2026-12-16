@@ -22,8 +22,8 @@ import { REGELN } from '../src/daten/regeln.js';
 REGELN.wegPflicht = false;
 const T = TAKTE_PRO_TAG;
 
-/** Dorf auf Forum 5 mit fertiger Kaserne (Stufe 3: 70 %), n freien Einwohnern, vollem Lager; Stall/Werkstatt auf Wunsch. */
-function dorf({ n = 20, stall = false, werkstatt = false, stufe = 5 } = {}) {
+/** Dorf auf Forum 6 mit fertiger Kaserne (Stufe 3: 70 %), n freien Einwohnern, vollem Lager; Stall/Werkstatt auf Wunsch. */
+function dorf({ n = 20, stall = false, werkstatt = false, stufe = 6 } = {}) {
   const z = neuerZustand();
   z.zeit.takt = 600;
   z.forum.stufe = stufe;
@@ -92,10 +92,10 @@ test('Jede Einheit hat ihren Platz: keine ist nur eine schlechtere, teurere ande
   assert.ok(EINHEITEN.reiter.gegen.bogen > 0 && EINHEITEN.reiter.gegen.phalanx < 0 && EINHEITEN.reiter.gegen.mauern < 0);
 });
 
-test('Gebäude: Stall 3×2 ab Forum 4, Belagerungswerkstatt 3×3 ab Forum 5, beide einmalig', () => {
+test('Gebäude: Stall 3×2 und Belagerungswerkstatt 3×3 ab Forum 6, beide einmalig', () => {
   const s = GEBAEUDE.stall, w = GEBAEUDE.werkstatt;
-  assert.deepEqual([s.name, s.b, s.t, s.abForum, s.einmalig, s.gruppe], ['Stall', 3, 2, 4, true, 'militaer']);
-  assert.deepEqual([w.name, w.b, w.t, w.abForum, w.einmalig, w.gruppe], ['Belagerungswerkstatt', 3, 3, 5, true, 'militaer']);
+  assert.deepEqual([s.name, s.b, s.t, s.abForum, s.einmalig, s.gruppe], ['Stall', 3, 2, 6, true, 'militaer']);
+  assert.deepEqual([w.name, w.b, w.t, w.abForum, w.einmalig, w.gruppe], ['Belagerungswerkstatt', 3, 3, 6, true, 'militaer']);
   assert.ok(s.bauzeit > 0 && w.bauzeit > 0 && Object.keys(s.kosten).length && Object.keys(w.kosten).length);
 });
 
@@ -115,10 +115,11 @@ test('Reiter nur mit fertigem Stall, Rammbock und Katapult nur mit fertiger Werk
   assert.equal(kannAusbilden(z, 'katapult').grund, 'werkstatt-im-bau');
   w.status = 'aktiv'; z.rev++;
   assert.equal(kannAusbilden(z, 'katapult').ok, true);
+  z.forum.stufe = 5;
+  assert.deepEqual(kannAusbilden(z, 'rammbock'), { ok: false, grund: 'forum-stufe', abForum: 6 });
+  assert.deepEqual(kannAusbilden(z, 'reiter'), { ok: false, grund: 'forum-stufe', abForum: 6 });
   z.forum.stufe = 4;
-  assert.deepEqual(kannAusbilden(z, 'rammbock'), { ok: false, grund: 'forum-stufe', abForum: 5 });
-  z.forum.stufe = 3;
-  assert.deepEqual(kannAusbilden(z, 'reiter'), { ok: false, grund: 'forum-stufe', abForum: 4 });
+  assert.deepEqual(kannAusbilden(z, 'legionaer'), { ok: false, grund: 'forum-stufe', abForum: 5 });
   z.gebaeude = z.gebaeude.filter(g => g.typ !== 'kaserne'); z.rev++;
   assert.equal(kannAusbilden(z, 'reiter').grund, 'keine-kaserne', 'ohne Kaserne keine Ausbildung, auch nicht im Stall');
 });

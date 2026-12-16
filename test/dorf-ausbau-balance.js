@@ -11,7 +11,9 @@
    ersten Takt an – bezahlt werden sie trotzdem). Dazu kommt die Bauzeit des Forums.
 
    Münzen kommen außer aus der Münzprägerei aus Aufträgen und Tribut. Beides hängt am Spieler und an der Welt und
-   wird hier als fester Betrag je Spieltag gerechnet (MUENZEN_JE_TAG, hergeleitet in daten/auftraege.js). */
+   wird hier als fester Betrag je Spieltag gerechnet (MUENZEN_JE_TAG, hergeleitet in daten/auftraege.js). Die Miete
+   (KONZEPT 15.1) kommt dazu: Häuser stehen im Probedorf nicht, darum wird sie für die Häuser aus daten/stufen.js
+   gerechnet, voll bewohnt und mit der Laune des Probedorfs. */
 
 import { neuerZustand, erzeugeGebaeude, erzeugeEinwohner } from '../src/kern/zustand.js';
 import { taktZeit, zeitInfo, TAKTE_PRO_TAG } from '../src/kern/zeit.js';
@@ -22,62 +24,63 @@ import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { FORUM } from '../src/daten/forum.js';
 import { MUENZEN_JE_TAG } from '../src/daten/auftraege.js';
 import { menge } from '../src/dorf/lager.js';
+import { mietLaune, mietSatz } from '../src/dorf/miete.js';
+import { dorfAuf, HAUS_STUFE_JE_FORUM } from '../src/daten/stufen.js';
 
 /* Das Dorf je Stufe: [typ, Zahl, Stufe, Wahl]. Wahl = Nummer des Rezepts (Weide 0 Rinder, 1 Schafe, 2 Pferde, 3 Milch;
    Mine 0 Eisen, 1 Gold; Schmied 0 Waffen, 1 Werkzeug). Felder, Lager, Häuser und Deko stehen nicht in der Liste –
    Felder schon (sie liefern), Häuser nicht (Einwohner werden direkt angelegt). einwohner = Mittel der Stufe. */
 export const PLAN = {
   3: {
-    einwohner: 24, soldaten: 1,
+    einwohner: 48, soldaten: 14,
     betriebe: [
-      ['weizenfeld', 3], ['muehle', 1, 2], ['baeckerei', 1, 2], ['holzfaeller', 2, 2], ['saegewerk', 2, 2], ['steinbruch', 2, 2],
-      ['steinmetz', 2, 2], ['lehmgrube', 1], ['ziegelei', 1, 2], ['weinberg', 2], ['kelterei', 1], ['taverne', 1, 2], ['marktplatz', 1],
-      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 0]
+      ['weizenfeld', 7], ['muehle', 2], ['baeckerei', 2, 2], ['holzfaeller', 2, 2], ['saegewerk', 2, 2], ['steinbruch', 2, 2],
+      ['lehmgrube', 1], ['ziegelei', 1, 2], ['taverne', 1, 2], ['marktplatz', 1],
+      ['steinmetz', 1, 2], ['weinberg', 1], ['kelterei', 1]
     ],
-    neu: ['mine', 'schmelze', 'schmied', ['steinmetz', 2, 2], ['steinbruch', 2, 2], ['ziegelei', 2], ['saegewerk', 2, 2]]
+    neu: ['steinmetz', ['steinmetz', 2], ['steinbruch', 2, 2], ['ziegelei', 2], ['saegewerk', 2, 2], 'weinberg', 'kelterei', 'wachturm', 'wachturm', ['taverne', 2], ['kaserne', 2], 'haus', ['haus', 3, 3], 'weizenfeld', 'weizenfeld']
   },
   4: {
-    einwohner: 32, soldaten: 2,
+    einwohner: 62, soldaten: 18,
     betriebe: [
-      ['weizenfeld', 5], ['muehle', 1, 2], ['baeckerei', 2, 2], ['holzfaeller', 2, 2], ['saegewerk', 2, 2], ['steinbruch', 2, 3],
-      ['steinmetz', 3, 2], ['lehmgrube', 1], ['ziegelei', 1, 2], ['weinberg', 2], ['kelterei', 1], ['taverne', 1, 2], ['marktplatz', 1],
-      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 0],
-      ['weide', 1, 1, 1], ['weberei', 1], ['badehaus', 1]
+      ['weizenfeld', 9], ['muehle', 3], ['baeckerei', 3, 2], ['holzfaeller', 3, 2], ['saegewerk', 2, 2], ['steinbruch', 2, 2],
+      ['lehmgrube', 1, 2], ['ziegelei', 2, 2], ['taverne', 1, 2], ['marktplatz', 1], ['steinmetz', 2, 2], ['weinberg', 1], ['kelterei', 1],
+      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 0], ['bogner', 1]
     ],
-    neu: ['weide', 'weberei', 'badehaus', 'weizenfeld', 'baeckerei', 'steinmetz', ['steinbruch', 3, 2], ['steinmetz', 2]]
+    neu: ['mine', 'schmelze', 'schmied', 'bogner', 'steinmetz', 'ziegelei', 'weizenfeld', 'weizenfeld', 'muehle', 'holzfaeller', ['lager', 3], ['haus', 3, 4], ['haus', 4, 2]]
   },
   5: {
-    einwohner: 40, soldaten: 2,
+    einwohner: 78, soldaten: 22,
     betriebe: [
-      ['weizenfeld', 6], ['muehle', 1, 3], ['baeckerei', 2, 2], ['holzfaeller', 2, 2], ['saegewerk', 2, 2], ['steinbruch', 2, 3],
-      ['steinmetz', 3, 2], ['lehmgrube', 1], ['ziegelei', 1, 2], ['weinberg', 2], ['kelterei', 1], ['taverne', 1, 2], ['marktplatz', 1],
-      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 1],
-      ['weide', 1, 1, 1], ['weberei', 1], ['badehaus', 1], ['weide', 1, 1, 3], ['kaeserei', 1],
-      ['mine', 1, 1, 1], ['schmelze', 1], ['muenzpraegerei', 1]
+      ['weizenfeld', 12], ['muehle', 3, 2], ['baeckerei', 4, 2], ['holzfaeller', 3, 2], ['saegewerk', 2, 2], ['steinbruch', 2, 3],
+      ['lehmgrube', 1, 2], ['ziegelei', 2, 2], ['taverne', 2, 2], ['marktplatz', 1], ['steinmetz', 2, 3], ['weinberg', 1], ['kelterei', 1],
+      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 0], ['bogner', 1],
+      ['weide', 1, 1, 1], ['weide', 1, 1, 0], ['weberei', 1], ['gerberei', 1], ['hafen', 1]
     ],
-    neu: ['kaeserei', 'weide', 'mine', 'schmelze', 'muenzpraegerei', 'weizenfeld', ['muehle', 3]]
+    neu: ['weide', 'weide', 'weberei', 'gerberei', 'hafen', 'taverne', 'weizenfeld', 'weizenfeld', 'weizenfeld', 'baeckerei', ['steinmetz', 3, 2], ['steinbruch', 3, 2], ['kaserne', 3], ['muehle', 2, 3], ['haus', 4, 4], 'haus']
   },
   6: {
-    einwohner: 50, soldaten: 2,
+    einwohner: 92, soldaten: 26,
     betriebe: [
-      ['weizenfeld', 8], ['muehle', 2, 3], ['baeckerei', 2, 2], ['holzfaeller', 3, 2], ['saegewerk', 2, 2], ['steinbruch', 3, 3],
-      ['steinmetz', 4, 2], ['lehmgrube', 1], ['ziegelei', 1, 2], ['weinberg', 1], ['kelterei', 1], ['taverne', 1, 2], ['marktplatz', 1],
-      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 1], ['olivenhain', 2], ['oelpresse', 1],
-      ['weide', 1, 1, 1], ['weberei', 1], ['badehaus', 1], ['weide', 1, 1, 3], ['kaeserei', 1],
-      ['mine', 1, 1, 1], ['schmelze', 1], ['muenzpraegerei', 1], ['salbenkueche', 1], ['theater', 1]
+      ['weizenfeld', 15], ['muehle', 4, 2], ['baeckerei', 5, 2], ['holzfaeller', 3, 3], ['saegewerk', 2, 2], ['steinbruch', 2, 3],
+      ['lehmgrube', 1, 2], ['ziegelei', 2, 2], ['taverne', 2, 3], ['marktplatz', 1], ['steinmetz', 2, 3], ['weinberg', 1], ['kelterei', 1],
+      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 1], ['bogner', 1],
+      ['weide', 1, 1, 1], ['weide', 1, 1, 2], ['weberei', 1], ['gerberei', 1], ['hafen', 1],
+      ['mine', 1, 1, 1], ['schmelze', 1], ['muenzpraegerei', 1], ['olivenhain', 1], ['oelpresse', 1]
     ],
-    neu: ['salbenkueche', 'theater', 'holzfaeller', 'olivenhain', 'olivenhain', 'oelpresse', 'steinmetz', 'steinbruch', 'weizenfeld', 'weizenfeld', 'muehle']
+    neu: ['mine', 'schmelze', 'muenzpraegerei', 'olivenhain', 'oelpresse', 'stall', 'werkstatt', 'weizenfeld', 'weizenfeld', 'weizenfeld', 'muehle', 'baeckerei', ['haus', 5, 3]]
   },
   7: {
-    einwohner: 56, soldaten: 3,
+    einwohner: 106, soldaten: 30,
     betriebe: [
-      ['weizenfeld', 9], ['muehle', 2, 3], ['baeckerei', 2, 2], ['holzfaeller', 3, 2], ['saegewerk', 2, 2], ['steinbruch', 3, 3],
-      ['steinmetz', 4, 3], ['lehmgrube', 1], ['ziegelei', 1, 2], ['weinberg', 1], ['kelterei', 1], ['taverne', 1, 2], ['marktplatz', 1],
-      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 1], ['olivenhain', 2], ['oelpresse', 1],
-      ['weide', 1, 1, 1], ['weberei', 1], ['badehaus', 1], ['weide', 1, 1, 3], ['kaeserei', 1],
-      ['mine', 1, 2, 1], ['schmelze', 1, 2], ['muenzpraegerei', 1], ['salbenkueche', 1], ['theater', 1]
+      ['weizenfeld', 17], ['muehle', 5, 2], ['baeckerei', 6, 2], ['holzfaeller', 4, 3], ['saegewerk', 2, 3], ['steinbruch', 3, 3],
+      ['lehmgrube', 1, 2], ['ziegelei', 2, 3], ['taverne', 2, 3], ['marktplatz', 1], ['steinmetz', 3, 3], ['weinberg', 1], ['kelterei', 1],
+      ['mine', 1, 1, 0], ['schmelze', 1], ['schmied', 1, 1, 1], ['bogner', 1],
+      ['weide', 1, 1, 1], ['weide', 1, 1, 2], ['weide', 1, 1, 3], ['weberei', 1], ['gerberei', 1], ['hafen', 1, 2],
+      ['mine', 1, 2, 1], ['schmelze', 1, 2], ['muenzpraegerei', 1], ['olivenhain', 1], ['oelpresse', 1],
+      ['kaeserei', 1], ['garumsiederei', 1], ['salbenkueche', 1], ['badehaus', 1]
     ],
-    neu: ['weizenfeld', ['steinmetz', 3, 4], ['mine', 2], ['schmelze', 2], ['hausausbau3', 4]]
+    neu: ['holzfaeller', 'kaeserei', 'garumsiederei', 'salbenkueche', 'badehaus', 'weide', 'steinmetz', 'steinbruch', 'weizenfeld', 'weizenfeld', 'baeckerei', ['hafen', 2], ['mine', 2], ['schmelze', 2], ['haus', 5, 4], ['haus', 6, 2]]
   }
 };
 
@@ -100,13 +103,11 @@ const MIT_GANZ = new Set(['brot', 'weizen', 'mehl', 'wein', 'oel', 'fisch', 'kae
 const MIT_HOECHSTENS = 40;
 
 /* Was ein Eintrag in „neu“ kostet: 'typ' = ein Neubau, ['typ', stufe, n] = n Gebäude (Vorgabe 1) von der Stufe
-   darunter auf diese Stufe ausbauen,
-   ['hausausbau3', n] = n Häuser auf Stufe 3. */
+   darunter auf diese Stufe ausbauen. */
 export function kostenVon(eintrag) {
   const aus = {};
   const dazu = k => { for (const w in k) aus[w] = (aus[w] || 0) + k[w]; };
   if (typeof eintrag === 'string') dazu(GEBAEUDE[eintrag].kosten);
-  else if (eintrag[0] === 'hausausbau3') for (let i = 0; i < eintrag[1]; i++) dazu(GEBAEUDE.haus.stufen[1].kosten);
   else for (let i = 0; i < (eintrag[2] || 1); i++) dazu(GEBAEUDE[eintrag[0]].stufen[eintrag[1] - 2].kosten);
   return aus;
 }
@@ -121,8 +122,8 @@ export function stufenKosten(stufe) {
   return summe;
 }
 
-/* Was ein normaler Spieler bei Forum 3 übrig hat (Probespieler „normal“ aus test/dorf-a-balance.js, gerundet). */
-export const START_FORUM3 = { tag: 14, lager: { brot: 250, weizen: 40, mehl: 40, holz: 40, stein: 80, bretter: 40, quader: 20, ziegel: 80, wein: 20, muenzen: 60 } };
+/* Was der gemütliche Spieler bei Forum 3 übrig hat (test/gemuetlicher-bot.js, gerundet). */
+export const START_FORUM3 = { tag: 13, lager: { brot: 170, weizen: 60, mehl: 40, holz: 60, stein: 80, bretter: 40, ziegel: 40, muenzen: 90 } };
 
 /** Baut das Probedorf einer Stufe. start = { tag, lager } (Spieltag seit Beginn, Lagerbestand beim Erreichen der Stufe). */
 export function probedorf(stufe, start = { tag: PLAN[stufe].tag, lager: { brot: 60, weizen: 40 } }) {
@@ -168,12 +169,12 @@ export function spieleStufe(stufe, start, maxTage = 25) {
   const { z, arbeiter } = probedorf(stufe, start);
   const kosten = stufenKosten(stufe);
   const anfang = { ...z.lager };
-  const muenzenJeTakt = MUENZEN_JE_TAG[stufe] / TAKTE_PRO_TAG;
+  const mieteVoll = dorfAuf(stufe).haus * mietSatz(HAUS_STUFE_JE_FORUM[stufe - 1]);
   let muenzRest = 0, fertig = null, tiefsteStimmung = 100, hunger = 0;
   const felder = z.gebaeude.filter(g => GEBAEUDE[g.typ].feld);
   for (let t = 0; t < maxTage * TAKTE_PRO_TAG; t++) {
     taktZeit(z); taktBauen(z); taktProduktion(z); taktZufriedenheit(z);
-    muenzRest += muenzenJeTakt;
+    muenzRest += (MUENZEN_JE_TAG[stufe] + mieteVoll * mietLaune(z.zufriedenheit.wert)) / TAKTE_PRO_TAG;
     if (muenzRest >= 1) { const n = Math.floor(muenzRest); z.lager.muenzen = (z.lager.muenzen || 0) + n; muenzRest -= n; }
     if (t % 30 === 0) {
       for (const g of felder) {

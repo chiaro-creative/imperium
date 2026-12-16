@@ -27,6 +27,7 @@ const DATEIEN = [
   'src/daten/ketten.js',
   'src/daten/regeln.js',
   'src/daten/start.js',
+  'src/daten/stufen.js',
   'src/daten/volk.js',
   'src/daten/waren.js',
   'src/daten/zeit.js',

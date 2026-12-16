@@ -26,8 +26,10 @@ const WERKSTAETTEN = ['holzfaeller', 'steinbruch', 'lehmgrube', 'mine', 'muehle'
   'ziegelei', 'kelterei', 'oelpresse', 'schmelze', 'schmied', 'bogner',
   /* Dorf-Ausbau (KONZEPT 13.1): die neuen Betriebe bekommen dieselben zwei Stufen */
   'weide', 'gerberei', 'weberei', 'kaeserei', 'muenzpraegerei', 'garumsiederei', 'salbenkueche', 'hafen'];
-/* Dorf-Ausbau: die Steinmauer bekommt Stufe 2 „verstärkt“ ab Forum 7, das Haus Stufe 3 ab Forum 7 (KONZEPT 13.1) */
+/* Höchste Stufe ab …: Steinmauer „verstärkt“ und Haus Stufe 6 ab Forum 7, Hafen ab 7, Lager und Wachturm ab 4, alle
+   anderen ab 5 (KONZEPT 15.1: verteilt statt alles auf Forum 3) */
 const SPAETE_STUFEN = { haus: 7, steinmauer: 7 };
+const HOECHSTE_AB = { haus: 7, steinmauer: 7, hafen: 7, lager: 4, wachturm: 4 };
 const MIT_STUFEN = ['haus', 'lager', 'taverne', 'kaserne', 'wachturm', 'steinmauer', ...WERKSTAETTEN];
 
 /** Volles Lager für jeden Ausbau (direkt gesetzt, die Grenze des Lagers zählt beim Bezahlen nicht). */
@@ -60,19 +62,19 @@ test('Stufen gibt es genau dort, wo es Sinn ergibt: Wohnen, Lager, Taverne, Kase
   for (const typ of MIT_STUFEN) {
     const st = GEBAEUDE[typ].stufen;
     assert.ok(st[0].abForum >= 2, typ + ': Stufe 2 frühestens ab Forum 2');
-    if (SPAETE_STUFEN[typ]) assert.equal(st[st.length - 1].abForum, SPAETE_STUFEN[typ], typ + ': höchste Stufe ab Forum ' + SPAETE_STUFEN[typ]);
-    else if (st[1]) assert.equal(st[1].abForum, 3, typ + ': Stufe 3 ab Forum 3');
+    assert.equal(st[st.length - 1].abForum, HOECHSTE_AB[typ] || 5, typ + ': höchste Stufe ab Forum ' + (HOECHSTE_AB[typ] || 5));
+    for (let i = 1; i < st.length; i++) assert.ok(st[i].abForum > st[i - 1].abForum, typ + ': je Forum-Stufe höchstens eine neue Ausbaustufe');
     if (st[1]) assert.ok(st[1].kosten.quader || st[1].kosten.muenzen, typ + ': Stufe 3 kostet Quader oder Münzen');
     for (const s of st) assert.ok(s.bauzeit > 0 && Object.keys(s.kosten).length > 0, typ + ': Ausbau kostet etwas und dauert');
   }
 });
 
 test('stufenWert: höchste erreichte Stufe, die das Feld nennt, sonst der Grundwert', () => {
-  assert.equal(stufenWert(GEBAEUDE.lager, 1, 'lager'), 150);
-  assert.equal(stufenWert(GEBAEUDE.lager, 2, 'lager'), 250);
-  assert.equal(stufenWert(GEBAEUDE.lager, 3, 'lager'), 400);
-  assert.equal(stufenWert(GEBAEUDE.lager, 9, 'lager'), 400, 'zu hohe Stufe zählt wie die höchste');
-  assert.equal(stufenWert(GEBAEUDE.lager, undefined, 'lager'), 150);
+  assert.equal(stufenWert(GEBAEUDE.lager, 1, 'lager'), 200);
+  assert.equal(stufenWert(GEBAEUDE.lager, 2, 'lager'), 350);
+  assert.equal(stufenWert(GEBAEUDE.lager, 3, 'lager'), 500);
+  assert.equal(stufenWert(GEBAEUDE.lager, 9, 'lager'), 500, 'zu hohe Stufe zählt wie die höchste');
+  assert.equal(stufenWert(GEBAEUDE.lager, undefined, 'lager'), 200);
   assert.equal(stufenWert(GEBAEUDE.muehle, 1, 'tempo', 1), 1);
   assert.equal(stufenWert(GEBAEUDE.muehle, 3, 'tempo', 1), 1.5);
   assert.equal(stufenWert(GEBAEUDE.weizenfeld, 3, 'tempo', 1), 1, 'ohne Stufen gilt der Ersatzwert');
@@ -170,21 +172,21 @@ for (const typ of MIT_STUFEN) {
 
 /* ------------------------------------------------------------------ Wirkung je Gebäude */
 
-test('Lager: 150 / 250 / 400 Platz je Ware; während des Ausbaus gilt der alte Platz, nichts geht verloren', () => {
+test('Lager: 200 / 350 / 500 Platz je Ware; während des Ausbaus gilt der alte Platz, nichts geht verloren', () => {
   const z = dorf();
   const vorher = kapazitaet(z);
   const g = stelle(z, 'lager', 16, 16);
   geaendert(z);
-  assert.equal(kapazitaet(z), vorher + 150);
-  z.lager.holz = vorher + 150;                         // randvoll
+  assert.equal(kapazitaet(z), vorher + 200);
+  z.lager.holz = vorher + 200;                         // randvoll
   z.forum.stufe = 2; Object.assign(z.lager, { bretter: 40, ziegel: 20 });
   assert.equal(baueAus(z, g.id).ok, true);
-  assert.equal(kapazitaet(z), vorher + 150, 'im Ausbau zählt die alte Stufe weiter');
-  assert.equal(menge(z, 'holz'), vorher + 150);
+  assert.equal(kapazitaet(z), vorher + 200, 'im Ausbau zählt die alte Stufe weiter');
+  assert.equal(menge(z, 'holz'), vorher + 200);
   arbeite(z, GEBAEUDE.lager.stufen[0].bauzeit);
-  assert.equal(kapazitaet(z), vorher + 250);
+  assert.equal(kapazitaet(z), vorher + 350);
   bisStufe(z, g, 3);
-  assert.equal(kapazitaet(z), vorher + 400);
+  assert.equal(kapazitaet(z), vorher + 500);
 });
 
 test('Werkstätten: Stufe 2 arbeitet 25 % schneller, Stufe 3 50 % – mit demselben einen Arbeiter', () => {
@@ -213,7 +215,7 @@ test('Werkstätten: Ausbau gibt die Arbeiter frei, ein angefangener Durchgang l�
   arbeite(z, 100);
   const fort = g.prod.fort;
   assert.ok(fort > 0);
-  z.forum.stufe = 2; vollesLager(z);
+  z.forum.stufe = 3; vollesLager(z);
   baueAus(z, g.id);
   assert.deepEqual(g.arbeiter, []);
   assert.equal(betriebZustand(z, g).grund, 'im-bau');
@@ -222,7 +224,7 @@ test('Werkstätten: Ausbau gibt die Arbeiter frei, ein angefangener Durchgang l�
 });
 
 test('Taverne: ausgebaut stärker und mit größerer Reichweite; von zwei Tavernen zählt die stärkste', () => {
-  const z = dorf();
+  const z = dorf(); z.forum.stufe = 2;
   z.gebaeude = z.gebaeude.filter(g => g.typ === 'forum');
   const forum = z.gebaeude[0];
   forum.x = 2; forum.y = 2;                            // weit weg: das Forum zählt hier nicht mit

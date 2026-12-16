@@ -270,9 +270,9 @@ test('Forum-Aufstieg nach Rodung: das Gerodete bleibt, das Feld ist nie kleiner 
 test('Süden bis ans Ufer: Hafen, feste Straße und Fluss bleiben richtig; der Platz des Hafens bleibt frei', () => {
   const P = GEBAEUDE.hafen.festerPlatz;
   /* ohne Hafen: der Platz liegt im gerodeten Feld, aber nur der Hafen darf dorthin */
-  const z = dorfAb(4);
+  const z = dorfAb(5);
   Object.assign(z.lager, { bretter: 900, quader: 900, holz: 900, stein: 900 });
-  for (let i = 0; i < 4; i++) rodeFertig(z, 'sueden');
+  for (let i = 0; i < 3; i++) rodeFertig(z, 'sueden');          // Feld 36 ab Forum 5 (bis 15.12.: Forum 4, vier Rodungen)
   assert.equal(baufeld(z).y1, 49);
   assert.equal(kannBauen(z, 'haus', P.x, P.y).grund, 'hafen-platz');
   assert.equal(kannBauen(z, 'haus', P.x - 2, P.y - 1).grund, 'hafen-platz', 'auch teilweise');
@@ -284,7 +284,7 @@ test('Süden bis ans Ufer: Hafen, feste Straße und Fluss bleiben richtig; der P
   const haus = stelle(z, 'haus', 12, 46);
   assert.equal(versetze(z, haus.id, P.x - 1, 47).ok, false);
   /* mit Hafen gebaut, danach nach Süden gerodet: die feste Straße wird zur gewöhnlichen */
-  const y = dorfAb(4);
+  const y = dorfAb(5);
   Object.assign(y.lager, { bretter: 900, quader: 900 });
   baue(y, 'hafen', P.x, P.y);
   const vorher = festeStrasse(y).length;

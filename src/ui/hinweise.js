@@ -247,13 +247,13 @@ export const HINWEISE = [
    mit einem Satz („aufstieg.<eintrag>“, sonst „gebaeude.<typ>“); alle übrigen neuen Gebäude stehen in einer Zeile
    „Außerdem“. Stufen ohne Eintrag zeigen alle neuen Gebäude. */
 export const AUFSTIEG = {
-  2: ['kaserne', 'marktplatz', 'steinmetz', 'ziegelei'],
-  3: ['steinmauer', 'mine', 'schmied', 'olivenhain'],
-  4: ['weberei', 'weide', 'einheit:legionaer', 'hafen'],
-  5: ['muenzpraegerei', 'rezept:mine', 'werkstatt', 'garumsiederei'],
-  6: ['salbenkueche', 'theater', 'ausbau:hafen'],
-  7: ['ausbau:haus', 'ausbau:steinmauer'],
-  8: ['triumphbogen']
+  2: ['taverne', 'kaserne', 'ziegelei', 'ausbau:haus'],
+  3: ['steinmetz', 'weinberg', 'palisade', 'wachturm'],
+  4: ['mine', 'schmied', 'steinmauer', 'einheit:bogenschuetze'],
+  5: ['weberei', 'weide', 'einheit:legionaer', 'hafen'],
+  6: ['muenzpraegerei', 'olivenhain', 'stall', 'werkstatt'],
+  7: ['kaeserei', 'garumsiederei', 'salbenkueche', 'badehaus'],
+  8: ['triumphbogen', 'theater', 'balliste']
 };
 export const AUFSTIEG_ZEILEN = 4;
 

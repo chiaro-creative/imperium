@@ -9,6 +9,9 @@ import { REGELN } from '../src/daten/regeln.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { TAKTE_PRO_TAG } from '../src/kern/zeit.js';
 import { MUENZEN_JE_TAG } from '../src/daten/auftraege.js';
+import { FORUM } from '../src/daten/forum.js';
+import { dorfAuf, HAUS_STUFE_JE_FORUM } from '../src/daten/stufen.js';
+import { mietSatz } from '../src/dorf/miete.js';
 import { PLAN, spieleBis8 } from './dorf-ausbau-balance.js';
 
 REGELN.wegPflicht = false;            // das Probedorf legt keine Straßen
@@ -34,7 +37,7 @@ test('Jede Stufe baut auf die vorige: was neu ist, war vorher schon freigeschalt
   }
 });
 
-test('Münzen für Forum 6–8: Aufträge und Tribut allein reichen nicht – die Münzprägerei ist nötig, aber genug', () => {
+test('Münzen für Forum 7 und 8: die Miete trägt, aber erst die Münzprägerei macht es flott (KONZEPT 15.1)', () => {
   /* Papierrechnung wie im Kommentar von daten/auftraege.js */
   const mine = GEBAEUDE.mine.rezepte[1], schmelze = GEBAEUDE.schmelze.rezepte.find(r => r.raus.gold), praege = GEBAEUDE.muenzpraegerei.rezepte[0];
   const ARBEIT = TAKTE_PRO_TAG * 0.875;                       // Nacht halbes Tempo
@@ -42,10 +45,12 @@ test('Münzen für Forum 6–8: Aufträge und Tribut allein reichen nicht – di
   const gold = Math.min(golderz / schmelze.rein.golderz, ARBEIT / schmelze.takte) * schmelze.raus.gold;
   const muenzen = Math.min(gold / praege.rein.gold, ARBEIT / praege.takte) * praege.raus.muenzen;
   assert.ok(muenzen >= 25, 'Prägerei mit einer Gold-Mine: ' + muenzen.toFixed(1) + ' Münzen je Tag');
-  const forum8 = 400, ohne = forum8 / MUENZEN_JE_TAG[7], mit = forum8 / (MUENZEN_JE_TAG[7] + muenzen);
-  assert.ok(ohne > 15, 'ohne Prägerei ' + ohne.toFixed(1) + ' Tage – zu leicht');
-  assert.ok(mit < 10, 'mit Prägerei ' + mit.toFixed(1) + ' Tage');
+  /* Seit der Miete geht es auch ohne Prägerei, nur deutlich langsamer (bis 15.12.2026 war sie Pflicht) */
+  const grund = MUENZEN_JE_TAG[7] + dorfAuf(7).haus * mietSatz(HAUS_STUFE_JE_FORUM[6]);
+  const forum8 = FORUM[7].kosten.muenzen, ohne = forum8 / grund, mit = forum8 / (grund + muenzen);
+  assert.ok(ohne > 5 && ohne < 12, 'ohne Prägerei ' + ohne.toFixed(1) + ' Tage');
+  assert.ok(mit < ohne * 0.8, 'mit Prägerei ' + mit.toFixed(1) + ' Tage statt ' + ohne.toFixed(1));
   /* und in der Probe wird tatsächlich geprägt */
-  const f6 = ERGEBNIS.find(e => e.stufe === 5);
-  assert.ok(f6.je.muenzen > MUENZEN_JE_TAG[5] + 15, 'Forum 5→6: ' + f6.je.muenzen + ' Münzen je Tag');
+  const f6 = ERGEBNIS.find(e => e.stufe === 6), f5 = ERGEBNIS.find(e => e.stufe === 5);
+  assert.ok(f6.je.muenzen > f5.je.muenzen + 15, 'Forum 6→7: ' + f6.je.muenzen + ' Münzen je Tag, Forum 5→6: ' + f5.je.muenzen);
 });

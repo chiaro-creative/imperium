@@ -188,19 +188,15 @@ export const AUFTRAEGE = [
     ziele: [{ art: 'ware', ware: 'bogen', soll: [4, 8] }], zahlt: { muenzen: 0.7, bretter: 0.3 } },
 
   /* ---- Händler ab Forum 4 (Dorf-Ausbau) ----
-     Münzen-Rechnung für Forum 6–8 (100 / 200 / 400 Münzen, dazu Theater 50, Triumphbogen 300):
-       Aufträge  An der Tafel hängen drei; ein erfüllter kommt nach einem Tag wieder. Ein Spieler, der nebenher
-                 liefert, schafft etwa einen je Spieltag. Ein Händler ab Forum 4 zahlt für eine Lieferung 20–45 Münzen
-                 (Wert × 1,3, davon 60–80 % in Münzen, je Stufe 40 % mehr Menge), der Senat 15–50. Davon gehen Waren
-                 ab, die man sonst verbaut hätte – netto rund 10–15 Münzen je Tag.
-       Tribut    Ein unterworfenes Volk gibt je Jahreszeit (6 Tage) 5–15 Münzen; ab Forum 5 hat ein Spieler meist
-                 zwei bis vier davon: 2–7 Münzen je Tag.
-       Prägerei  ab Forum 5: Gold-Mine (11,7 Golderz) und eine zweite Schmelze (5,8 Gold) → 29 Münzen je Tag;
-                 ausgebaut auf Stufe 2 an Mine und Schmelze gut 36.
-     Zusammen (MUENZEN_JE_TAG unten ohne Prägerei): Forum 5→6 15 + 29 = 44 je Tag → 100 Münzen und das Theater in
-     gut 3 Tagen; Forum 6→7 18 + 29 = 47 → 250 in 5–6 Tagen; Forum 7→8 20 + 36 = 56 → 460 (Forum, 4 Hausausbauten
-     ohne Münzen) in gut 8 Tagen. Ohne Prägerei bräuchte Forum 8 allein 20 Tage – die Münzprägerei ist also Pflicht,
-     und genau das soll Forum 5 lehren. Die Probe mit echter Produktion: test/ausbau-balance.test.js. */
+     Münzen-Rechnung (KONZEPT 15.1, gemessen mit test/gemuetlicher-bot.js, Zahlen in doku/balance-15.md):
+       Miete     die Grundeinnahme, jeden Morgen (dorf/miete.js): rund 10 Münzen je Tag auf Forum 2, 15 auf Forum 4,
+                 25 auf Forum 6, 35 auf Forum 8. Sie allein bezahlt jede Forum-Stufe, nur langsamer.
+       Aufträge  An der Tafel hängen drei; ein erfüllter kommt nach einem Tag wieder. Ein Händler ab Forum 4 zahlt für
+                 eine Lieferung 20–45 Münzen (Wert × 1,3, davon 60–80 % in Münzen, je Stufe 40 % mehr Menge), der Senat 15–50.
+       Tribut    Ein unterworfenes Volk gibt je Jahreszeit (6 Tage) 5–15 Münzen.
+       Prägerei  ab Forum 6: Gold-Mine (11,7 Golderz) und eine zweite Schmelze (5,8 Gold) → 29 Münzen je Tag; ausgebaut
+                 gut 36. Sie verdoppelt die Einnahmen und ist der schnelle Weg zu Forum 7 und 8, aber keine Pflicht.
+     Wer mehr hat, als das Dorf braucht: Roden (150, 300, 450 …), Handel, Geschenke an Völker. */
   { schluessel: 'h-schilde', art: 'liefern', von: 'haendler', abForum: 5,
     titel: 'Schilde für die Legion', text: 'Eine Legion zieht an die Grenze und braucht neue Schilde.',
     ziele: [{ art: 'ware', ware: 'schilde', soll: [4, 8] }], zahlt: { muenzen: 0.7, quader: 0.3 } },
@@ -237,7 +233,7 @@ export const AUFTRAEGE = [
   { schluessel: 's-haus', art: 'bauen', von: 'senat', abForum: 1,
     titel: 'Mehr Wohnraum', text: 'Der Senat wünscht, dass dein Dorf wächst. Bau ein weiteres Haus.',
     ziele: [{ art: 'gebaeudeNeu', typ: 'haus', soll: 1 }], belohnung: { stein: 15, muenzen: 10 } },
-  { schluessel: 's-feld', art: 'bauen', von: 'senat', abForum: 1, hoechstens: { typ: 'weizenfeld', zahl: 5 },
+  { schluessel: 's-feld', art: 'bauen', von: 'senat', abForum: 1, hoechstens: { typ: 'weizenfeld', zahl: 8 },
     titel: 'Mehr Korn', text: 'Ein wachsendes Dorf braucht mehr Brot. Leg ein weiteres Weizenfeld an.',
     ziele: [{ art: 'gebaeudeNeu', typ: 'weizenfeld', soll: 1 }], belohnung: { brot: 15, holz: 10 } },
   { schluessel: 's-lager', art: 'bauen', von: 'senat', abForum: 1, hoechstens: { typ: 'lager', zahl: 1 },
@@ -338,6 +334,9 @@ export const AUFTRAEGE = [
   { schluessel: 's-vorrat', art: 'haben', von: 'senat', abForum: 1,
     titel: 'Vorrat für den Winter', text: 'Im Winter wächst nichts, und die Leute essen mehr. Leg einen Brotvorrat an – er bleibt dir.',
     ziele: [{ art: 'ware', ware: 'brot', soll: [50, 70], rund: 10 }], belohnung: { holz: 20, stein: 15 } },
+  { schluessel: 's-wintervorrat', art: 'haben', von: 'senat', abForum: 2, bisForum: 3,
+    titel: 'Gut durch den Winter', text: 'Leg so viel Brot zurück, dass dein Dorf einen Winter lang satt wird: gut sieben Brote je Einwohner. Reicht das Korn nicht, säe ein Feld mehr.',
+    ziele: [{ art: 'ware', ware: 'brot', soll: [180, 240], rund: 20 }], belohnung: { bretter: 20, muenzen: 25 } },
   { schluessel: 's-einwohner', art: 'erreichen', von: 'senat', abForum: 1,
     titel: 'Das Dorf soll wachsen', text: 'Sorg für Wohnplätze und gute Stimmung, dann ziehen neue Bürger zu.',
     ziele: [{ art: 'einwohner', mehr: [3, 5] }], belohnung: { brot: 20, muenzen: 15 } },
@@ -352,7 +351,7 @@ export const AUFTRAEGE = [
     ziele: [{ art: 'soldatenNeu', einheit: 'bogenschuetze', soll: 2 }], belohnung: { quader: 15, muenzen: 20 } },
   { schluessel: 's-forum3', art: 'erreichen', von: 'senat', abForum: 2, bisForum: 2,
     titel: 'Ein Forum mit Ziegeldach', text: 'Bau das Forum auf Stufe 3 aus ({forumKosten}). Dann kommen Steinmetz, Wein, Palisade und Wachturm.',
-    ziele: [{ art: 'forum', soll: 3 }], belohnung: { quader: 20, ziegel: 20, muenzen: 40 } },
+    ziele: [{ art: 'forum', soll: 3 }], belohnung: { bretter: 30, ziegel: 20, muenzen: 40 } },
   { schluessel: 's-forum4', art: 'erreichen', von: 'senat', abForum: 3, bisForum: 3,
     titel: 'Ein größeres Forum', text: 'Bau das Forum auf Stufe 4 aus ({forumKosten}). Dann kommen Eisen, Waffen und Steinmauern.',
     ziele: [{ art: 'forum', soll: 4 }], belohnung: { quader: 25, muenzen: 40 } },
@@ -373,6 +372,6 @@ export const AUFTRAEGE = [
 /* Namen der Auftraggeber für die Anzeige. */
 export const AUFTRAGGEBER = { senat: 'Senat', haendler: 'Händler' };
 
-/* Münzen je Spieltag aus Aufträgen und Tribut (ohne Münzprägerei) je Forum-Stufe – Grundlage der Balance-Rechnung
-   für Forum 4–8 (test/dorf-ausbau-balance.js). Herleitung siehe oben bei den Aufträgen für Forum 4–8. */
+/* Münzen je Spieltag aus Aufträgen und Tribut (ohne Miete und Münzprägerei) je Forum-Stufe – Grundlage der Probe für
+   Forum 3–8 (test/dorf-ausbau-balance.js; die Miete läuft dort echt mit). Herleitung siehe oben. */
 export const MUENZEN_JE_TAG = { 3: 8, 4: 12, 5: 15, 6: 18, 7: 20 };

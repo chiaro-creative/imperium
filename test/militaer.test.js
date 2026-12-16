@@ -69,13 +69,13 @@ test('kannAusbilden: ohne Kaserne → keine-kaserne; Kaserne im Bau oder im Umzu
   assert.equal(kannAusbilden(z, 'wache').grund, 'keine-kaserne');
 });
 
-test('kannAusbilden: Forum-Stufe zu niedrig → forum-stufe (Wache ab 2, Bogenschütze und Speerträger ab 3)', () => {
+test('kannAusbilden: Forum-Stufe zu niedrig → forum-stufe (Wache ab 2, Bogenschütze und Speerträger ab 4)', () => {
   const { z } = mitKaserne(2);
   assert.equal(kannAusbilden(z, 'wache').ok, true);
   for (const einheit of ['bogenschuetze', 'speertraeger']) {
-    assert.deepEqual(kannAusbilden(z, einheit), { ok: false, grund: 'forum-stufe', abForum: 3 });
+    assert.deepEqual(kannAusbilden(z, einheit), { ok: false, grund: 'forum-stufe', abForum: 4 });
   }
-  z.forum.stufe = 3;
+  z.forum.stufe = 4;
   assert.equal(kannAusbilden(z, 'bogenschuetze').ok, true);
   assert.equal(kannAusbilden(z, 'speertraeger').ok, true);
   z.forum.stufe = 1;                                   // Kaserne steht (z. B. aus einem alten Spielstand), Forum zu klein
@@ -83,7 +83,7 @@ test('kannAusbilden: Forum-Stufe zu niedrig → forum-stufe (Wache ab 2, Bogensc
 });
 
 test('kannAusbilden: zu wenig Waren → zu-teuer mit dem, was fehlt; nichts wird verändert', () => {
-  const { z } = mitKaserne(3);
+  const { z } = mitKaserne(4);
   z.lager.bretter = WACHE.kosten.bretter - 2;
   z.lager.bogen = 0;
   const vorher = kopie(z);
@@ -183,7 +183,7 @@ test('taktMilitaer: nach genau der Ausbildungszeit ist der Rekrut Soldat (Ereign
 });
 
 test('Warteschlange: Es wird einer nach dem anderen ausgebildet, in der Reihenfolge der Aufträge', () => {
-  const { z } = mitKaserne(3);
+  const { z } = mitKaserne(4);
   const a = bildeAus(z, 'wache').einwohner, b = bildeAus(z, 'bogenschuetze').einwohner, c = bildeAus(z, 'speertraeger').einwohner;
   assert.deepEqual(ausbildungsListe(z).map(x => x.einheit), ['wache', 'bogenschuetze', 'speertraeger']);
   arbeite(z, WACHE.ausbildung);
@@ -331,7 +331,7 @@ test('Lager voll: Die Erstattung überfüllt das Lager nicht', () => {
 /* ------------------------------------------------------------------ Speichern, Ablauf */
 
 test('Speichern und Laden mitten in der Ausbildung: läuft genauso weiter', () => {
-  const { z } = mitKaserne(3);
+  const { z } = mitKaserne(4);
   bildeAus(z, 'wache'); bildeAus(z, 'bogenschuetze'); bildeAus(z, 'speertraeger');
   takte(z, 137);
   const geladen = kopie(z);

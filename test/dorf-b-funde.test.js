@@ -9,7 +9,7 @@ import { TAKTE_PRO_TAG, zeitInfo } from '../src/kern/zeit.js';
 import { KACHEL } from '../src/kern/konstanten.js';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { VOLK } from '../src/daten/volk.js';
-import { ERSTE_SCHRITTE } from '../src/daten/auftraege.js';
+import { ERSTE_SCHRITTE, AUFTRAEGE } from '../src/daten/auftraege.js';
 import { taktEinwohner } from '../src/dorf/einwohner.js';
 import { zufriedenheitInfo } from '../src/dorf/zufriedenheit.js';
 import { taktAuftraege, auftraege, erfuelle, lehneAb } from '../src/dorf/auftraege.js';
@@ -248,8 +248,11 @@ test('Funde 6: vor dem Forum führt ein Schritt zum zweiten Sägewerk, der Forum
   assert.deepEqual(ERSTE_SCHRITTE[i - 1].ziele, [{ art: 'gebaeude', typ: 'saegewerk', soll: 2 }]);
   assert.ok(ERSTE_SCHRITTE[i].text.includes('Bretter'));
   assert.ok(!ERSTE_SCHRITTE[i].text.includes('für den Stein hilft'));
-  const t = ERSTE_SCHRITTE.find(s => s.schluessel === 'es-taverne').text;
-  assert.ok(t.includes('Wirt'), 'der Taverne-Schritt erwähnt den Wirt');
+  /* Seit KONZEPT 15.1 gibt es die Taverne erst ab Forum 2: aus dem Schritt wurde der erste Senats-Auftrag der Stufe */
+  assert.ok(!ERSTE_SCHRITTE.some(s => s.schluessel === 'es-taverne'));
+  const t = AUFTRAEGE.find(s => s.schluessel === 's-taverne');
+  assert.ok(t.text.includes('Wirt'), 'der Taverne-Auftrag erwähnt den Wirt');
+  assert.ok(t.zuerst && t.abForum === 2, 'er kommt auf Forum 2 zuerst');
 });
 
 test('Funde 6: ein älterer Spielstand mit dem Forum-Schritt an Stelle 9 springt nicht zurück und bekommt nichts doppelt', () => {

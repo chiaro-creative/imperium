@@ -384,8 +384,7 @@ test('reisseAb: ein ausgebautes Haus gibt auch die Hälfte der Ausbaukosten zur�
   haus.stufe = 2;
   const k = GEBAEUDE.haus.kosten, a = GEBAEUDE.haus.stufen[0].kosten;
   assert.deepEqual(kannAbreissen(z, haus.id).zurueck, {
-    holz: Math.ceil(k.holz / 2), stein: Math.ceil(k.stein / 2), bretter: Math.ceil(a.bretter / 2), ziegel: Math.ceil(a.ziegel / 2),
-    muenzen: Math.ceil(a.muenzen / 2)
+    holz: Math.ceil(k.holz / 2), stein: Math.ceil(k.stein / 2), bretter: Math.ceil(a.bretter / 2), ziegel: Math.ceil(a.ziegel / 2)      // Stufe 2 kostet seit KONZEPT 15.1 keine Münzen
   });
 });
 
@@ -480,10 +479,8 @@ test('kannAusbauen: unbekannt, nicht-moeglich, im-bau, forum-stufe, zu-teuer, ho
   z.forum.stufe = 2;
   const q = kannAusbauen(z, haus.id);
   assert.equal(q.grund, 'zu-teuer');
-  const lagerMuenzen = z.lager.muenzen || 0, sollFehlt = { ...GEBAEUDE.haus.stufen[0].kosten };
-  sollFehlt.muenzen -= lagerMuenzen; if (sollFehlt.muenzen <= 0) delete sollFehlt.muenzen;
-  assert.deepEqual(q.fehlt, sollFehlt);
-  haus.stufe = GEBAEUDE.haus.stufen.length + 1;                // seit dem Dorf-Ausbau hat das Haus drei Stufen
+  assert.deepEqual(q.fehlt, GEBAEUDE.haus.stufen[0].kosten);
+  haus.stufe = GEBAEUDE.haus.stufen.length + 1;                // seit KONZEPT 15.1 hat das Haus sechs Stufen
   assert.equal(kannAusbauen(z, haus.id).grund, 'hoechste-stufe');
   const vorher = kopie(z);
   assert.equal(baueAus(z, haus.id).ok, false);

@@ -118,14 +118,14 @@ test('Daten: Orte zeigen auf Gebäude, die es gibt', () => {
 test('Bedingungen: Forum-Stufe, Gebäude, Lager, laufender Bau und freier Wohnplatz zählen', () => {
   const z = spiel();
   const h = () => lageFuer(z);
-  assert.equal(passt(z, ereignisDef('haendler'), h()), false, 'Händler erst ab Forum 2');
+  assert.equal(passt(z, ereignisDef('haendler'), h()), false, 'Händler erst ab Forum 3 (er verkauft Quader)');
   assert.equal(passt(z, ereignisDef('fund'), h()), false, 'Fund nur mit Holzfäller');
   erzeugeGebaeude(z, 'holzfaeller', 18, 20, 'aktiv');
   assert.equal(passt(z, ereignisDef('fund'), h()), true);
   assert.equal(passt(z, ereignisDef('wanderarbeiter'), h()), false, 'ohne Baustelle keine Wanderarbeiter');
   erzeugeGebaeude(z, 'saegewerk', 30, 20, 'bau').rest = 1200;
   assert.equal(passt(z, ereignisDef('wanderarbeiter'), h()), true);
-  z.forum.stufe = 2;
+  z.forum.stufe = 3;
   z.lager.muenzen = 5;
   assert.equal(passt(z, ereignisDef('haendler'), h()), false, 'Händler will Münzen sehen');
   z.lager.muenzen = 40;

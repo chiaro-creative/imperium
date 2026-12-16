@@ -21,7 +21,7 @@ test('Linie: waagerecht, senkrecht, schräg wird gerade, rückwärts, Höchstlä
 });
 
 test('Linie planen: Kosten zählen der Reihe nach, zu teuer wird rot und nennt, was fehlt', () => {
-  const z = neuerZustand();
+  const z = neuerZustand(); z.forum.stufe = 3;         // Palisade ab Forum 3 (KONZEPT 15.1)
   z.lager.holz = 10;                                   // Palisade kostet 3 Holz → 3 Stück gehen
   const r = planeLinie(z, 'palisade', linieKacheln(17, 20, 21, 20));
   assert.equal(r.teile.length, 5);
@@ -34,7 +34,7 @@ test('Linie planen: Kosten zählen der Reihe nach, zu teuer wird rot und nennt, 
 });
 
 test('Linie planen: belegte Kacheln rot, gleiche Stücke schon da kosten nichts, Vorschau verbunden', () => {
-  const z = neuerZustand();
+  const z = neuerZustand(); z.forum.stufe = 3;
   erzeugeGebaeude(z, 'palisade', 18, 20, 'aktiv');
   const haus = erzeugeGebaeude(z, 'haus', 20, 19, 'aktiv');   // belegt 20…22 × 19…21
   geaendert(z);
@@ -70,7 +70,7 @@ test('Linie planen: Forum-Stufe zu klein für Steinmauer', () => {
   const r = planeLinie(z, 'steinmauer', linieKacheln(17, 20, 19, 20));
   assert.equal(r.anzahl, 0);
   assert.equal(r.ersterFehler.grund, 'forum-stufe');
-  assert.match(grundText(r.ersterFehler), /3/);
+  assert.match(grundText(r.ersterFehler), /4/);
 });
 
 test('Platz finden: nächster freier Platz, Waren zählen nicht, nichts frei → null', () => {
