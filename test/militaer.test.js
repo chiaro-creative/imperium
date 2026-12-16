@@ -19,7 +19,7 @@ REGELN.umzugMauerTakte = 2400;
 import { versetze, reisseAb } from '../src/dorf/bauen.js';
 import { betriebZustand } from '../src/dorf/produktion.js';
 import {
-  kannAusbilden, bildeAus, brichAusbildungAb, entlasse, soldaten, soldatenGrenze, ausbildungsListe, taktMilitaer
+  rekrutKandidaten, kannAusbilden, bildeAus, brichAusbildungAb, entlasse, soldaten, soldatenGrenze, ausbildungsListe, taktMilitaer
 } from '../src/dorf/militaer.js';
 import { dorf, stelle, besetze, takte, arbeite, lausche, kopie } from './dorf-a-hilfe.js';
 import { REGELN as REGELN_WEG } from '../src/daten/regeln.js';
@@ -164,6 +164,77 @@ test('bildeAus: bevorzugt einen Freien; sonst wird ein Arbeiter sofort aus seine
   assert.deepEqual(muehle.arbeiter, []);
   assert.equal(betriebZustand(z, muehle).grund, 'keine-arbeiter');
   assert.equal(feld.arbeiter.length, 0);
+});
+
+/* ------------------------------------------------------------------ Auswahl (KONZEPT 15.2) */
+
+function auswahlDorf() {
+  const z = dorf();
+  z.forum.stufe = 2;
+  stelle(z, 'kaserne', 16, 16);
+  Object.assign(z.lager, { bretter: 200, waffen: 20, bogen: 20, schilde: 20, pferde: 20, quader: 200 });
+  for (const e of z.einwohner) { e.rolle = 'frei'; e.arbeit = null; e.staerke = null; }
+  return z;
+}
+
+test('rekrutKandidaten: Veteranen zuerst, dann Erfahrene, dann Kämpfer; Arbeiter hinter allen ohne Arbeit', () => {
+  const z = auswahlDorf(), [a, b, c, d, f] = z.einwohner;
+  b.staerke = 'kaempfer'; c.kaempfe = 2; d.kaempfe = 6; d.beiname = 'Zähe';
+  const m = besetze(z, stelle(z, 'muehle', 20, 16)), arbeiter = z.einwohner.find(e => e.id === m.arbeiter[0]);
+  arbeiter.kaempfe = 9;
+  f.fort = true;
+  const k = rekrutKandidaten(z);
+  assert.deepEqual(k.slice(0, 4).map(e => e.id), [d.id, c.id, b.id, a.id]);
+  assert.deepEqual([k[0].rang, k[0].kaempfe, k[1].rang, k[3].rang], ['veteran', 6, 'erfahren', null]);
+  assert.deepEqual([k.at(-1).id, k.at(-1).frei, k.at(-1).arbeit], [arbeiter.id, false, m.id]);
+  assert.equal(k.some(e => e.id === f.id), false, 'wer wegzieht, steht nicht zur Wahl');
+});
+
+test('bildeAus mit Auswahl: genau der Gewählte wird Rekrut; ohne Auswahl der Geeignetste', () => {
+  const z = auswahlDorf(), wahl = z.einwohner[3], veteran = z.einwohner[4];
+  veteran.kaempfe = 5;
+  assert.equal(bildeAus(z, 'wache', [wahl.id]).einwohner, wahl);
+  assert.equal(wahl.rolle, 'rekrut');
+  assert.equal(bildeAus(z, 'wache').einwohner, veteran, 'von selbst geht ein Veteran vor');
+});
+
+test('bildeAus mit Auswahl: ein gewählter Arbeiter verlässt seine Arbeit', () => {
+  const z = auswahlDorf(), m = besetze(z, stelle(z, 'muehle', 20, 16)), id = m.arbeiter[0];
+  assert.equal(bildeAus(z, 'wache', [id]).ok, true);
+  assert.deepEqual(m.arbeiter, []);
+});
+
+test('bildeAus mit Auswahl, die nicht (mehr) passt → auswahl, nichts wird verändert', () => {
+  const z = auswahlDorf(), [a, b] = z.einwohner;
+  b.rolle = 'soldat'; b.einheit = 'wache';
+  const vorher = kopie(z);
+  for (const wer of [[], [a.id, a.id, b.id], [b.id], [987654], [null], null]) {
+    assert.deepEqual(bildeAus(z, 'wache', wer), { ok: false, grund: 'auswahl', leute: 1 }, JSON.stringify(wer));
+  }
+  assert.deepEqual(z, vorher);
+});
+
+test('bildeAus mit Auswahl: eine Mannschaft braucht genau so viele verschiedene Leute', () => {
+  const z = auswahlDorf();
+  z.forum.stufe = 8;
+  z.gebaeude.find(g => g.typ === 'kaserne').stufe = 3;
+  stelle(z, 'werkstatt', 24, 16);
+  for (let i = 0; i < 12; i++) { const e = erzeugeEinwohner(z, 800, 800); e.rolle = 'frei'; e.staerke = null; }
+  const ids = z.einwohner.slice(-4).map(e => e.id), p = kannAusbilden(z, 'rammbock');
+  Object.assign(z.lager, Object.fromEntries(Object.entries(EINHEITEN.rammbock.kosten)));
+  assert.equal(EINHEITEN.rammbock.leute, 4, JSON.stringify(p));
+  assert.deepEqual(kannAusbilden(z, 'rammbock', ids.slice(1)), { ok: false, grund: 'auswahl', leute: 4 });
+  const r = bildeAus(z, 'rammbock', ids);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual([r.einwohner.id, ...r.helfer.map(h => h.id)], ids);
+});
+
+test('Entlassene ohne Arbeit stehen wieder zur Wahl und behalten ihre Kämpfe', () => {
+  const z = auswahlDorf(), e = z.einwohner[2];
+  e.rolle = 'soldat'; e.einheit = 'wache'; e.kaempfe = 5; e.beiname = 'Treue';
+  assert.equal(rekrutKandidaten(z).some(k => k.id === e.id), false);
+  entlasse(z, 'wache');
+  assert.deepEqual(rekrutKandidaten(z)[0], { id: e.id, frei: true, arbeit: null, fest: false, staerke: null, rang: 'veteran', kaempfe: 5 });
 });
 
 test('taktMilitaer: nach genau der Ausbildungszeit ist der Rekrut Soldat (Ereignis einheit-ausgebildet)', () => {
