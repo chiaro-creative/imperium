@@ -586,8 +586,8 @@ function beendeVerteidigung() {
   K.ausgang = G.haeuser ? 'haeuser' : G.sieg ? 'gehalten' : 'gepluendert';
   knopfReserve.hidden = knopfRueckzug.hidden = true;
   knopfRueckzug.classList.remove('sicher');
-  setzeText(rundeEl, TW('kampfbild.vorbei'));        // nicht weiter „Runde x von 7“
   aktualisiereKopf();
+  setzeText(rundeEl, TW('kampfbild.vorbei'));        // nach aktualisiereKopf: nicht weiter „Runde x von 7“
   zeigeEreignis(T('ueberfall.ende.' + (G.forumGefallen ? 'forum' : K.ausgang)), 9);
   if (K.ausgang === 'gehalten') { schliesseUeberfallAb(); return; }
   if (G.haeuser) szeneInDieHaeuser(K.S);
