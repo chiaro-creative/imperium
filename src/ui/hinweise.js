@@ -140,9 +140,10 @@ export const HINWEISE = [
     }
   },
   {
-    /* Miete (KONZEPT 15.1, dorf/miete.js): nach dem ersten Morgen, an dem sie kam */
+    /* Miete (KONZEPT 15.1, dorf/miete.js): nach dem ersten Morgen, an dem sie kam.
+       Erst ab Forum 2: Vorher stehen oben rechts noch keine Münzen, auf die der Hinweis zeigen könnte. */
     id: 'miete',
-    wann: z => (z.miete?.gestern || 0) > 0,
+    wann: z => z.forum.stufe >= 2 && (z.miete?.gestern || 0) > 0,
     zeilen: z => {
       const h = (z.gebaeude || []).find(g => g.typ === 'haus' && g.status !== 'bau');
       return [

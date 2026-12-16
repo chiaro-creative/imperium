@@ -156,7 +156,7 @@ export const TEXTE = {
   'tut.fz-los-2': 'Kommt sie an, siehst du den Kampf. Dort hast du zwei Befehle, jeden nur einmal: Helfer nachschicken und Rückzug.',
   'tut.fz-los-3': 'Bis dahin ist das Dorf schwächer geschützt. Schick nie alle los, wenn ein Überfall droht.',
   'tut.ziel-2': 'Zuerst aber der Winter. Du brauchst viel Brot im Lager, eine Kaserne und Wachen. Sonst holen sich die Etrusker, was wir aufgebaut haben.',
-  'tut.ziel-3': 'Der Senat nennt dir links am Rand immer den nächsten Schritt. Mars sei mit dir, Statthalter.',
+  'tut.ziel-3': 'Der Senat nennt dir den nächsten Schritt: erst links am Rand, später unter „Aufträge“. Mars sei mit dir, Statthalter.',
 
   /* ---------- Knöpfe am gewählten Gebäude (ui/aktionen.js) und der Rat dazu ---------- */
   'aktion.info': 'Info',

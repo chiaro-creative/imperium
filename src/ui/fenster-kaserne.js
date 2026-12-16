@@ -66,6 +66,9 @@ const ARBEITER_ZEIGEN = 6;             // so viele mit Arbeit stehen gleich da, 
 /** Wen die Auswahl vorschlägt: die Besten ohne Arbeit, reicht das nicht, die Besten mit Arbeit. */
 export function vorwahl(kandidaten, leute) { return kandidaten.slice(0, leute).map(k => k.id); }
 
+/** Kann die Vorwahl ganz aus Leuten ohne Arbeit bestehen? */
+export function naechsterOhneArbeit(kandidaten, leute) { return kandidaten.slice(0, leute).filter(k => k.frei).length === leute; }
+
 /** Antippen in der Auswahl: nimmt heraus oder dazu; ist schon genug gewählt, geht der zuerst Gewählte wieder heraus. */
 export function waehleUm(gewaehlt, id, leute) {
   if (gewaehlt.includes(id)) return gewaehlt.filter(x => x !== id);
@@ -80,8 +83,10 @@ function baueAuswahl(wurzel, zurueck) {
     const z = spiel.z, r = bildeAus(z, einheit, gewaehlt);
     if (!r.ok) { melde(grundText(r), 'info'); return; }
     melde(text('rekruten.begonnen', { namen: gewaehlt.map(id => anzeigeName(einwohnerNachId(z, id))).join(', ') }), 'gut', { symbol: EINHEIT_SYMBOL[einheit] });
-    /* gleich der Nächste, solange noch einer geht – sonst zurück zu den Einheiten */
-    if (kannAusbilden(z, einheit).ok) { gewaehlt = vorwahl(rekrutKandidaten(z), leute); sig = ''; aktualisiere(z); } else zurueck();
+    /* gleich der Nächste, solange noch einer ohne Arbeit da ist – sonst zurück zu den Einheiten. Wer einen Betrieb
+       leeren will, wählt das bewusst: nie mit einem zweiten Tipp auf „Ausbilden“ nebenbei. */
+    const kandidaten = rekrutKandidaten(z);
+    if (kannAusbilden(z, einheit).ok && naechsterOhneArbeit(kandidaten, leute)) { gewaehlt = vorwahl(kandidaten, leute); sig = ''; aktualisiere(z); } else zurueck();
   });
   kopf.append(knopf('rekrut-zurueck', text('rekruten.zurueck'), null, zurueck), titel, los);
   wurzel.append(kopf, liste);
