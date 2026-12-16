@@ -218,7 +218,7 @@ export function gebaeudeBilanz(z) {
     e.zahl++;
     if (zu.art === 'steht') e.steht++;
     if (zu.art === 'bau' || zu.art === 'ausbau') e.bau++;
-    e.teile.push({ id: g.id, stufe: g.stufe || 1, ...zu });
+    e.teile.push({ id: g.id, stufe: g.typ === 'forum' ? z.forum.stufe : g.stufe || 1, ...zu });
     je.set(g.typ, e);
   }
   const rang = { steht: 0, bau: 1, ausbau: 2, laeuft: 3, ruhig: 4 };

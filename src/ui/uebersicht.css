@@ -1,0 +1,51 @@
+/* Übersicht (ui/fenster-wirtschaft.js), Münzen am Tag in der oberen Leiste (ui/leisten.js).
+   Farben und Ränder aus ui/stil.css. Tippflächen mindestens 44 Punkte, Schrift mindestens 13 px. */
+
+.hud .ueb-reiter { display: flex; gap: 6px; }
+.hud .ueb-reiter .reiter-knopf { flex: 1 1 0; min-height: 44px; justify-content: center; font-size: 15px; }
+.hud .fenster-uebersicht .welt-werte { margin: 6px 0 0; }
+.hud .fenster-uebersicht .welt-wert { display: flex; flex-flow: row nowrap; align-items: baseline; justify-content: center; gap: 0 6px; min-height: 0; padding: 3px 4px; }
+.hud .fenster-uebersicht .welt-wert-zahl { font-size: 16px; line-height: 1.3; }
+.hud .fenster-uebersicht .welt-wert-name { font-size: 13px; line-height: 1.3; }
+.hud .fenster-uebersicht .fenster-hinweis[hidden] { display: none; }
+.hud .ueb-liste { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+
+.hud .ueb-zeile {
+  width: 100%; min-height: 44px; display: grid; gap: 8px; align-items: center; box-sizing: border-box; margin: 0;
+  padding: 2px 10px 2px 4px; text-align: left; font-size: 14px; line-height: 1.25; background: var(--perg-hell); border: 2px solid var(--perg-schatten); box-shadow: none;
+}
+.hud button.ueb-zeile { border: var(--rand); }
+.hud .ueb-gebaeude { grid-template-columns: 48px 28px minmax(0, 1fr) minmax(0, 1.3fr) 52px; }
+.hud .ueb-ware { grid-template-columns: 32px 74px minmax(0, 1.1fr) minmax(0, 1.5fr) 52px; }
+.hud .ueb-bild { display: flex; align-items: flex-end; justify-content: center; height: 40px; }
+.hud .ueb-bild img { image-rendering: pixelated; image-rendering: crisp-edges; }
+.hud .ueb-zahl { font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.hud .ueb-menge { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud .ueb-mitte { display: flex; flex-direction: column; min-width: 0; }
+.hud .ueb-name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud .ueb-klein { font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
+.hud .ueb-klein:empty { display: none; }
+.hud .ueb-stand { font-size: 13px; color: var(--text-leise); }
+.hud .ueb-zeile.steht .ueb-stand, .hud .ueb-ware.zu-wenig .ueb-stand { color: var(--rot-dunkel); }
+.hud .ueb-hin { font-size: 13px; text-align: right; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.hud .ueb-teile { display: flex; flex-direction: column; gap: 4px; padding-left: 24px; }
+.hud .ueb-teil { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 52px; padding-left: 10px; }
+/* nur Stufen, kein Zustand (Häuser): drei nebeneinander */
+.hud .ueb-teile.kurz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hud .ueb-teile.kurz .ueb-teil { grid-template-columns: minmax(0, 1fr) auto; }
+.hud .ueb-teile.kurz .ueb-stand { display: none; }
+
+.hud .ueb-urteil { margin: 8px 0 2px; padding-left: 8px; font-size: 16px; font-weight: 400; border-left: 6px solid var(--gruen, #5f9440); }
+.hud .ueb-urteil.zu-wenig { border-color: var(--rot); }
+.hud .ueb-urteil.zu-viel { border-color: var(--gold); }
+
+/* Münzen am Tag unter der Zahl */
+.hud .ware-oben .je-tag { display: block; font-size: 13px; line-height: 1; color: var(--text-leise); white-space: nowrap; }
+.hud .ware-oben .je-tag.minus { color: var(--rot); }
+.hud .ware-oben .stapel { display: flex; flex-direction: column; gap: 1px; line-height: 1.05; }
+
+/* schmale Handys: Ist ein Gebäude gewählt, brauchen seine Knöpfe den Platz */
+@media (max-width: 760px) { .hud.auswahl-offen .leiste-knopf[data-id="uebersicht"] { display: none; } }
+
+/* Lager: Weg zur Übersicht */
+.hud .lager-uebersicht { width: 100%; min-height: 44px; justify-content: center; margin-bottom: 6px; }

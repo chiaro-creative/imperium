@@ -3,7 +3,7 @@
      oben Mitte   Jahreszeit, Tag, Uhr, Pause, Tempo
      oben rechts  die wichtigsten Waren (Tipp: Lager)
      links        der nächste Auftrag (Senat)
-     unten links  Karte · Aufträge · Menü      unten rechts  der große Knopf „Bauen“
+     unten links  Karte · Aufträge · Übersicht · Menü      unten rechts  der große Knopf „Bauen“
      unten Mitte  „Schlafen“ (nur nachts)
    Alles Weitere öffnet sich über die Gebäude (aktionen.js).
    Wird einmal gebaut; aktualisiere(z) ändert nur Texte und Klassen.
@@ -23,6 +23,7 @@ import { ui, setzeUi } from './uizustand.js';
 import { text, hatText } from '../texte.js';
 import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, balken } from './dom.js';
 import { warenName, ganz, grundText } from './format.js';
+import { muenzenTagText } from './fenster-wirtschaft.js';        // Münzen am Tag (KONZEPT 15.2)
 import { melde, sammleMeldungen, zeigeGesammelte } from './meldungen.js';
 import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';   // Jahreszeiten (KONZEPT 14.8)
 
@@ -79,9 +80,12 @@ export function baueLeisten(eltern) {
     const t = el('span', 'ware-oben');
     const b = symbolBild('brot', 32);
     const n = el('span', 'zahl');
-    t.append(b, n);
+    const stapel = el('span', 'stapel'), jeTag = el('span', 'je-tag');         // Münzen am Tag (KONZEPT 15.2)
+    jeTag.hidden = true;
+    stapel.append(n, jeTag);
+    t.append(b, stapel);
     waren.appendChild(t);
-    warenTeile.push({ t, b, n, ware: null });
+    warenTeile.push({ t, b, n, jeTag, ware: null });
   }
 
   const obenLinks = el('div', 'oben-links');
@@ -132,6 +136,7 @@ export function baueLeisten(eltern) {
   };
   punkt('weltkarte', 'weltkarte', () => oeffneWeltkarte());
   punkt('auftraege', 'auftraege', () => oeffne('auftraege'));
+  punkt('uebersicht', 'uebersicht', () => oeffne('wirtschaft'));
   punkt('menue', 'menue', () => oeffne('menue'));
   const zaehler = el('span', 'zaehler');
   nav.auftraege.appendChild(zaehler);
@@ -207,6 +212,12 @@ export function baueLeisten(eltern) {
     const kap = kapazitaet(z);
     liste.forEach((ware, i) => {
       const w = warenTeile[i];
+      if (ware === 'muenzen') {
+        const proTag = muenzenTagText(z);
+        setzeText(w.jeTag, text('leiste.muenzen-tag', { zahl: proTag }));
+        setzeKlasse(w.jeTag, 'minus', proTag.startsWith('−'));
+      }
+      setzeVerborgen(w.jeTag, ware !== 'muenzen');
       if (w.ware !== ware) { w.ware = ware; setzeSymbol(w.b, ware); w.t.title = warenName(ware); }
       const m = ganz(menge(z, ware));
       setzeText(w.n, m);

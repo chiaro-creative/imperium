@@ -100,7 +100,7 @@ export function baueAktionen(eltern) {
       }
 
       if (g.typ === 'forum') {
-        k('lager', text('aktion.uebersicht'), () => setzeUi({ menue: 'wirtschaft', auswahl: null, info: false }), 'haupt');
+        k('uebersicht', text('aktion.uebersicht'), () => setzeUi({ menue: 'wirtschaft', auswahl: null, info: false }), 'haupt');
         k('zufrieden', text('aktion.volk'), () => setzeUi({ menue: 'volk', auswahl: null, info: false }));
         if (festZeit(z)) {                                   // Erntefest (KONZEPT 14.8): im Herbst ab Forum 2
           const b = k('wein', text('fest.knopf'), zz => {

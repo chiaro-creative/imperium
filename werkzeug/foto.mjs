@@ -35,7 +35,12 @@ const [pfad, aus, breite = '390', hoehe = '844', dpr = '2', warte = '2500'] = fr
 if (!pfad || !aus) { console.error('Aufruf: node werkzeug/foto.mjs "<pfad>" <ausgabe.png> [breite] [hoehe] [dpr] [warteMs] [--js "<code>"] [--mobil]'); process.exit(2); }
 const url = /^https?:/.test(pfad) ? pfad : 'http://localhost:8126/' + pfad.replace(/^\//, '');
 const B = Number(breite), H = Number(hoehe), D = Number(dpr);
-const port = 9400 + Math.floor(Math.random() * 500);
+/* Nur ein freier Port: antwortet dort schon ein Browser, gehört er einem anderen Aufruf */
+let port = 0;
+while (!port) {
+  const p = 9400 + Math.floor(Math.random() * 500);
+  try { await fetch('http://127.0.0.1:' + p + '/json/version', { signal: AbortSignal.timeout(500) }); } catch { port = p; }
+}
 const profil = mkdtempSync(join(tmpdir(), 'imperium-edge-'));
 const schlaf = ms => new Promise(r => setTimeout(r, ms));
 
@@ -120,6 +125,8 @@ try {
   console.log('FEHLER beim Foto: ' + fehler.message);
   process.exitCode = 1;
 } finally {
+  /* Edge startet sich selbst noch einmal neu: edge.kill() trifft nur den ersten Prozess, der Browser bliebe offen */
+  try { await Promise.race([befehl('Browser.close'), schlaf(1500)]); } catch { /* schon zu */ }
   try { ws?.close(); } catch { /* egal */ }
   edge.kill();
   await schlaf(400);
