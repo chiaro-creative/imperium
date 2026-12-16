@@ -386,7 +386,9 @@ function tuV(F, u) {
   }
   /* dem Feind entgegen, soweit die Leine reicht */
   const j = F.jagd.v, hier = j ? j[kachel(u.x, u.y)] : WEIT;
-  const leine = F.t * SCHRITT_S < u.wach ? Math.min(u.leine ?? 99, S.wachLeine) : u.leine ?? 99;
+  let leine = F.t * SCHRITT_S < u.wach ? Math.min(u.leine ?? 99, S.wachLeine) : u.leine ?? 99;
+  /* Ring anderswo offen: Solange das angegriffene Stück steht, läuft niemand außen herum zur Lücke (stadtgefecht.js, empfang). */
+  if (F.wand && steht(F.wand.bau)) leine = Math.min(leine, S.wandLeine);
   if (hier < WEIT && hier <= leine && !(u.fern && hier <= u.fern - 1)) {
     /* In den eigenen Graben steigt niemand: Am Rand warten und zuschlagen, wer darin steckt. */
     const n = naechsteKachel(F, j, kachel(u.x, u.y));

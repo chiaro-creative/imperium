@@ -153,6 +153,8 @@ function frei(F, u, x, y) {
     const px = klemme(x + dx), py = klemme(y + dy), n = F.auf[Math.floor(py) * 52 + Math.floor(px)];
     if (n >= 0 && F.bauten[n].halt > 0) continue;
     if (F.innen && u.seite === 'v' && !F.innen[Math.floor(py) * 52 + Math.floor(px)]) continue;      // Verteidiger stehen hinter der Mauer
+    const w = F.wand;                                                                                // … auch wenn der Ring anderswo offen ist
+    if (w && u.seite === 'v' && (Math.floor(px) - w.x) * w.d[0] + (Math.floor(py) - w.y) * w.d[1] >= 0) continue;
     u.x = u.vx = px; u.y = u.vy = py;
     return;
   }
@@ -174,7 +176,12 @@ function ankunft(F, seite) {
 function empfang(F, weg, start) {
   const s = mitteVon(F.sitz);
   const i = weg.findIndex(k => k.bau && (k.bau.art === 'mauer' || k.bau.art === 'tor' || k.bau.art === 'turm'));
-  if (i >= 0 && F.innen) { const k = weg[Math.min(weg.length - 1, i + 2)]; return { x: k.x + 0.5, y: k.y + 0.5 }; }
+  if (i >= 0) {
+    const k = weg[Math.min(weg.length - 1, i + 2)];
+    /* Ist der Ring anderswo offen, gibt es kein Innen: Dann merkt sich das Feld die Wand, vor der niemand stehen soll. */
+    if (!F.innen) F.wand = { x: weg[i].x, y: weg[i].y, bau: weg[i].bau, d: AUSSEN[sektorVon(weg[i].x, weg[i].y)] };
+    return { x: k.x + 0.5, y: k.y + 0.5 };
+  }
   const mauern = F.bauten.filter(b => b.art === 'mauer' || b.art === 'tor');
   let p = null;
   for (const k of weg) {

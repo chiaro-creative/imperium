@@ -90,6 +90,7 @@ export const TEXTE_KAMPFBILD = {
   'ueberfall.niemand-gefallen': 'Von deinen Soldaten ist niemand gefallen.',
   'ueberfall.einwohner-gefallen': 'Von den Leuten an der Mauer sind gefallen: {namen}.',
   'ueberfall.beschaedigt': 'Beschädigt: {liste}. Sie stehen einen Tag still.',
+  'ueberfall.beschaedigt-1': 'Beschädigt: {liste}. Es steht einen Tag still.',
   'ueberfall.kosten-mauer': 'Alle an die Mauer: {zahl} Einwohner haben mitgekämpft. Dafür ruht jetzt einen halben Tag die Arbeit.',
   'ueberfall.kosten-haeuser': 'In die Häuser: Niemand ist mehr gestorben, aber du hast verloren.',
   'ueberfall.heim': 'Zurück ins Dorf',

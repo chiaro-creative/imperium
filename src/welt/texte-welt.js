@@ -175,6 +175,7 @@ export const TEXTE_WELT = {
   'bericht.lager-erreicht': 'Sie kamen bis an dein Lager ({zahl} von {von}).', 'bericht.lager-sicher': 'Dein Lager haben sie nicht erreicht.',
   'bericht.forum-gefallen': 'Das Forum ist gefallen.', 'bericht.naehe': 'Näher als {zahl} Felder kamen sie nicht ans Forum.',
   'bericht.ernte-verloren': 'Ernte verloren: {zahl} Felder',
+  'bericht.ernte-verloren-1': 'Ernte verloren: 1 Feld',
   'bericht.verfallen': 'Verfallen: {waren}',
 
   /* ---------- Karte ---------- */

@@ -634,8 +634,8 @@ function zeigeUeberfallErgebnis() {
     const waren = warenText(Object.fromEntries(liste.slice(0, 5))) + (liste.length > 6 ? T('ueberfall.weitere', { zahl: liste.length - 5 }) : liste.length === 6 ? T('ueberfall.weitere-1') : '');
     karte.append(el('p', 'kampf-zeile schlecht', mitPunkt(TW('bericht.gepluendert', { waren }))));
   }
-  if (b.beschaedigt && b.beschaedigt.length) karte.append(el('p', 'kampf-zeile schlecht', T('ueberfall.beschaedigt', { liste: gebaeudeListe(b.beschaedigt) })));
-  if (b.ernteVerloren && b.ernteVerloren.length) karte.append(el('p', 'kampf-zeile', mitPunkt(TW('bericht.ernte-verloren', { zahl: b.ernteVerloren.length }))));
+  if (b.beschaedigt && b.beschaedigt.length) karte.append(el('p', 'kampf-zeile schlecht', T(b.beschaedigt.length === 1 ? 'ueberfall.beschaedigt-1' : 'ueberfall.beschaedigt', { liste: gebaeudeListe(b.beschaedigt) })));
+  if (b.ernteVerloren && b.ernteVerloren.length) karte.append(el('p', 'kampf-zeile', mitPunkt(TW(b.ernteVerloren.length === 1 ? 'bericht.ernte-verloren-1' : 'bericht.ernte-verloren', { zahl: b.ernteVerloren.length }))));
   if (b.beute && Object.keys(b.beute).length) karte.append(el('p', 'kampf-zeile gut', mitPunkt(TW('bericht.beute', { waren: warenText(b.beute) }))));
   if (b.befehle && b.befehle.mauer) karte.append(el('p', 'kampf-zeile leise', T('ueberfall.kosten-mauer', { zahl: b.miliz ? b.miliz.leute : L.miliz.leute })));
   if (b.befehle && b.befehle.haeuser) karte.append(el('p', 'kampf-zeile leise', T('ueberfall.kosten-haeuser')));

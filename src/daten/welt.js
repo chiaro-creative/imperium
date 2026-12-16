@@ -171,6 +171,7 @@ export const WELT = {
     platz: 4,                  // so viele Trupps haben auf einer Kachel Platz …
     brescheplatz: 2,           // … in einer Bresche nur so viele
     wachLeine: 5,              // bevor Alarm ist, laufen Wachen nur so weit von ihrem Posten weg
+    wandLeine: 8,              // Dorf mit offenem Ring: Solange das angegriffene Tor steht, laufen Soldaten nur so weit (nicht ums Dorf herum)
     faelltUnter: 0.12,         // ein Trupp fällt, wenn ihm weniger als dieser Teil seiner Kraft bleibt
     /* Bauten */
     bauHieb: 1,                // je Punkt Kraft und Sekunde verliert ein Bau so viele Haltepunkte
