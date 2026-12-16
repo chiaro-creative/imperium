@@ -39,7 +39,7 @@ const port = 9400 + Math.floor(Math.random() * 500);
 const profil = mkdtempSync(join(tmpdir(), 'imperium-edge-'));
 const schlaf = ms => new Promise(r => setTimeout(r, ms));
 
-const edge = spawn(EDGE, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+const edge = spawn(EDGE, ['--headless=new', '--mute-audio', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
   '--hide-scrollbars', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=' + port, '--user-data-dir=' + profil, '--window-size=' + Math.max(B, 600) + ',' + Math.max(H, 600), 'about:blank'],
   { stdio: 'ignore' });
 
