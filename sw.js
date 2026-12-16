@@ -3,9 +3,10 @@
    - Beim Einrichten werden ALLE Dateien des Spiels geholt (Liste DATEIEN unten). So läuft das Spiel schon nach
      dem ersten Laden ohne Netz – auch wenn main.js den Service Worker erst anmeldet, nachdem die Module
      geladen sind (diese Ladevorgänge laufen dann noch nicht durch den Service Worker).
-   - Mit Netz kommt jede Datei frisch vom Server (so wirkt eine neue Version sofort), ohne Netz
-     oder bei sehr langsamer Antwort aus dem Zwischenspeicher.
-   - Neue Version: VERSION erhöhen – alte Zwischenspeicher werden dann gelöscht.
+   - Die Seite selbst (index.html) kommt mit Netz frisch vom Server, alle anderen Dateien aus dem Zwischenspeicher.
+     So passen sie immer zusammen, und das Spiel startet auch bei schlechtem Netz sofort. Eine neue Fassung erkennt
+     index.html am Namen des Zwischenspeichers (FASSUNG), holt sie ganz und lädt dann neu.
+   - Neue Version: VERSION hier und FASSUNG in index.html erhöhen, sonst bekommt niemand die Änderung – alte Zwischenspeicher werden dann gelöscht.
    - Neue Datei im Spiel (Modul, CSS, Bild): in DATEIEN eintragen. Der Test test/bedienung-b-fixes.test.js
      meldet jede Datei unter src/ und icons/, die hier fehlt.
    - Nur relative Pfade: das Spiel darf in einem Unterordner liegen. pruef/ wird nicht gebraucht. */
@@ -211,7 +212,7 @@ self.addEventListener('install', ereignis => {
     const speicher = await caches.open(VERSION);
     // Einzeln, damit eine fehlende Datei nicht das ganze Einrichten scheitern lässt
     await Promise.all(DATEIEN.map(pfad =>
-      fetch(new Request(pfad, { cache: 'reload' }))
+      fetch(new Request(pfad + '?f=' + VERSION, { cache: 'reload' }))       // der Zusatz geht auch an Zwischenstationen im Netz vorbei
         .then(antwort => antwort.ok ? speicher.put(pfad, antwort) : null)
         .catch(() => null)));
     await self.skipWaiting();
@@ -241,6 +242,8 @@ async function hole(anfrage, ereignis) {
   // Seitenaufrufe (auch mit ?zusatz) teilen sich einen Eintrag
   const schluessel = seite ? new URL('./', self.location).href : anfrage;
   const alt = await speicher.match(schluessel, { ignoreSearch: seite });
+
+  if (alt && !seite) return alt;
 
   const netz = fetch(anfrage).then(antwort => {
     if (antwort.ok && antwort.type === 'basic') {

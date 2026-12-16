@@ -20,6 +20,9 @@
   #fehler { display: none; position: absolute; left: 0; right: 0; bottom: 0; max-height: 40%; overflow: auto; margin: 0; padding: 8px;
             background: rgba(120, 0, 0, .9); color: #fff; font: 11px/1.4 monospace; white-space: pre-wrap; z-index: 99; }
   html.pruef #fehler:not(:empty) { display: block; }
+  #neu { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: #ede0c6; font: 18px/1.5 system-ui, sans-serif; }
+  #neu[hidden] { display: none; }
+  #neu small { opacity: .8; font-size: 14px; }
 </style>
 <link rel="stylesheet" href="src/ui/stil.css">
 <link rel="stylesheet" href="src/ui/bau.css">
@@ -54,6 +57,7 @@
   </svg>
   <div>Bitte dreh dein Handy quer.<br><small>Imperium spielt man im Querformat.</small></div>
 </div>
+<div id="neu" role="status" hidden><div>Eine neue Fassung wird geladen.<br><small>Dein Spielstand bleibt erhalten.</small></div></div>
 <pre id="fehler"></pre>
 <script>
   /* Fehler sammeln, damit Prüfläufe sie sehen (mit ?pruef auch auf dem Bildschirm). */
@@ -67,6 +71,30 @@
     if (/[?&]pruef\b/.test(location.search)) document.documentElement.classList.add('pruef');
   })();
 </script>
-<script type="module" src="src/main.js"></script>
+<script type="module">
+  /* Liegt auf dem Gerät noch eine alte Fassung, antwortet deren Service Worker bei langsamem Netz mit alten Dateien,
+     während andere schon neu sind. Darum erst die neue Fassung ganz holen, dann die Seite einmal neu laden. Ohne Netz
+     oder nach 90 Sekunden startet das Spiel trotzdem. FASSUNG muss zu VERSION in sw.js passen (Test: sw-fassung). */
+  const FASSUNG = 'imperium-13';
+  async function holeNeueFassung() {
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller || !('caches' in window)) return false;
+    const fremd = (await caches.keys()).some(n => n.startsWith('imperium-') && n !== FASSUNG);
+    if (!fremd || sessionStorage.getItem('imperium-neu-geladen') === FASSUNG) return false;
+    const hinweis = document.getElementById('neu'), zeige = setTimeout(() => { hinweis.hidden = false; }, 400);
+    const gewechselt = new Promise(ok => navigator.serviceWorker.addEventListener('controllerchange', () => ok(true), { once: true }));
+    const frist = new Promise(ok => setTimeout(() => ok(false), 90000));
+    const geholt = (async () => {
+      const anmeldung = await navigator.serviceWorker.register('sw.js');
+      if (!anmeldung.installing && !anmeldung.waiting) await anmeldung.update();
+      return anmeldung.installing || anmeldung.waiting ? gewechselt : false;
+    })();
+    const fertig = await Promise.race([geholt, gewechselt, frist]).catch(() => false);
+    clearTimeout(zeige);
+    if (fertig) { sessionStorage.setItem('imperium-neu-geladen', FASSUNG); location.reload(); return true; }
+    hinweis.hidden = true;
+    return false;
+  }
+  if (!await holeNeueFassung().catch(() => false)) await import('./src/main.js');
+</script>
 </body>
 </html>
