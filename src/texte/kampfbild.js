@@ -55,7 +55,7 @@ export const TEXTE_KAMPFBILD = {
   'ueberfall.titel': 'Die {volk} greifen an',
   'ueberfall.von.n': 'von Norden', 'ueberfall.von.o': 'von Osten', 'ueberfall.von.s': 'von Süden', 'ueberfall.von.w': 'von Westen',
   'ueberfall.eingang.tor': 'Sie kommen {von} und stürmen auf das Tor zu.',
-  'ueberfall.eingang.mauer': 'Sie kommen {von}. Dort ist kein Tor – sie rennen gegen die Mauer.',
+  'ueberfall.eingang.mauer': 'Sie kommen {von}. Ihr leichtester Weg führt gegen die Mauer.',
   'ueberfall.eingang.luecke': 'Sie kommen {von}. Dein Ring hat dort eine Lücke – da wollen sie hinein.',
   'ueberfall.eingang.offen': 'Sie kommen {von}. Dort steht keine Mauer.',
   'ueberfall.mit': 'Mit ihnen: {liste}.',

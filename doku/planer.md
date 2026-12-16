@@ -16,9 +16,10 @@ Stand 15.12.2026, Zweig `bau-planer`. Die Rechnung (Gruppen, Seiten, zwei Fronte
 **Der Planer** (eigener Schirm über der Karte; schließt mit X und Escape; merkt sich den Plan beim Schließen):
 - Kopf: „Angriff auf die Etrusker“ und der Weg („1 Tag Marsch“ / „über See, 1½ Tage“).
 - Links das **Lagebild** (Canvas, `grafik/planbild.js`): die Siedlung von oben, vier Seiten, jede ein großes
-  Tippfeld (die Fläche ist an den Diagonalen geteilt). Unerkundet: graue Mauer und „?“ an jeder Seite, Schild
-  „Nord ?“. Erkundet: schwach = Palisade mit Lücken und eine Wache, normal = Steinmauer mit zwei Wachen,
-  stark = dicke Mauer, zwei Türme, dichte Reihe Wachen; Schild „Ost schwach“ (grün) / „West stark“ (rot).
+  Tippfeld (die Fläche ist an den Diagonalen geteilt). Seit KONZEPT 15.3 ist es die echte Stadt: unerkundet nur Umriss,
+  Tore und Sitz mit „?“, Schild „Nord ?“; erkundet mit Mauern, Türmen, Gräben und Häusern, dazu der Weg der gewählten
+  Gruppe und „Am Weg: Graben, Tor, 2 Türme“. Schild „Ost schwach“ (grün) / „West stark“ (rot). „Stadt ansehen“ zeigt sie
+  groß (`src/ui/stadtansicht.js`).
   Die rote Fahne am Weg und der rote Strich am Schild markieren die Seite zum Dorf („Rote Fahne: hier kommst du an.“).
   Die Gruppen stehen als kleine Soldaten in ihrer Farbe vor ihrer Seite (Vorhut gold, Hauptheer rot, Reserve blau –
   die Reserve weiter draußen). Die Seite der gewählten Gruppe hat eine goldene Linie. Darunter ein Satz, was die
