@@ -105,3 +105,8 @@ gibt, wie viele sinnvoll höchstens stehen und bis zu welcher Ausbaustufe. Was f
 - Nach Forum 8 sammeln sich Münzen an (im Mittel rund 2000), weil nichts mehr viel kostet.
 - Ob jemand bis „Welt geeint“ länger oder kürzer braucht, ist nicht gemessen. Bis Forum 8 geht es schneller als vorher.
 - Es gibt deutlich mehr Soldaten als früher. Das sollte die Balance der Kämpfe berücksichtigen.
+
+## Nachtrag 16.12.2026 (Fassung 14)
+
+Soldaten auf dem Feldzug und Späher unterwegs behalten ihren Wohnplatz (`dorfZahl` in `dorf/einwohner.js`). Vorher zogen Leute auf ihre Plätze, und das Dorf war nach der Heimkehr überfüllt (bis 220 Leute auf 122 Plätzen).
+Gemessen mit dem gemütlichen Spieler (4 Läufe, 72 Tage): auf Forum 8 98 bis 126 Leute bei 100 bis 130 Plätzen, 37 bis 63 Soldaten, kein Tag ohne Brot, erster Feldzug nach 24 bis 34 Minuten, vor Forum 3 in allen vier. Ganzes Spiel mit dem zielstrebigen Spieler (4 Läufe): 808, 866, 1000 und 916 Minuten.
