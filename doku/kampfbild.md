@@ -8,6 +8,7 @@ macht `welt/kampf.js` (Gefecht `G`), das Bild folgt ihr nur. Dateien:
 | `src/grafik/kampfszene.js` | Siedlung bauen, Aufstellung, Figuren-Ablauf, Kamera, Zeichnen |
 | `src/grafik/kampffiguren.js` | eigene Figuren des Kampfs: Reiter, Streitwagen, Elefant, Phalanx, Rammbock, Katapult, Feinde in Volksfarben |
 | `src/grafik/kampfvoelker.js` | Tabelle der 20 Völker-Looks, typische Bauten je Kulturkreis, Umfärben, Banner |
+| `src/grafik/kampfzeichen.js` | Fallgrube (gespannt / zugeschnappt) und Verband der Verwundeten; Prüfblatt `pruef/kampfzeichen.html` |
 | `src/ui/kampfschirm.js` | Bildschirm: Kopf, Marken, Karten, Befehle, Ziehen, Sprung-Knöpfe, Prüf-Zugang |
 | `src/ui/kampfbild.css`, `src/texte/kampfbild.js` | Stil und Texte (`kampfbild.*`) |
 

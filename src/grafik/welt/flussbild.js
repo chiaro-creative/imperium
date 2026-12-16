@@ -255,29 +255,35 @@ function wasser(x, y, oben, unten, breite, eisN, eisS, rin, spiegel) {
   return F.flussMitte;
 }
 
-/* Eisdecke im Winter (KONZEPT 14.8: der Fluss ist zugefroren). Flach und matt, ohne Glanzlicht: helles Eis, am Ufer
-   eine dunklere Kante, über der tiefen Rinne gerastert dunkler (das Wasser scheint durch), zwei lange Risse quer
-   durchs Band und Flecken aus Raureif. Gleiche Werte wie wasser(); wiederholt sich nach P wie das ganze Band. */
+/* Eisdecke im Winter (KONZEPT 14.8: der Fluss ist zugefroren). Eine ruhige, matte Fläche ohne Glanzlicht: helles Eis,
+   an beiden Ufern ein schmaler Streifen angewehter Schnee mit dunkler Unterkante, über der tiefen Rinne stellenweise
+   dunkler (dort ist das Eis dünn), dazu wenige lange Risse. Keine Flecken mitten auf dem Eis: Sie sahen aus wie
+   Bildfehler. Gleiche Werte wie wasser(); wiederholt sich nach P wie das ganze Band. */
+function schneeBreite(x, nord) {          // 0 = hier liegt keiner; sonst so viele Pixel weit aufs Eis
+  const w = prausch(x, nord ? 11 : 17, 64, 60) * 0.7 + prausch(x, nord ? 12 : 18, 16, 61) * 0.3;
+  return w < 0.34 ? 0 : Math.round(2 + (w - 0.34) * 16);
+}
 function eisDecke(x, y, oben, unten, breite, rin) {
   const rand = Math.min(oben, unten), r = rasterwert(x, y);
+  /* angewehter Schnee am Ufer, darunter eine Reihe Schatten */
+  const schnee = schneeBreite(x, oben < unten);
+  if (schnee && rand < schnee) return rand < schnee - 1 && hash(x, y, 58) > 0.06 ? FZ['0'] : rand < 1.2 ? F.eisSchatten : FZ['0'];
+  if (schnee && rand < schnee + 1) return F.eisSchatten;
   if (rand < 1.2) return F.eisRiss;                                           // Kante am Kies
   if (oben < 3 && r < (3 - oben) / 3) return F.eisSchatten;                   // Schatten des Nordufers auf dem Eis
-  /* Risse: zwei geschwungene Linien, je Stück mal da, mal nicht; kurze Verästelungen */
+  /* wenige Risse: zwei gezackte Linien, je Stück mal da, mal lange nicht; selten eine kurze Verästelung */
   for (let k = 0; k < 2; k++) {
-    if (prausch(x, k * 7, 32, 51 + k) < 0.42) continue;
-    const linie = breite * (0.3 + k * 0.38 + (prausch(x, k * 3, 64, 53 + k) - 0.5) * 0.3);
-    if (Math.abs(oben - linie) < 0.55) return F.eisRiss;
-    const ast = hash(Math.floor(x / 9), k, 55 + k);
-    if (ast < 0.3 && x % 9 < 4 && Math.abs(oben - linie - (x % 9) * (ast < 0.15 ? 1 : -1)) < 0.55) return F.eisRiss;
+    if (prausch(x, k * 7, 128, 51 + k) < 0.6) continue;
+    const linie = breite * (0.32 + k * 0.36 + (prausch(x, k * 3, 64, 53 + k) - 0.5) * 0.3) + (prausch(x, k * 5, 8, 56) - 0.5) * 5;
+    const stufe = breite * (0.32 + k * 0.36 + (prausch(x + 1, k * 3, 64, 53 + k) - 0.5) * 0.3) + (prausch(x + 1, k * 5, 8, 56) - 0.5) * 5;
+    if (oben >= Math.min(linie, stufe) - 0.5 && oben <= Math.max(linie, stufe) + 0.5) return F.eisRiss;
+    const ast = hash(Math.floor(x / 16), k, 55 + k);
+    if (ast < 0.16 && x % 16 < 8 && Math.abs(oben - linie - (x % 16) * (ast < 0.08 ? 1 : -1)) < 0.55) return F.eisRiss;
   }
-  /* Raureif in Flecken, Rand gerastert */
-  const reif = prausch(x, y, 32, 57) + (hash(x, y, 58) - 0.5) * 0.12;
-  if (reif > 0.74) return FZ['0'];
-  /* über der Rinne scheint das dunkle Wasser durch */
-  const rinneAb = Math.abs(oben / breite - rin);
-  if (rinneAb < 0.1 || (rinneAb < 0.17 && r < (0.17 - rinneAb) / 0.07)) return F.eisSchatten;
-  if (rand < 4 && r < (4 - rand) / 6) return F.eisSchatten;
-  return hash(x, y, 59) < 0.025 ? F.eisSchatten : F.eis;
+  /* über der Rinne ist das Eis stellenweise dünn: lange, flache Flecken, Rand gerastert */
+  const rinneAb = Math.abs(oben / breite - rin) + (prausch(x, y, 16, 63) - 0.5) * 0.12, duenn = (prausch(x, 23, 128, 62) - 0.42) * 0.36;
+  if (duenn > 0 && (rinneAb < duenn || (rinneAb < duenn + 0.05 && r < (duenn + 0.05 - rinneAb) / 0.05))) return F.eisSchatten;
+  return F.eis;
 }
 
 /* Ein Schilfbüschel: 3 bis 7 Halme, manche mit Kolben; im Winter fahl und teils geknickt. Steht es im Wasser,

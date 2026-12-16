@@ -126,6 +126,7 @@ const DATEIEN = [
   'src/grafik/planbild.js',
   'src/grafik/kampffiguren.js',
   'src/grafik/kampfvoelker.js',
+  'src/grafik/kampfzeichen.js',
   'src/ui/fenster-wirtschaft.js',
   'src/ui/fenster-leute.js',
   'src/ui/leute.css',

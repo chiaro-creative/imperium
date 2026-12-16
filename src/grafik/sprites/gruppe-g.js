@@ -6,11 +6,15 @@
    großen Steinplatten mit Fischkörben, Fässern und Amphoren; seine Mauer reicht bis ins Wasser. Von der Mitte des Kais
    (dort ist die Tür, tuer(g)) führt ein Steg aus Brettern in den Fluss, rechts daran liegt ein Boot fest.
    Animation: Das Fischerboot links am Steg rudert ab und zu ein Stück hinaus und wieder zurück (nur wenn der
-   Betrieb läuft). Nachts leuchten das Fenster des Schuppens und die Laterne am Ende des Stegs. */
+   Betrieb läuft). Im Winter (Variante 'eis') liegen beide Boote fest im Eis: leer, verschneit, mit Eisrand um den
+   Rumpf, nichts bewegt sich. Nachts leuchten das Fenster des Schuppens und die Laterne am Ende des Stegs. */
 
 import { registriereGebaeude } from './register.js';
 import { px, raster } from '../pixel.js';
 import { betriebZustand } from '../../dorf/produktion.js';
+import { jahreszeit } from '../../kern/zeit.js';
+import { WINTER } from '../../kern/konstanten.js';
+import { FLUSS_FARBEN } from '../welt/flussbild.js';
 
 const re = px;
 
@@ -31,7 +35,7 @@ function kai(c, zf) {
   for (let y = y0 + 1, reihe = 0; y < kante; y += 9, reihe++) {
     re(c, 1, y, 126, 1, 'S');
     for (let x = 1 + (reihe % 2) * 9; x < 127; x += 18) re(c, x, y, 1, Math.min(9, kante - y), 'S');
-    for (let x = 2 + (reihe % 2) * 9; x < 126; x += 18) re(c, x, y + 1, 16, 1, 'q');
+    for (let x = 2 + (reihe % 2) * 9; x < 126; x += 18) re(c, x, y + 1, Math.min(16, 127 - x), 1, 'q');
   }
   for (let i = 0; i < 90; i++) re(c, 1 + Math.floor(zf() * 125), y0 + 2 + Math.floor(zf() * (kante - y0 - 3)), 1, 1, zf() < 0.5 ? 'S' : 'q');
   /* Deckkante */
@@ -83,7 +87,7 @@ function schuppen(c, zf) {
   for (let y = dy0 + 1, reihe = 0; y < wand + 1; y += 4, reihe++) {
     re(c, x0 - 1, y, b + 2, 4, 'r');
     re(c, x0 - 1, y + 3, b + 2, 1, 'R');
-    for (let x = x0 - 1 + (reihe % 2) * 3; x < x0 + b + 1; x += 6) { re(c, x, y, 1, 3, 'R'); re(c, x + 1, y, 3, 1, 'o'); }
+    for (let x = x0 - 1 + (reihe % 2) * 3; x < x0 + b + 1; x += 6) { re(c, x, y, 1, 3, 'R'); re(c, x + 1, y, Math.min(3, x0 + b - x), 1, 'o'); }
   }
   re(c, x0 + b - 10, dy0 + 1, 11, wand - dy0, 'o'); raster(c, x0 + b - 10, dy0 + 1, 11, wand - dy0, 'r');
   re(c, x0 - 1, dy0 + 1, 4, wand - dy0, 'R');
@@ -152,12 +156,13 @@ function seilrolle(c, x, y) {
 
 /* Steg aus Brettern vom Kai in den Fluss, mit Pfählen; am Ende eine Laterne. */
 const STEG = { x: 56, b: 16, y0: 104, y1: 166 };
-function steg(c) {
+function steg(c, eis = false) {
   const { x, b, y0, y1 } = STEG;
   /* Pfähle unter dem Steg (sichtbar zwischen den Brettern am Rand) und ihr Fuß im Wasser */
   for (let y = y0 + 22; y <= y1 - 8; y += 20) for (const px1 of [x - 2, x + b - 1]) {
     re(c, px1, y - 4, 3, 10, 'k'); re(c, px1 + 1, y - 3, 1, 8, 'N');
-    re(c, px1 - 1, y + 6, 5, 1, 'C');
+    if (eis) { re(c, px1 - 2, y + 5, 7, 2, '0'); re(c, px1 - 1, y + 7, 5, 1, FLUSS_FARBEN.eisSchatten); re(c, px1, y + 4, 3, 2, 'k'); }
+    else re(c, px1 - 1, y + 6, 5, 1, 'C');
   }
   re(c, x, y0, b, y1 - y0, 'k');
   for (let y = y0 + 1; y < y1 - 1; y += 4) {
@@ -184,8 +189,28 @@ function boot(c, x, y, ruder = 0, fischer = false) {
   re(c, x + 9 - r * 2, y - 2 + r, 1, 3, 'e'); re(c, x + 9 - r * 2, y + 9 - r, 1, 3, 'e');
 }
 
+/* Boot im Winter: leer, die Riemen liegen drin, Schnee auf Bug, Ducht und Netz. Um den Rumpf eine zackige Scholle aus
+   angefrorenem Schnee, davon gehen ein paar kurze Risse ins Eis. Maße wie boot(). */
+const EISRAND = [[5, 14], [1, 21], [-1, 26], [-3, 30], [-4, 33], [-4, 32], [-3, 32], [-4, 33], [-4, 33], [-3, 31], [-2, 29], [0, 27], [3, 20], [8, 9]];   // je Zeile ab y - 2: Beginn, Breite
+function bootImEis(c, x, y) {
+  const { eisSchatten, eisRiss } = FLUSS_FARBEN;
+  EISRAND.forEach(([ab, breit], i) => { re(c, x + ab, y - 1 + i, breit, 1, eisSchatten); });
+  EISRAND.forEach(([ab, breit], i) => { re(c, x + ab, y - 2 + i, breit, 1, '0'); });
+  for (const [rx, ry] of [[-5, 4], [-6, 5], [-7, 5], [-8, 6], [-9, 6], [29, 3], [30, 2], [31, 2], [32, 1], [7, 12], [6, 13], [6, 14], [5, 15], [22, 12], [23, 13], [24, 13], [25, 14]]) re(c, x + rx, y + ry, 1, 1, eisRiss);
+  /* Rumpf */
+  re(c, x + 3, y, 20, 1, 'k'); re(c, x + 1, y + 1, 24, 1, 'k'); re(c, x, y + 2, 26, 6, 'k'); re(c, x + 1, y + 8, 24, 1, 'k');
+  re(c, x + 3, y + 1, 20, 1, 'H'); re(c, x + 1, y + 2, 24, 1, 'b');
+  re(c, x + 2, y + 3, 22, 4, 'B'); re(c, x + 1, y + 7, 24, 1, 'n');
+  re(c, x + 12, y + 2, 2, 5, 'b');
+  re(c, x + 4, y + 5, 18, 1, 'e'); re(c, x + 3, y + 5, 2, 1, 'H');          // Riemen im Boot
+  /* Schnee */
+  re(c, x + 3, y + 1, 6, 1, '0'); re(c, x + 1, y + 2, 5, 1, '0'); re(c, x + 2, y + 3, 3, 1, '0');
+  re(c, x + 12, y + 2, 2, 1, '0'); re(c, x + 20, y + 1, 3, 1, '0'); re(c, x + 22, y + 2, 3, 1, '0');
+  for (const [sx, b] of [[2, 3], [10, 5], [20, 3]]) re(c, x + sx, y + 8, b, 1, '0');   // Eis kriecht am Rumpf hoch
+}
+
 function zeichneHafen(c, info) {
-  const zf = info.zufall;
+  const zf = info.zufall, eis = info.variante === 'eis';
   kai(c, zf);
   schuppen(c, zf);
   netzgestell(c);
@@ -196,9 +221,10 @@ function zeichneHafen(c, info) {
   korb(c, 84, 76, true); korb(c, 96, 86, false); fass(c, 112, 80); amphore(c, 82, 92);
   /* Poller am Kai, Leine zum Boot */
   for (const x of [48, 76]) { re(c, x, 98, 5, 6, 'k'); re(c, x + 1, 99, 3, 4, 'S'); re(c, x + 1, 99, 3, 1, 'q'); }
-  steg(c);
+  if (eis) bootImEis(c, 76, 138);                                  // die Scholle liegt hinter dem Steg
+  steg(c, eis);
   /* festgemachtes Boot rechts am Steg, Leine zum Poller */
-  boot(c, 76, 138);
+  if (!eis) boot(c, 76, 138);
   for (let i = 0; i < 6; i++) re(c, 78 + (i >> 1), 104 + i * 6, 1, 6, 'T');
 }
 
@@ -222,7 +248,10 @@ function laeuft(geb, z) {
   return m.an;
 }
 
+const istEis = z => !!z && jahreszeit(z) === WINTER;         // der Fluss ist zugefroren (KONZEPT 14.8)
+
 function fischerboot(c, geb, t, z) {
+  if (istEis(z)) { bootImEis(c, RUHE.x, RUHE.y); return; }  // liegt fest, nichts bewegt sich
   let x = RUHE.x, y = RUHE.y, faehrt = false;
   if (laeuft(geb, z)) {
     const p = (t + geb.id * 7.3) % ZYKLUS;
@@ -244,6 +273,7 @@ function fischerboot(c, geb, t, z) {
 registriereGebaeude('hafen', {
   hoehe: 44, rand: 72,
   zeichne: zeichneHafen,
+  variante(geb, z) { return istEis(z) ? 'eis' : ''; },
   licht: [{ x: 58, y: 49, r: 10 }, { x: STEG.x + STEG.b, y: STEG.y1 - 22, r: 13 }],
   animation(c, geb, t, z) { fischerboot(c, geb, t, z); }
 });

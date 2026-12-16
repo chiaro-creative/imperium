@@ -711,85 +711,100 @@ function blasen(c, x, y, b, h, t, phase, hell, mittel) {
 }
 
 /* ---------- Gerberei ----------
-   Bretterschuppen mit Schindeldach und kleinem Fenster, offene Tür. Rechts dahinter der hohe Spannrahmen mit einer
-   Haut, davor im lehmigen Hof zwei Gruben: die braune Lohe (darin der Rührstock) und die weiße Kalkgrube. Vor dem
-   Schuppen ein Stapel fertiges Leder. */
+   Zweigeschossiges Haus mit dunklem Ziegeldach: oben der offene Trockenboden, in dem die Häute nebeneinander hängen,
+   unten verputzt auf Bruchstein, mit offener Tür, kleinem Fenster und Lederrollen davor. Rechts dahinter der hohe
+   Spannrahmen mit einer gefleckten Rinderhaut, davor im Hof zwei runde gemauerte Gruben: die braune Lohe (darin der
+   Rührstock) und die weiße Kalkgrube. */
 
 const LOHE = { x: 37, y: 50, b: 12, h: 6 };                    // Flüssigkeit der Lohgrube
-const RUEHRSTOCK = { x: 44, y: 52 };                           // dort steckt der Stock in der Lohe
+const RUEHRSTOCK = { x: 44, y: 53 };                           // dort steckt der Stock in der Lohe
 
-function haut(c, x, y) {               // aufgespannte Haut, 16 × 25, mit Beinen in die vier Ecken
-  const bl = blatt(x - 1, y - 1, 18, 27);
-  bl.ellipse('8', x + 7.5, y + 12, 6.5, 10.5);
-  bl.re('8', x + 1, y + 1, 3, 3); bl.re('8', x + 12, y + 1, 3, 3);          // Vorderbeine
-  bl.re('8', x, y + 20, 3, 4); bl.re('8', x + 13, y + 20, 3, 4);            // Hinterbeine
-  bl.re('8', x + 6, y, 4, 2);                                              // Hals
+function haut(c, x, y) {               // aufgespannte Rinderhaut, 18 × 30, mit Beinen in die vier Ecken
+  const bl = blatt(x - 1, y - 1, 20, 32);
+  bl.ellipse('q', x + 8.5, y + 15, 6.5, 12);
+  bl.re('q', x, y + 2, 5, 4); bl.re('q', x + 13, y + 2, 5, 4); bl.re('q', x + 3, y + 5, 12, 3);      // Vorderbeine, Schultern
+  bl.re('q', x, y + 23, 5, 4); bl.re('q', x + 13, y + 23, 5, 4); bl.re('q', x + 3, y + 21, 12, 3);   // Hinterbeine, Keulen
+  bl.re('q', x + 6, y, 6, 4);                                              // Hals
+  bl.re('q', x + 8, y + 26, 2, 3);                                         // Schwanz
+  /* braune Flecken: nur wo schon Haut ist */
+  const fleck = (mx, my, rx, ry) => bl.jedes('q', (xx, yy) => ((xx - x - mx) ** 2 / rx ** 2 + (yy - y - my) ** 2 / ry ** 2 <= 1 ? '8' : null));
+  fleck(5, 8, 4.2, 3.4); fleck(13, 14, 3.8, 4.6); fleck(5, 19, 3.2, 3.4); fleck(15, 25, 4, 2.6); fleck(9, 1, 3, 2);
   bl.umriss();
+  bl.kanten('q', 'W', 'P', 1);
   bl.kanten('8', 'H', 'n', 1);
-  bl.jedes('8', (xx, yy) => ((xx * 3 + yy * 5) % 17 === 0 ? 'e' : null));
   bl.zeichne(c);
-  re(c, x + 7, y + 4, 2, 16, 'n'); re(c, x + 8, y + 4, 1, 16, 'e');     // Rückenlinie
 }
 
-/** Grube im Boden (Außenmaß samt Umriss): oben sieht man die hintere Innenwand aus Erde, darunter die Brühe,
-    vorn nur die dünne Kante. Ein paar Steine liegen am Rand. */
-function grube(c, x, y, b, h, inhalt, licht, schatten, zf) {
-  re(c, x, y, b, h, 'k');
-  re(c, x + 1, y + 1, b - 2, h - 2, 's');                                         // Rand aus Steinen
-  re(c, x + 1, y + 1, b - 2, 1, 'q'); re(c, x + b - 2, y + 1, 1, h - 2, 'q'); re(c, x + 1, y + h - 2, b - 2, 1, 'S');
-  for (let xx = x + 4; xx < x + b - 2; xx += 5) { re(c, xx, y + 1, 1, 2, 'S'); re(c, xx - 2, y + h - 2, 1, 1, 'z'); }
-  re(c, x + 3, y + 3, b - 6, h - 5, 'k');
-  re(c, x + 4, y + 4, b - 8, 2, 'D');                                              // hintere Innenwand
-  re(c, x + 4, y + 6, b - 8, h - 8, inhalt);
-  re(c, x + 4, y + 6, 1, h - 8, schatten);
-  re(c, x + b - 8, y + 6, 3, 1, licht); re(c, x + 6, y + h - 4, 2, 1, licht);
+/** Runde, gemauerte Grube: Steinkranz mit Licht von oben rechts, dunkle Innenwand, darin die Flüssigkeit.
+    mx, my = Mitte, rx, ry = Halbmesser der Öffnung. */
+function rundgrube(c, mx, my, rx, ry, inhalt, licht, schatten) {
+  const bl = blatt(Math.floor(mx - rx - 4), Math.floor(my - ry - 4), Math.ceil(rx * 2 + 9), Math.ceil(ry * 2 + 10));
+  bl.ellipse('z', mx, my + 2, rx + 2, ry + 2);                                  // Kranz von vorn (Schattenseite)
+  bl.ellipse('s', mx, my, rx + 2, ry + 2);
+  bl.umriss();
+  bl.kanten('s', 'q', 'S', 1);
+  bl.jedes('s', (x, y) => ((x * 2 + (y > my ? y : 0)) % 7 === 0 ? 'S' : null)); // Fugen im Kranz
+  bl.jedes('z', (x) => (x % 5 === 0 ? 'k' : null));
+  bl.ellipse('k', mx, my, rx, ry);
+  bl.ellipse(schatten, mx, my + 0.8, rx - 1, ry - 1.2);
+  bl.ellipse(inhalt, mx + 0.6, my + 1.3, rx - 1.6, ry - 1.7);
+  bl.zeichne(c);
+  re(c, Math.round(mx + rx * 0.2), Math.round(my - ry * 0.35), 3, 1, licht);
+  re(c, Math.round(mx - rx * 0.5), Math.round(my + ry * 0.5), 2, 1, licht);
 }
 
 function zeichneGerberei(c, info) {
   const zf = info.zufall;
-  /* lehmiger Hof rechts */
-  bodenfleck(c, 28, 34, 36, 31, 'd', zf, '9e');
+  /* Hof aus festgetretenem Lehm, rechts und vor dem Haus */
+  bodenfleck(c, 28, 36, 38, 30, 'T', zf, '8tS');
   /* Spannrahmen mit Haut (steht hinten im Hof) */
-  pfosten(c, 42, 4, 4, 42); pfosten(c, 60, 4, 4, 42);
-  re(c, 41, 4, 24, 4, 'k'); re(c, 42, 5, 22, 2, 'b'); re(c, 42, 5, 22, 1, 'e');
-  re(c, 41, 38, 24, 4, 'k'); re(c, 42, 39, 22, 2, 'b'); re(c, 42, 39, 22, 1, 'e');
-  haut(c, 45, 10);
-  for (const yy of [12, 18, 24, 30]) { re(c, 46, yy, 1, 1, 't'); re(c, 59, yy + 1, 1, 1, 't'); }   // Schnüre
-  re(c, 52, 8, 1, 2, 't'); re(c, 52, 35, 1, 3, 't');
-  /* Schuppen aus Brettern */
-  re(c, 1, 32, 32, 32, 'k');
-  bretterwand(c, 2, 33, 30, 30, zf, HOLZ, 5);
-  re(c, 2, 33, 30, 2, 'B'); raster(c, 2, 35, 30, 1, 'B');
-  re(c, 2, 59, 30, 4, 'S'); re(c, 2, 59, 30, 1, 'z');
-  fenster(c, 4, 39, 10, 9, { rahmen: 'n' });
-  offeneTuer(c, 17, 39, 13, 25);
-  sturz(c, 15, 36, 17);
-  /* zwei Häute hängen über einer Stange an der Wand */
-  re(c, 2, 50, 14, 2, 'k'); re(c, 3, 50, 12, 1, 'B');
-  const lang = [5, 8, 10, 11, 9, 6, 9, 11, 10, 8, 11, 6];
-  for (let i = 0; i < 12; i++) {
-    const f = i < 6 ? '8' : 'e';
-    re(c, 3 + i, 52, 1, lang[i], i === 0 || i === 6 ? (i ? '8' : 'n') : f);
-    re(c, 3 + i, 52 + lang[i], 1, 1, 'k');
+  for (const px1 of [37, 59]) { pfosten(c, px1, -3, 5, 49); re(c, px1 - 1, 43, 7, 3, 'k'); re(c, px1, 44, 5, 1, 'S'); }
+  for (const yy of [-3, 37]) { re(c, 35, yy, 31, 5, 'k'); re(c, 36, yy + 1, 29, 3, 'b'); re(c, 36, yy + 1, 29, 1, 'H'); re(c, 36, yy + 3, 29, 1, 'B'); }
+  haut(c, 42, 5);
+  for (const [sx, sy] of [[41, 6], [60 - 1, 6], [41, 29], [59, 29]]) re(c, sx, sy, 2, 1, 't');      // Schnüre an den Beinen
+  for (const sx of [47, 54]) { re(c, sx, 2, 1, 4, 't'); re(c, sx, 33, 1, 4, 't'); }
+  for (const sy of [13, 18, 23]) { re(c, 42, sy, 2, 1, 't'); re(c, 57, sy, 2, 1, 't'); }
+
+  /* Erdgeschoss: Putz auf Bruchstein */
+  putzwand(c, 0, 38, 34, 26, zf, { farben: PUTZ_OCKER, flecken: 1 });
+  re(c, 1, 55, 32, 8, 'k'); bruchstein(c, 1, 56, 32, 7, zf);
+  fenster(c, 4, 43, 10, 10, { rahmen: 'n', sims: true });
+  offeneTuer(c, 17, 43, 13, 21);
+  sturz(c, 15, 40, 17);
+  schwelle(c, 16, 61, 15);
+  /* Lederrollen lehnen unter dem Fenster */
+  for (const [lx, ly, f, d, h] of [[1, 57, '8', 'n', 'H'], [6, 58, 'H', '8', 'w'], [11, 57, 'e', 'n', 'H']]) {
+    kasten(c, lx, ly, 6, 64 - ly, f); re(c, lx + 1, ly + 1, 1, 62 - ly, d); re(c, lx + 4, ly + 1, 1, 62 - ly, h);
+    re(c, lx + 1, ly + 1, 4, 1, h); re(c, lx + 2, ly + 1, 2, 1, 'x');
   }
-  re(c, 2, 52, 1, 5, 'k'); re(c, 15, 52, 1, 6, 'k');
+
+  /* Trockenboden: dunkle offene Halle, darin hängen die Häute an einer Stange */
+  re(c, 0, 18, 34, 22, 'k'); re(c, 1, 19, 32, 19, 'x'); re(c, 1, 33, 32, 4, 'N');
+  re(c, 1, 23, 32, 1, 'b');
+  const haeute = [[4, 11, 'q', 'P', 'W'], [10, 9, '8', 'n', 'H'], [20, 12, 'H', '8', 'w'], [26, 10, 'q', 'P', 'W']];
+  for (const [hx, lang, f, d, h] of haeute) {
+    re(c, hx - 1, 22, 7, lang + 2, 'k');
+    re(c, hx, 23, 5, lang, f); re(c, hx, 23, 1, lang, d); re(c, hx + 4, 23, 1, lang, h); re(c, hx, 23, 5, 1, h);
+    re(c, hx + 2, 23 + lang - 2, 1, 2, 'k');                                             // Einschnitt zwischen den Beinen
+  }
+  re(c, 11, 26, 1, 3, 'n'); re(c, 5, 28, 2, 2, '8'); re(c, 28, 25, 2, 3, '8');           // Flecken im Fell
+  for (const bx of [0, 15, 30]) pfosten(c, bx, 18, 4, 20);
+  re(c, -1, 36, 36, 5, 'k'); re(c, 0, 37, 34, 3, 'b'); re(c, 0, 37, 34, 1, 'H'); re(c, 0, 39, 34, 1, 'B');
   /* Dach */
-  dach(c, -2, -10, 37, 44, zf, SCHINDEL, 14);
-  moos(c, 2, 31, 26, zf, 3);
+  dach(c, -3, -16, 40, 37, zf, ZIEGEL_ALT, 12);
+  moos(c, 2, 18, 28, zf, 3);
+
   /* Gruben im Hof: Lohe und Kalk */
-  grube(c, LOHE.x - 4, LOHE.y - 6, LOHE.b + 8, LOHE.h + 8, 'n', 'e', 'N', zf);
-  rauschen(c, LOHE.x + 1, LOHE.y, LOHE.b - 2, LOHE.h - 1, 'bN', 0.12, zf);
-  grube(c, 51, 52, 13, 12, 'q', 'W', '4', zf);
-  re(c, 55, 58, 3, 1, '0'); re(c, 58, 60, 2, 1, '0');
+  rundgrube(c, 43, 52, 8.4, 5.4, 'n', '8', 'N');
+  rundgrube(c, 58, 55, 5.4, 4.4, 'W', 'W', '4');
+  re(c, 56, 56, 3, 1, 'q'); re(c, 60, 54, 2, 1, 'q');
   /* Rührstock in der Lohe (ruhend: lehnt am Rand) */
-  if (info.variante !== 'an') linie(c, RUEHRSTOCK.x, RUEHRSTOCK.y, RUEHRSTOCK.x + 8, RUEHRSTOCK.y - 14, 'H');
-  /* Schabemesser liegt am Rand der Kalkgrube */
-  re(c, 52, 48, 10, 3, 'k'); re(c, 53, 49, 6, 1, 'I'); re(c, 59, 49, 2, 1, 'B');
-  grasbueschel(c, 33, 64);
+  if (info.variante !== 'an') { linie(c, RUEHRSTOCK.x, RUEHRSTOCK.y, RUEHRSTOCK.x + 8, RUEHRSTOCK.y - 14, 'k'); linie(c, RUEHRSTOCK.x, RUEHRSTOCK.y - 1, RUEHRSTOCK.x + 8, RUEHRSTOCK.y - 15, 'H'); }
+  grasbueschel(c, 34, 64); grasbueschel(c, 50, 64);
 }
 
 registriereGebaeude('gerberei', {
-  hoehe: 14, rand: 8,
+  hoehe: 20, rand: 8,
   zeichne: zeichneGerberei,
   variante(geb, z) { return laeuft(geb, z) ? 'an' : ''; },
   animation(c, geb, t, z) {
@@ -797,11 +812,12 @@ registriereGebaeude('gerberei', {
     /* der Rührstock kreist langsam in der Lohe, kleine Blasen steigen auf */
     const w = t * 1.3 + geb.id;
     const dx = Math.round(Math.sin(w) * 3), dy = Math.round(Math.cos(w) * 1);
-    blasen(c, LOHE.x + 1, LOHE.y + 1, LOHE.b - 2, LOHE.h - 2, t, geb.id * 0.31, 'e', 'b');
+    blasen(c, LOHE.x + 2, LOHE.y + 1, LOHE.b - 3, LOHE.h - 2, t, geb.id * 0.31, 'H', '8');
     re(c, RUEHRSTOCK.x + dx - 1, RUEHRSTOCK.y + dy, 3, 1, 'N');                     // Kreis im Wasser
-    linie(c, RUEHRSTOCK.x + dx, RUEHRSTOCK.y + dy, RUEHRSTOCK.x + 6 + dx * 2, RUEHRSTOCK.y - 14, 'H');
+    linie(c, RUEHRSTOCK.x + dx, RUEHRSTOCK.y + dy, RUEHRSTOCK.x + 6 + dx * 2, RUEHRSTOCK.y - 14, 'k');
+    linie(c, RUEHRSTOCK.x + dx, RUEHRSTOCK.y + dy - 1, RUEHRSTOCK.x + 6 + dx * 2, RUEHRSTOCK.y - 15, 'H');
   },
-  licht: [{ x: 9, y: 43, r: 8 }]
+  licht: [{ x: 9, y: 47, r: 8 }]
 });
 
 /* ---------- Weberei ----------
@@ -1014,70 +1030,87 @@ registriereGebaeude('garumsiederei', {
 });
 
 /* ---------- Salbenküche ----------
-   Kleines, feines Putzhaus mit blauem Fries. Vor der Tür zwei schlanke Säulen mit einem Giebel (darin eine goldene
-   Rosette). Links ein Fenster mit Blumenkasten und Körbe voller Blüten, rechts eine Bank mit bunten Fläschchen und
-   ein Bronzekessel auf dem Dreibein über dem Feuer. */
+   Helles Putzhaus mit violettem Wandsockel. In der Mitte die Tür im Steinrahmen, um die Rosen ranken, links ein
+   Fenster mit Läden und Blumenkasten, rechts die offene Auslage mit großen bunten Flaschen unter einer gestreiften
+   Markise. Davor Körbe voll Rosen und Lavendel. Rechts am Haus der gemauerte Herd mit dem Kupferkessel, in dem das
+   Duftöl zieht. */
 
-const KESSEL = { x: 56, y: 47 };                               // Mitte der Kesselöffnung                               // Mitte der Kesselöffnung
-const FEUER = { x: 53, y: 58, b: 7, h: 4 };
-const FLAESCHCHEN = ['.kk.', 'kbbk', '.kk.', 'k66k', 'kuWk', 'kuuk', 'kUuk', '.kk.'];
+const KESSEL = { x: 56, y: 47 };                               // Mitte der Kesselöffnung
+const FEUER = { x: 53, y: 57, b: 7, h: 5 };
+const FLASCHE = ['.kk.', '.kk.', 'kuuk', 'kuWk', 'kuuk', 'kUuk', 'kkkk'];     // u Glas, U Schatten
+const FLASCHE_HOCH = ['.kk.', '.kk.', '.kk.', 'kuWk', 'kuuk', 'kuuk', 'kUuk', 'kUuk', 'kkkk'];
+const BLUETENKORB = [
+  '..kkkkkk..', '.kvVvvwvk.', 'kvvwVvvVvk', 'kVvvvVwvvk', 'kkkkkkkkkk', 'kYAYAYAYyk', 'kAYAYAYAyk', '.kYAYAYyk.', '..kkkkkk..'
+];
 
-function kleineSaeule(c, x, y, h) {
-  re(c, x - 1, y, 7, 3, 'k'); re(c, x, y + 1, 5, 1, 'W');
-  re(c, x, y + 3, 5, h - 6, 'k'); re(c, x + 1, y + 3, 3, h - 6, '4'); re(c, x + 3, y + 3, 1, h - 6, 'W'); re(c, x + 1, y + 3, 1, h - 6, '5');
-  re(c, x - 1, y + h - 3, 7, 3, 'k'); re(c, x, y + h - 2, 5, 1, '4');
+function rosenranke(c, x, y, b, h) {        // Laub mit Blüten um einen Türrahmen: links hoch, oben herum, rechts halb hinab
+  const blatt4 = (bx, by, i) => { re(c, bx - 1, by, 4, 3, 'j'); re(c, bx, by - 1, 3, 3, 'G'); re(c, bx + 1, by - 1, 2, 1, 'h'); if (i % 2 === 0) { re(c, bx, by, 2, 2, 'm'); re(c, bx + 1, by, 1, 1, '1'); } else if (i % 3 === 0) re(c, bx + 1, by + 1, 1, 1, '1'); };
+  let i = 0;
+  for (let yy = y + h - 4; yy > y; yy -= 4) blatt4(x - 2 + (i % 2), yy, i++);
+  for (let xx = x - 1; xx < x + b; xx += 3) blatt4(xx, y - 1 - (i % 2), i++);
+  for (let yy = y + 2; yy < y + h * 0.45; yy += 4) blatt4(x + b - 1 - (i % 2), yy, i++);
 }
 
 function zeichneSalbenkueche(c, info) {
   const zf = info.zufall;
-  putzwand(c, 1, 28, 46, 36, zf, { sockel: 4, flecken: 1 });
-  re(c, 2, 33, 44, 2, 'u'); re(c, 2, 35, 44, 1, 'a');                                   // Fries
-  for (let xx = 3; xx < 46; xx += 4) re(c, xx, 33, 1, 1, 'U');
-  /* Fenster mit Blumenkasten */
-  fenster(c, 3, 39, 8, 11, { rahmen: 'b', sims: true });
-  re(c, 2, 51, 10, 3, 'k'); re(c, 3, 50, 8, 1, 'G'); re(c, 3, 49, 1, 1, '1'); re(c, 6, 49, 1, 1, '3'); re(c, 9, 49, 1, 1, '1'); re(c, 3, 52, 8, 1, 'b');
-  /* Tür mit zwei Säulen und Giebel */
-  tuer(c, 18, 39, 13, 25, { holz: 'n', hell: 'b', dunkel: 'N' });
-  re(c, 20, 42, 9, 1, 'a');
-  kleineSaeule(c, 13, 36, 28); kleineSaeule(c, 32, 36, 28);
-  const gi = blatt(10, 22, 31, 15);
-  for (let i = 0; i < 29; i++) { const hub = giebelHub(i, 29, 9); gi.re('4', 11 + i, 34 - hub, 1, hub + 1); }
-  gi.re('4', 11, 34, 29, 2);
-  gi.umriss();
-  gi.kanten('4', 'W', '5');
-  gi.zeichne(c);
-  re(c, 23, 29, 5, 3, 'k'); re(c, 24, 30, 3, 1, 'a'); re(c, 25, 29, 1, 3, 'a'); re(c, 25, 30, 1, 1, 'w');   // Rosette
-  re(c, 11, 35, 29, 1, '5');
-  schwelle(c, 11, 61, 27);
-  /* Körbe mit Blüten */
-  ding(c, KORB, 0, 57, { v: '1', V: 'm' });
-  /* Bank mit Fläschchen */
-  re(c, 36, 53, 12, 3, 'k'); re(c, 37, 54, 10, 1, 'e'); re(c, 37, 56, 2, 5, 'k'); re(c, 45, 56, 2, 5, 'k');
-  ding(c, FLAESCHCHEN, 36, 46); ding(c, FLAESCHCHEN, 39, 46, { u: '7', U: 'j', 6: 'L' }); ding(c, FLAESCHCHEN, 42, 46, { u: '1', U: 'm', 6: 'W' }); ding(c, FLAESCHCHEN, 45, 47, { u: 'v', U: 'V', 6: '3' });
-  ding(c, KORB, 38, 58, { v: '3', V: '2' });
+  putzwand(c, 1, 26, 47, 38, zf, { flecken: 1 });
+  /* Wandmalerei: violetter Sockel mit heller Linie */
+  re(c, 2, 52, 45, 9, 'v'); re(c, 2, 51, 45, 1, 'W'); re(c, 2, 52, 45, 1, 'V'); re(c, 2, 53, 2, 8, 'V'); re(c, 46, 53, 1, 8, '3');
+  rauschen(c, 4, 54, 42, 6, 'V3', 0.05, zf);
+  sockel(c, 2, 60, 45, 3);
+  /* Fenster mit Läden und Blumenkasten */
+  fenster(c, 4, 36, 10, 11, { rahmen: 'b', laden: ['3', 'v'], ladenB: 4 });
+  kasten(c, 2, 47, 14, 5, 'b'); re(c, 3, 48, 12, 1, 'e');
+  re(c, 3, 45, 12, 3, 'G'); for (const [bx, f] of [[3, '1'], [5, 'm'], [8, '1'], [11, 'm'], [13, '1']]) { re(c, bx, 45, 1, 1, f); re(c, bx + 1, 46, 1, 1, 'h'); }
+  /* Tür im Steinrahmen, Rosen darum */
+  re(c, 16, 36, 17, 28, 'k'); re(c, 17, 37, 15, 27, 'q'); re(c, 17, 37, 15, 1, 'W'); re(c, 17, 38, 1, 26, 's'); re(c, 31, 38, 1, 26, 'W');
+  tuer(c, 18, 39, 13, 25, { holz: '8', hell: 'H', dunkel: 'n' });
+  rosenranke(c, 16, 36, 17, 28);
+  schwelle(c, 15, 61, 19);
+  /* Auslage: dunkle Öffnung, Flaschen auf dem Tresen, darunter die Markise */
+  kasten(c, 33, 36, 15, 16, 'x'); re(c, 34, 46, 13, 5, 'N'); re(c, 34, 43, 13, 1, 'b');
+  ding(c, FLASCHE, 35, 44, { u: '1', U: 'm' }); ding(c, FLASCHE_HOCH, 38, 42, { u: '6', U: 'U' });
+  ding(c, FLASCHE, 41, 44, { u: 'L', U: 'G' }); ding(c, FLASCHE_HOCH, 44, 42, { u: '2', U: '3' });
+  kasten(c, 32, 50, 17, 5, 'q'); re(c, 33, 51, 15, 1, 'W'); re(c, 33, 53, 15, 1, 's');
+  re(c, 31, 33, 19, 8, 'k');
+  for (let i = 0; i < 17; i++) {
+    const rot = i % 6 < 3;
+    re(c, 32 + i, 34, 1, i % 6 === 1 || i % 6 === 4 ? 6 : 5, rot ? 'v' : 'W'); re(c, 32 + i, 38, 1, 1, rot ? 'V' : 'P');
+    if (i % 6 !== 1 && i % 6 !== 4) re(c, 32 + i, 39, 1, 1, rot ? 'V' : 'P');
+  }
+  re(c, 32, 34, 17, 1, '3'); for (let i = 3; i < 17; i += 6) re(c, 32 + i, 34, 3, 1, 'W');
+  /* Körbe mit Rosen und Lavendel, ein Ölkrug neben der Tür */
+  ding(c, BLUETENKORB, 1, 56, { v: '1', V: 'm', w: 'W' });
+  ding(c, BLUETENKORB, 36, 56, { v: '3', V: 'v', w: '2' });
   /* Dach */
-  dach(c, -2, -10, 52, 41, zf, ZIEGEL, 14);
-  moos(c, 30, 28, 14, zf, 2);
-  /* gemauerter Herd mit Feuerloch, darauf der Kupferkessel */
-  re(c, 48, 53, 16, 11, 'k');
-  bruchstein(c, 49, 54, 14, 9, zf);
-  re(c, 49, 54, 14, 1, 'q');
-  re(c, FEUER.x - 1, FEUER.y - 1, FEUER.b + 2, FEUER.h + 2, 'k');
+  dach(c, -2, -14, 53, 41, zf, ZIEGEL, 14);
+  moos(c, 28, 24, 18, zf, 2);
+  schornstein(c, 34, -18, 9, 15, { grund: 'p', fuge: 'P', hell: 'W' });
+
+  /* gemauerter Herd mit Bogen, darauf der Kupferkessel */
+  re(c, 47, 51, 18, 13, 'k');
+  ziegelwand(c, 48, 54, 16, 9, zf, 0.1);
+  re(c, 48, 52, 16, 2, 's'); re(c, 48, 52, 16, 1, 'q');
+  re(c, FEUER.x - 2, FEUER.y, FEUER.b + 4, FEUER.h + 2, 'k'); re(c, FEUER.x - 1, FEUER.y - 1, FEUER.b + 2, 1, 'k');
+  re(c, FEUER.x - 1, FEUER.y - 2, FEUER.b + 2, 1, 'o');
   asche(c, FEUER.x, FEUER.y, FEUER.b, FEUER.h);
-  const ke = blatt(47, 41, 19, 14);
-  ke.ellipse('r', KESSEL.x, KESSEL.y + 1, 7.5, 5.5, KESSEL.y + 6);
-  ke.re('r', KESSEL.x - 6, KESSEL.y + 6, 13, 1);
+  re(c, FEUER.x - 1, FEUER.y + FEUER.h, FEUER.b + 2, 1, 'z');
+  const ke = blatt(46, 40, 21, 14);
+  ke.ellipse('r', KESSEL.x, KESSEL.y + 1, 8.4, 4.6, KESSEL.y + 5);
+  ke.re('r', KESSEL.x - 8, KESSEL.y, 17, 2);
   ke.umriss();
   ke.kanten('r', 'o', 'R', 2);
   ke.zeichne(c);
-  re(c, KESSEL.x - 5, KESSEL.y + 3, 11, 1, 'R');                                      // Band
-  re(c, 48, 44, 17, 3, 'k'); re(c, 49, 44, 15, 1, 'o'); re(c, 49, 45, 15, 1, 'R');    // Rand
-  re(c, 50, 43, 13, 1, 'k'); re(c, 51, 43, 11, 1, 'O'); re(c, 52, 43, 3, 1, 'L');     // Duftöl im Kessel
-  re(c, 47, 46, 2, 3, 'k'); re(c, 64, 46, 2, 3, 'k');                                 // Henkel
+  re(c, KESSEL.x - 8, KESSEL.y - 5, 17, 5, 'k');                                       // Rand mit Blick auf das Öl
+  re(c, KESSEL.x - 7, KESSEL.y - 4, 15, 3, 'o'); re(c, KESSEL.x - 6, KESSEL.y - 4, 13, 2, 'O'); re(c, KESSEL.x - 6, KESSEL.y - 4, 13, 1, 'k');
+  re(c, KESSEL.x + 1, KESSEL.y - 3, 4, 1, 'y'); re(c, KESSEL.x - 4, KESSEL.y - 3, 2, 1, '1'); re(c, KESSEL.x + 7, KESSEL.y - 3, 1, 2, 'w');
+  re(c, KESSEL.x + 3, KESSEL.y + 1, 3, 1, 'w');                                        // Glanz auf dem Kupfer
+  linie(c, KESSEL.x - 3, KESSEL.y - 3, KESSEL.x - 8, KESSEL.y - 11, 'k'); linie(c, KESSEL.x - 2, KESSEL.y - 3, KESSEL.x - 7, KESSEL.y - 11, 'H');   // Kelle
+  grasbueschel(c, 48, 64);
 }
 
 registriereGebaeude('salbenkueche', {
-  hoehe: 14, rand: 8,
+  hoehe: 20, rand: 8,
   zeichne: zeichneSalbenkueche,
   animation(c, geb, t, z) {
     if (!laeuft(geb, z)) return;
@@ -1086,13 +1119,13 @@ registriereGebaeude('salbenkueche', {
     for (let i = 0; i < 3; i++) {
       const a = (t * 0.25 + i / 3 + geb.id * 0.21) % 1;
       if (a > 0.85) continue;
-      const xx = KESSEL.x - 3 + i * 3 + Math.round(Math.sin(a * 6 + i) * 1.5 + a * 4), yy = KESSEL.y - 4 - Math.round(a * 14);
+      const xx = KESSEL.x - 3 + i * 3 + Math.round(Math.sin(a * 6 + i) * 1.5 + a * 4), yy = KESSEL.y - 6 - Math.round(a * 14);
       re(c, xx, yy, a < 0.4 ? 1 : 2, a < 0.4 ? 2 : 1, a < 0.5 ? 'W' : 'q');
     }
   },
   licht(geb, z) {
-    const l = [{ x: 7, y: 44, r: 8 }];
-    if (laeuft(geb, z)) l.push({ x: 56, y: 58, r: 10 });
+    const l = [{ x: 9, y: 41, r: 8 }];
+    if (laeuft(geb, z)) l.push({ x: 56, y: 59, r: 10 });
     return l;
   }
 });

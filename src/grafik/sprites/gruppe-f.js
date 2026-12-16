@@ -256,85 +256,105 @@ function inBetrieb(geb, z, ware) {
    ===================================================================================== */
 
 /* ---------- Stall (3 × 2) ----------
-   Langer, niedriger Holzbau mit Schindeldach und vier Boxen. Aus drei Boxen schauen Pferde über die halbe Tür,
-   die dritte steht offen (Stroh, Sattel). Links ein Heustapel, rechts eine steinerne Tränke. Laterne am Pfosten. */
-const PFERD = [      // von vorn: Ohren, Stirnlocke, Blesse, dunkles Maul
-  '.kk....kk.', '.k8k..k8k.', '.k88kk88k.', 'k88NNNN88k', 'k8xN88Nx8k', 'k88888888k', '.k888W88k.',
-  '.k88WW88k.', '.k88WW88k.', '..k8WW8k..', '..kDDDDk..', '..kDxxDk..', '...kkkk...'
+   Langer Bau mit Ziegeldach auf Pfeilern aus Stein, dazwischen vier Boxen mit halbhohen Türen. Aus drei Boxen schauen
+   Pferde (Fuchs, Schimmel, Rappe), die dritte steht offen: Stroh, darüber Sattel und rote Decke der Reiter. Aus der
+   Gaube im Dach quillt Heu. Links ein Heuhaufen mit Gabel, rechts die steinerne Tränke. Laterne am mittleren Pfeiler. */
+const PFERD = [      // Kopf schaut nach links: f Fell, h hell (Licht), s Schatten, n Mähne, b Blesse, m Maul
+  '.......kk.kk...', '......kfkkhk...', '......kfffnnk..', '.....kfffhnnnk.', '....kbffffhnnk.', '....kbxfffhnnnk',
+  '...kbffffffnnnk', '..kbffffffhnnnk', '.kbffffffshnnnk', '.kffffkkfffhnnk', 'kmmffk.ksffhnnk', 'kmxmk..ksffhnnk', '.kkk...ksffhnnk'
 ];
-const PFERD_SEITE = [   // schaut nach links aus der Box
-  '.......kk....', '......k8k....', '.....k88kkk..', '....k888NNNk.', '...k8x88NNNk.', '..k888888NNk.',
-  '.k8888888NNk.', 'kD8888888Nk..', 'kxDk88888Nk..', '.kkkk8888k...', '....k8888k...'
+const PFERDE = [
+  { f: '8', h: 'H', s: 'n', n: 'N', b: 'W', m: 't' },            // Fuchs mit Blesse
+  { f: 's', h: 'q', s: 'S', n: 'z', b: 'q', m: '1' },            // Schimmel
+  null,
+  { f: 'n', h: '8', s: 'N', n: 'x', b: 'n', m: 'N' }             // Rappe
 ];
-const PFERDE = [{ farbe: null }, { farbe: { '8': 's', N: 'S' } }, null, { farbe: { '8': 'n', N: 'N', D: 'x' } }];
-const STALL_BOXEN = [6, 28, 50, 72];       // linke Kante der Boxöffnungen (je 18 breit)
+const PFERD_LINKS = [false, true, null, true];                   // schaut nach links
+const STALL_BOXEN = [7, 29, 51, 73];       // linke Kante der Boxöffnungen (je 16 breit)
 const STALL_NICKT = 1;                     // diese Box: das Pferd senkt ab und zu den Kopf
 
 function boxTuer(c, x, y, b, h) {
   kasten(c, x, y, b, h, 'b');
-  for (let i = x + 2; i < x + b - 1; i += 4) re(c, i, y + 1, 1, h - 2, 'B');
-  re(c, x + 1, y + 1, b - 2, 2, 'H'); re(c, x + 1, y + 3, b - 2, 1, 'B');
+  for (let i = x + 1; i < x + b - 1; i += 4) { re(c, i, y + 3, 1, h - 4, 'B'); re(c, i + 1, y + 3, 1, h - 4, 'e'); }
+  re(c, x + 1, y + 1, b - 2, 2, 'H'); re(c, x + 1, y + 2, b - 2, 1, 'e'); re(c, x + 1, y + 3, b - 2, 1, 'B');
   linie(c, x + 2, y + h - 3, x + b - 4, y + 5, 'n', 2);           // Querstrebe
-  re(c, x + b - 2, y + 4, 1, h - 6, 'e');
+  re(c, x + 1, y + 5, 3, 1, 'E'); re(c, x + 1, y + h - 3, 3, 1, 'E');   // Bänder
+}
+
+/** Steinpfeiler zwischen den Boxen: zwei, drei Quader, rechts im Licht. */
+function stallPfeiler(c, x, y, h) {
+  kasten(c, x, y, 8, h, 's');
+  re(c, x + 1, y + 1, 1, h - 2, 'S'); re(c, x + 6, y + 1, 1, h - 2, 'q');
+  for (let yy = y + 6, i = 0; yy < y + h - 2; yy += 6, i++) { re(c, x + 1, yy, 6, 1, 'S'); re(c, x + 2, yy + 1, 4, 1, 'q'); re(c, x + (i % 2 ? 3 : 5), yy + 1, 1, 5, 'S'); }
+  re(c, x - 1, y + h - 5, 10, 5, 'k'); re(c, x, y + h - 4, 8, 3, 's'); re(c, x, y + h - 4, 8, 1, 'q'); re(c, x, y + h - 2, 8, 1, 'S');
+}
+
+/** Loses Heu in einem Haufen: zeilen = Breite je Zeile von oben, mx = Mitte. */
+function heu(c, mx, y, zeilen, zf) {
+  zeilen.forEach((b, j) => re(c, mx - (b >> 1) - 1, y + j, b + 2, 1, 'k'));
+  re(c, mx - (zeilen[0] >> 1), y - 1, zeilen[0], 1, 'k');
+  zeilen.forEach((b, j) => {
+    const x0 = mx - (b >> 1);
+    re(c, x0, y + j, b, 1, 'y');
+    re(c, x0, y + j, Math.max(1, b >> 2), 1, 'Y'); re(c, x0 + b - Math.max(1, b >> 3), y + j, Math.max(1, b >> 3), 1, 'w');
+    for (let i = 1; i < b - 1; i++) { const w = zf(); if (w < 0.16) re(c, x0 + i, y + j, 2, 1, 'Y'); else if (w < 0.28) re(c, x0 + i, y + j, 1, 1, 'w'); else if (w < 0.33) re(c, x0 + i, y + j, 1, 1, 'A'); }
+  });
 }
 
 function stall(c, info) {
   const zf = info.zufall;
-  /* Bretterwand */
-  kasten(c, 2, 32, 92, 32, 'b');
-  for (let xx = 4; xx < 92; xx += 4) { re(c, xx, 34, 1, 29, 'B'); if (zf() < 0.4) re(c, xx + 1, 34 + Math.floor(zf() * 20), 2, 1, 'B'); }
-  re(c, 3, 33, 90, 3, 'n'); re(c, 3, 33, 90, 1, 'B'); raster(c, 3, 36, 90, 1, 'B');       // Schatten unter der Traufe
-  re(c, 92, 36, 1, 26, 'e');                                                              // rechte Kante im Licht
-  /* Pfosten zwischen den Boxen */
-  for (const bx of [2, 24, 46, 68, 90]) { re(c, bx, 33, 4, 31, 'k'); re(c, bx + 1, 34, 2, 29, 'n'); re(c, bx + 2, 34, 1, 29, 'b'); }
+  /* Rückwand und Sturzbalken */
+  re(c, 1, 30, 94, 34, 'k');
   /* Boxen */
   STALL_BOXEN.forEach((bx, i) => {
-    kasten(c, bx, 37, 18, 27, 'x', 'k');
-    re(c, bx + 1, 38, 16, 3, 'x'); re(c, bx + 1, 44, 16, 6, 'N');                         // dunkles Innen
-    raster(c, bx + 1, 43, 16, 1, 'N');
+    re(c, bx, 35, 16, 28, 'x'); re(c, bx, 45, 16, 18, 'N'); raster(c, bx, 44, 16, 1, 'N');
     if (PFERDE[i]) {
-      boxTuer(c, bx, 51, 18, 13);
-      if (i === 3) spr(c, PFERD_SEITE, bx + 3, 40, { ersetze: PFERDE[i].farbe });
-      else spr(c, PFERD, bx + 4, 39, PFERDE[i].farbe ? { ersetze: PFERDE[i].farbe } : undefined);
+      spr(c, PFERD, bx, 37, { ersetze: PFERDE[i], spiegeln: !PFERD_LINKS[i] });
+      boxTuer(c, bx - 1, 50, 18, 14);
     } else {
-      /* offene Box: Stroh am Boden, die Tür ist nach rechts aufgeklappt, ein Sattel hängt darüber */
-      re(c, bx + 1, 56, 16, 7, 'Y'); rauschen(c, bx + 1, 56, 16, 7, 'yw', 0.3, zf); re(c, bx + 1, 55, 16, 1, 'A');
-      kasten(c, bx + 18, 50, 5, 14, 'b'); re(c, bx + 19, 51, 1, 12, 'H');
-      re(c, bx + 4, 45, 10, 5, 'k'); re(c, bx + 5, 46, 8, 3, '8'); re(c, bx + 5, 46, 8, 1, 'e'); re(c, bx + 8, 49, 2, 4, 'k'); re(c, bx + 8, 49, 1, 3, '8');
+      /* offene Box: Stroh am Boden, an der Rückwand Sattel auf roter Decke, die Tür ist nach rechts aufgeklappt */
+      re(c, bx, 55, 16, 8, 'Y'); rauschen(c, bx, 55, 16, 8, 'yyw', 0.45, zf); re(c, bx, 54, 16, 1, 'A'); raster(c, bx, 53, 16, 1, 'A');
+      re(c, bx + 2, 45, 12, 7, 'k'); re(c, bx + 3, 46, 10, 5, 'm'); re(c, bx + 3, 46, 1, 5, 'M'); re(c, bx + 3, 50, 10, 1, 'a');   // Decke
+      re(c, bx + 4, 41, 8, 6, 'k'); re(c, bx + 3, 40, 3, 3, 'k'); re(c, bx + 10, 40, 3, 3, 'k');                                    // Sattel mit Hörnern
+      re(c, bx + 5, 43, 6, 3, '8'); re(c, bx + 4, 41, 1, 2, '8'); re(c, bx + 11, 41, 1, 2, 'H'); re(c, bx + 5, 42, 6, 1, 'H');
     }
   });
-  /* Hufeisen über der mittleren Box (Glück) */
-  re(c, 56, 34, 6, 1, 'k'); re(c, 55, 35, 1, 3, 'k'); re(c, 62, 35, 1, 3, 'k'); re(c, 56, 35, 1, 2, 'I'); re(c, 61, 35, 1, 2, 'I');
-  /* Laterne am mittleren Pfosten */
-  re(c, 47, 38, 3, 1, 'k'); spr(c, LATERNE, 46, 39);
-  /* Heustapel links: zwei Ballen, darauf ein loser Haufen */
-  for (const [hx, hy] of [[-6, 54], [-4, 45]]) {
-    kasten(c, hx, hy, 11, 10, 'y'); re(c, hx + 1, hy + 1, 9, 2, 'w'); re(c, hx + 1, hy + 7, 9, 2, 'Y');
-    re(c, hx + 1, hy + 4, 9, 1, 'A'); rauschen(c, hx + 1, hy + 3, 9, 4, 'Yw', 0.25, zf);
+  /* Balken über den Boxen, Pfeiler dazwischen */
+  re(c, 1, 31, 94, 5, 'k'); re(c, 2, 32, 92, 3, 'b'); re(c, 2, 34, 92, 1, 'B'); re(c, 2, 33, 92, 1, 'e');
+  for (const px1 of [0, 22, 44, 66, 88]) stallPfeiler(c, px1, 33, 31);
+  /* Tür der offenen Box steht nach vorn */
+  re(c, 64, 50, 5, 14, 'k'); re(c, 65, 51, 3, 12, 'b'); re(c, 65, 51, 3, 1, 'H'); re(c, 67, 52, 1, 11, 'e'); re(c, 65, 55, 3, 1, 'E');
+  /* Laterne am mittleren Pfeiler */
+  re(c, 47, 37, 2, 2, 'k'); spr(c, LATERNE, 46, 39);
+  /* Ziegeldach, lang und niedrig */
+  dach(c, -3, -12, 102, 44, zf, ZIEGEL, 14);
+  moos(c, 6, 29, 34, zf, 4); moos(c, 62, 29, 28, zf, 3);
+  /* Gaube: daraus quillt Heu */
+  kasten(c, 36, 2, 24, 16, 'p'); re(c, 37, 3, 2, 14, 'P'); re(c, 58, 3, 1, 14, 'W');
+  re(c, 39, 2, 18, 16, 'k'); re(c, 40, 3, 16, 14, 'x');
+  heu(c, 48, 8, [6, 10, 13, 15, 16, 16, 17, 18, 18, 16, 11], zf);
+  for (let i = 0; i < 15; i++) {                                                       // Giebel aus Ziegeln
+    re(c, 33 + i, 3 - i, 30 - i * 2, 1, 'k');
+    if (i > 0 && i < 14) { re(c, 33 + i, 3 - i, 1, 1, 'k'); re(c, 34 + i, 3 - i, 14 - i, 1, 'r'); re(c, 48, 3 - i, 14 - i, 1, 'o'); if (i % 3 === 1) { re(c, 34 + i, 3 - i, 14 - i, 1, 'R'); re(c, 48, 3 - i, 14 - i, 1, 'r'); } }
   }
-  re(c, -3, 42, 8, 3, 'k'); re(c, -2, 42, 6, 2, 'y'); re(c, -1, 41, 3, 1, 'w');
-  /* Heugabel am rechten Pfosten */
-  re(c, 89, 38, 1, 24, 'k'); re(c, 90, 38, 1, 24, 'H'); re(c, 87, 36, 5, 1, 'I'); re(c, 87, 33, 1, 3, 'I'); re(c, 89, 33, 1, 3, 'I'); re(c, 91, 33, 1, 3, 'I');
+  re(c, 41, -3, 14, 4, 'k'); re(c, 42, -2, 12, 2, 'b'); re(c, 42, -2, 12, 1, 'H');      // Kranbalken
+  /* Heuhaufen mit Gabel links vorn */
+  heu(c, 0, 52, [4, 6, 8, 9, 10, 10, 11, 11, 11, 11, 11], zf);
+  re(c, -5, 62, 12, 1, 'A'); re(c, -5, 63, 12, 1, 'k');
+  re(c, 5, 39, 3, 19, 'k'); re(c, 6, 40, 1, 17, 'H'); re(c, 2, 34, 9, 6, 'k'); for (const zx of [3, 6, 9]) re(c, zx, 35, 1, 4, 'i'); re(c, 3, 38, 7, 1, 'i');
   /* Tränke vorn rechts: Steintrog mit Wasser */
-  kasten(c, 76, 56, 22, 8, 's'); re(c, 77, 57, 20, 1, 'q'); re(c, 78, 58, 18, 2, 'c'); re(c, 78, 58, 18, 1, 'C');
-  re(c, 82, 59, 3, 1, 'l'); re(c, 90, 59, 2, 1, 'l'); re(c, 77, 61, 20, 2, 'S'); re(c, 77, 61, 1, 2, 'z');
-  grasbueschel(c, 26, 63); grasbueschel(c, 47, 63); grasbueschel(c, 70, 63);
-  /* Schindeldach, lang und niedrig */
-  dach(c, -2, -8, 100, 42, zf, SCHINDEL, 11);
-  moos(c, 6, 30, 40, zf, 5); moos(c, 60, 30, 30, zf, 3);
-  re(c, 20, 8, 4, 2, 'H'); re(c, 64, 16, 4, 2, 'H');                                       // ausgebesserte Schindeln
-  /* Dachreiter zum Lüften (Heuboden) */
-  kasten(c, 40, -8, 16, 10, 'b'); re(c, 41, -7, 14, 2, 'e'); re(c, 43, -4, 10, 5, 'x'); for (let i = 44; i < 53; i += 3) re(c, i, -4, 1, 5, 'B');
-  re(c, 38, -11, 20, 4, 'k'); re(c, 39, -10, 18, 2, 'e'); re(c, 39, -10, 18, 1, 'H');
+  kasten(c, 74, 55, 24, 9, 's'); re(c, 75, 56, 22, 1, 'W'); re(c, 76, 57, 20, 3, 'k'); re(c, 77, 58, 18, 2, 'c'); re(c, 77, 58, 18, 1, 'C');
+  re(c, 82, 59, 4, 1, 'l'); re(c, 90, 58, 3, 1, 'l'); re(c, 75, 60, 22, 1, 'q'); re(c, 75, 62, 22, 1, 'S'); re(c, 82, 61, 1, 2, 'S'); re(c, 90, 61, 1, 2, 'S');
+  grasbueschel(c, 28, 63); grasbueschel(c, 47, 63); grasbueschel(c, 71, 63);
 }
 
 function stallAnimation(c, geb, t) {
   laternenlicht(c, 47, 41, t + geb.id);
-  /* ein Pferd senkt ab und zu den Kopf (1 Pixel), oben bleibt die dunkle Box */
+  /* ein Pferd senkt ab und zu den Kopf (1 Pixel), oben bleibt die dunkle Box; die Tür bleibt davor */
   if (Math.sin(t * 0.7 + geb.id) > 0.6) {
     const bx = STALL_BOXEN[STALL_NICKT];
-    re(c, bx + 4, 39, 10, 1, 'x');
-    spr(c, PFERD, bx + 4, 40, { ersetze: PFERDE[STALL_NICKT].farbe });
+    re(c, bx, 37, 16, 13, 'x'); re(c, bx, 45, 16, 5, 'N'); raster(c, bx, 44, 16, 1, 'N');
+    spr(c, PFERD.slice(0, 12), bx, 38, { ersetze: PFERDE[STALL_NICKT], spiegeln: !PFERD_LINKS[STALL_NICKT] });
   }
 }
 
@@ -794,7 +814,7 @@ function fallen(c, info) {
    ===================================================================================== */
 
 registriereGebaeude('stall', {
-  hoehe: 12, rand: 6,
+  hoehe: 20, rand: 6,
   zeichne: stall,
   animation: stallAnimation,
   licht: [{ x: 48, y: 42, r: 9 }]

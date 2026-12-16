@@ -41,7 +41,7 @@ dem ersten Frühlingstakt wieder schnell. Gespeichert wird wie bisher nur der An
 
 - Hafen: fängt im Winter keinen Fisch (`dorf/produktion.js`: `taktBetrieb` ruht, `betriebZustand().grund = 'zugefroren'`,
   Karte „Der Fluss ist zugefroren. Im Frühling fängt der Hafen wieder Fisch.“, Übersicht „Fluss zugefroren“).
-  Das Fischerboot liegt still im Eis (es fährt nur, wenn der Betrieb läuft).
+  Beide Boote liegen leer und verschneit fest im Eis (Variante `'eis'` des Hafens, `sprites/gruppe-g.js`: `bootImEis`).
 - Seewege: `erreichbar()` gibt im Winter für Völker, die nur über See erreichbar sind, `{ ok: false, grund: 'zugefroren' }`.
   Wer auch über Land erreichbar ist, wird über Land erreicht (langsamer). Damit sind gesperrt: Angriff (`kannAngreifen`),
   Späher (`kannSpaehen`), Seehandel (`handelInfo`/`kaufe`/`verkaufe`), Geschenke (`kannSchenken`), Bündnis über See
@@ -50,9 +50,13 @@ dem ersten Frühlingstakt wieder schnell. Gespeichert wird wie bisher nur der An
 - Wer schon auf See ist, kommt an: Ankunft und Heimkehr über See sind beim Aufbruch fest und werden nicht verändert.
   Auch der Rückweg über See im Winter ist erlaubt (die Armee muss heim).
 - Völker, die nur über See bekannt wurden, bleiben auf der Weltkarte sichtbar (`bekannt`), nur nicht angreifbar.
-- Bild im Dorf: der ganze Fluss als matte Eisdecke (Risse, Raureif, über der tiefen Rinne dunkler), keine wandernden
+- Bild im Dorf: der ganze Fluss als ruhige, matte Eisdecke (wenige lange Risse, schmaler Streifen Schnee an beiden Ufern,
+  stellenweise dunkler, wo das Eis über der tiefen Rinne dünn ist), keine wandernden
   Lichtstreifen (`grafik/welt/flussbild.js`).
-- Weltkarte: das Hafen-Zeichen liegt in einem Eisfeld; ist ein Volk gewählt, das nur über See erreichbar ist, zeigt eine
+- Weltkarte: im Winter eine eigene, verschneite Fassung des Grundes (`holeKartenGrund(true)`, `lage.schnee`): Schnee nach
+  Breitengrad und um die Hochgebirge (`kaelteRaster`), Flüsse im Schnee zugefroren, das übrige Land fahl; Meer und Küsten
+  sind dieselben. Ansehen: `pruef/weltkarte.html?winter=1`. Das Hafen-Zeichen liegt in einer geschlossenen Eisdecke, die
+  bis an die Küste reicht (`eisfeldBei`); ist ein Volk gewählt, das nur über See erreichbar ist, zeigt eine
   blasse, gepunktete Route mit Eisschollen, dass der Weg zu ist (`grafik/weltkarte.js`, `lage.winter`, `lage.seeZu`).
 
 ### Überfälle

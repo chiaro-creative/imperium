@@ -302,7 +302,7 @@ function baueLage(z, info) {
   /* Winter (KONZEPT 14.8): Hafen-Zeichen im Eis, der Seeweg zum gewählten Küstenvolk gesperrt gezeichnet */
   const zu = hatHafen(z) && istWinter(z), wahl = zu && info.voelker.find(v => v.id === gewaehlt);
   return { siedlungen, wege, marsch, hafen: hatHafen(z), rivale: r.besiegt ? null : { volk: r.volk, reich: r.untertanen },
-    winter: zu, seeZu: wahl && wahl.erreichbarGrund === 'zugefroren' ? wahl.id : null };
+    schnee: istWinter(z), winter: zu, seeZu: wahl && wahl.erreichbarGrund === 'zugefroren' ? wahl.id : null };
 
 }
 

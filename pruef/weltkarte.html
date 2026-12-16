@@ -33,6 +33,7 @@
      &mitte=12.5,41.9 Kartenmitte (Länge, Breite)
      &namen=0         keine Namen (HTML) einblenden
      &t=1.2           Zeit einfrieren (Sekunden)
+     &winter=1        verschneite Karte, Hafen im Eis
      Tippen: zeigt die Siedlung an der Stelle unten rechts an. */
   import { KARTEN_B, KARTEN_H, ortZuPixel, holeKartenGrund, zeichneWeltkarte, siedlungBei, grundBauzeit, SYMBOL, SYMBOL_ART } from '../src/grafik/weltkarte.js';
 
@@ -72,8 +73,10 @@
     for (const s of lage.siedlungen) ORTE[s.id] = [s.lon, s.lat, s.art];
   }
 
+  if (p.get('winter')) Object.assign(lage, { schnee: true, winter: true, hafen: true });
+
   const t0 = performance.now();
-  holeKartenGrund();
+  holeKartenGrund(!!lage.schnee);
   const bau = grundBauzeit();
   const leinwand = document.getElementById('karte'), c = leinwand.getContext('2d');
   const namen = document.getElementById('namen'), info = document.getElementById('info');

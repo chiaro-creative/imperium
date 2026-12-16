@@ -7,7 +7,7 @@ Stand 15.12.2026, Zweig `bau-sprites1`.
 | Typ | Größe | Datei | Variante | Bewegung im Betrieb | Nachtlicht |
 |---|---|---|---|---|---|
 | `weide` | 4×4, flach | `src/grafik/sprites/gruppe-e.js` | `'r' + g.rezept` (r0 Rinder, r1 Schafe, r2 Pferde, r3 Milchkühe) | Tiere grasen immer (2–3 Haltungen) | – |
-| `gerberei` | 2×2 | gruppe-e.js | `'an'` / `''` | Rührstock kreist in der Lohgrube, Blasen | Fenster |
+| `gerberei` | 2×2 | gruppe-e.js | `'an'` / `''` | Rührstock kreist in der runden Lohgrube, Blasen | Fenster |
 | `weberei` | 2×2 | gruppe-e.js | `'an'` / `''` | Schiffchen läuft, Tücher wehen | Werkstatt |
 | `kaeserei` | 2×2 | gruppe-e.js | – | Rauch aus dem Schlot | Fenster |
 | `garumsiederei` | 2×2 | gruppe-e.js | – | Blasen in den Bottichen, zwei Fliegen | Tor |

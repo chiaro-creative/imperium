@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kampfzeichen: Fallgrube und Verband</title>
+<style>body { margin: 0; background: #5f9440; } canvas { image-rendering: pixelated; display: block; }</style>
+</head>
+<body>
+<canvas id="blatt"></canvas>
+<script type="module">
+  /* Prüfblatt: oben Fallgruben (gespannt, zugeschnappt, gespiegelt, neben einer Figur), darunter der Verband auf allen
+     Soldatenarten in vier Richtungen, stehend und in den vier Schrittbildern. ?zoom=4 */
+  import { zeichneFallgrube, zeichneVerband } from '../src/grafik/kampfzeichen.js';
+  import { zeichneFigurBau } from '../src/grafik/figuren.js';
+  const zoom = Number(new URLSearchParams(location.search).get('zoom') || 4);
+  const l = document.getElementById('blatt'), c = l.getContext('2d');
+  const TYPEN = ['wache', 'bogenschuetze', 'speertraeger', 'legionaer', 'volk'];
+  l.width = 330 * zoom; l.height = 240 * zoom;
+  c.imageSmoothingEnabled = false; c.scale(zoom, zoom);
+  [[false, 0], [false, 1], [true, 0], [true, 1]].forEach(([zu, art], i) => zeichneFallgrube(c, 24 + i * 40, 24, zu, art));
+  zeichneFallgrube(c, 200, 24, true, 0); zeichneFigurBau(c, { typ: 'wache', richtung: 0 }, 222, 34);
+  for (let i = 0; i < 3; i++) zeichneFallgrube(c, 260 + i * 32, 24, false, i);
+  TYPEN.forEach((typ, j) => {
+    for (let r = 0; r < 4; r++) {
+      const y = 70 + j * 34, x = 14 + r * 82;
+      zeichneFigurBau(c, { typ, aussehen: j + r, richtung: r }, x, y); zeichneVerband(c, x, y, r);
+      for (let b = 1; b < 4; b++) { zeichneFigurBau(c, { typ, aussehen: j + r, richtung: r, pose: 'geht', bild: b }, x + b * 20, y); zeichneVerband(c, x + b * 20, y, r); }
+    }
+  });
+</script>
+</body>
+</html>

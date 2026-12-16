@@ -453,7 +453,10 @@ function meerAbstand(land) {
 const BERG_FARBEN = {
   schnee: { kappe: ['0', 'W'], schatten: 'S', licht: 's', kante: 'q', tief: 'z', kappeZeilen: 0.42 },
   fels: { kappe: ['S', 'q'], schatten: 'S', licht: 's', kante: 'q', tief: 'z', kappeZeilen: 0.2 },
-  sand: { kappe: ['d', 'H'], schatten: 'd', licht: 'e', kante: 'H', tief: 'D', kappeZeilen: 0.2 }
+  sand: { kappe: ['d', 'H'], schatten: 'd', licht: 'e', kante: 'H', tief: 'D', kappeZeilen: 0.2 },
+  /* im Winter: Hochgebirge bis weit hinab verschneit, niedrigere Berge zur Hälfte */
+  schneeWinter: { kappe: ['4', 'W'], schatten: 'S', licht: 's', kante: 'q', tief: 'z', kappeZeilen: 0.65 },
+  felsWinter: { kappe: ['4', 'W'], schatten: 'S', licht: 's', kante: 'q', tief: 'z', kappeZeilen: 0.45 }
 };
 function maleBerg(bild, land, cx, fuss, g, art, z) {
   const flach = art === 'sand', f = BERG_FARBEN[art];
@@ -502,6 +505,9 @@ function maleBerg(bild, land, cx, fuss, g, art, z) {
 /* Bäumchen 4×4 (Licht oben rechts) */
 const BAUM = ['.gh.', 'Gggh', 'jGgg', '.jJ.'];
 const BAUM_DUNKEL = ['.Gg.', 'jGGg', 'JjGG', '.JJ.'];
+const BAUM_WINTER = ['.7G.', 'j77G', 'Jj77', '.JJ.'];           // gedämpft, ohne Schnee
+const BAUM_VERSCHNEIT = ['.0W.', '770W', 'j770', '.jj.'];
+const BAUM_KAHL = ['S.S.', '.zS.', '.zS.', '.z..'];
 function maleBaum(bild, land, x, y, karte) {
   for (let r = 0; r < 4; r++) for (let s = 0; s < 4; s++) {
     const z = karte[r][s];
@@ -518,8 +524,37 @@ function folge(s) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** Baut den Kartengrund als Pixelbild { b, h, d } (ohne Browser). */
-export function baueKartenGrundBild() {
+/* Winter auf der Karte: Wie kalt ist es wo? 0 = kein Schnee … 1 = alles weiß. Nach der geografischen Breite (nördlich
+   der Alpen liegt Schnee, am Mittelmeer nicht), dazu rings um die Gebirge mehr. Auf dem groben Raster der Landschaften
+   (alle 4 Pixel, RB × RH Werte); je Gebirgsstück werden nur die Rasterpunkte ringsum gerechnet. */
+function kaelteRaster(RB, RH) {
+  const feld = new Float32Array(RB * RH), dazu = new Float32Array(RB * RH);       // dazu = Zuschlag der Gebirge
+  for (const kamm of GEBIRGE) {
+    if (kamm.art === 'sand') continue;
+    const hoch = kamm.art === 'schnee', p = kamm.pkt, weit = [4, 8, 13][kamm.g] + (hoch ? 3 : 0);
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = fx(p[i]), ay = fy(p[i + 1]), bx = fx(p[i + 2]) - ax, by = fy(p[i + 3]) - ay;
+      const x0 = Math.max(0, Math.floor((Math.min(ax, ax + bx) - weit) / 4)), x1 = Math.min(RB - 1, Math.ceil((Math.max(ax, ax + bx) + weit) / 4));
+      const y0 = Math.max(0, Math.floor((Math.min(ay, ay + by) - weit) / 4)), y1 = Math.min(RH - 1, Math.ceil((Math.max(ay, ay + by) + weit) / 4));
+      for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+        const x = gx * 4 - ax, y = gy * 4 - ay, t = Math.max(0, Math.min(1, (x * bx + y * by) / (bx * bx + by * by || 1)));
+        const ab = Math.hypot(x - bx * t, y - by * t) / weit, j = gy * RB + gx;
+        if (ab >= 1) continue;
+        dazu[j] = Math.max(dazu[j], (1 - ab) * (hoch ? 0.8 : 0.45));
+        if (hoch) feld[j] = Math.max(feld[j], 0.85 - ab * 0.9);                     // Hochgebirge: überall Schnee
+      }
+    }
+  }
+  for (let gy = 0; gy < RH; gy++) {
+    const breite = (zuLat(gy * 4) - 41) / 11.5;
+    for (let gx = 0; gx < RB; gx++) { const j = gy * RB + gx; feld[j] = Math.max(0, Math.min(1, Math.max(feld[j], breite + dazu[j]))); }
+  }
+  return feld;
+}
+
+/** Baut den Kartengrund als Pixelbild { b, h, d } (ohne Browser). winter = true: Schnee im Norden und auf den Bergen,
+    das übrige Land gedämpft; Meer, Küsten und Gelände sind dieselben. */
+export function baueKartenGrundBild(winter = false) {
   const B = KARTEN_B, H = KARTEN_H;
   const { land } = kartenMaske();
   const bild = neuesBild(B, H), d = bild.d;
@@ -541,7 +576,7 @@ export function baueKartenGrundBild() {
 
   /* Landschaftswerte auf einem groben Raster (alle 4 Pixel), dazwischen weich gemittelt – spart Rechenzeit */
   const RB = Math.ceil(B / 4) + 2, RH = Math.ceil(H / 4) + 2;
-  const rW = new Float32Array(RB * RH), rSt = new Float32Array(RB * RH), rWa = new Float32Array(RB * RH);
+  const rW = new Float32Array(RB * RH), rSt = new Float32Array(RB * RH), rWa = new Float32Array(RB * RH), rKa = winter ? kaelteRaster(RB, RH) : null;
   for (let gy = 0; gy < RH; gy++) for (let gx = 0; gx < RB; gx++) {
     const lon = zuLon(gx * 4), lat = zuLat(gy * 4), j = gy * RB + gx;
     rW[j] = fleckWert(WUESTEN, lon, lat, 3.5); rSt[j] = fleckWert(STEPPEN, lon, lat, 2.2); rWa[j] = fleckWert(WAELDER, lon, lat, 3);
@@ -552,7 +587,7 @@ export function baueKartenGrundBild() {
   };
 
   /* Gelände je Landpixel */
-  const art = new Uint8Array(B * H), wald = new Float32Array(B * H);
+  const art = new Uint8Array(B * H), wald = new Float32Array(B * H), schnee = new Uint8Array(B * H);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < B; x++) {
       const i = y * B + x;
@@ -595,6 +630,19 @@ export function baueKartenGrundBild() {
       } else {
         d[i] = v < 0.2 ? F.pflasterWarm : v > 0.78 ? F.pflasterHell : F.pflaster;
       }
+      if (!winter) continue;
+      /* Winter: wo es kalt genug ist, liegt Schnee (großflächig, Rand leicht gerastert); sonst fahles Gras */
+      const kalt = mittel(rKa, x, y) + (rausch(x, y, 11, 81) - 0.5) * 0.65 + (v - 0.5) * 0.22;
+      if (kalt > 0.5) {
+        schnee[i] = 1;
+        d[i] = kalt < 0.55 ? F.s : v < 0.3 ? F['4'] : v > 0.68 && kalt > 0.7 ? F.W : F['0'];
+        if (wald[i] > 0.55) d[i] = v < 0.42 ? F.winterDunkel : v < 0.6 ? F.s : F['4'];       // Waldboden, halb verschneit
+      } else if (a === GRAS) {
+        if (fruchtbar[i]) d[i] = v < 0.4 ? F.G : F.rasenDunkel;
+        else d[i] = wald[i] > 0.55 ? (v < 0.5 ? F.winterWald : F.winterWild) : v < 0.34 ? F.winterDunkel : v > 0.7 ? F.winterHell : F.winterRasen;
+      } else if (a === STEPPE) {
+        d[i] = v < 0.36 ? F.winterRasen : v > 0.72 ? F.T : F.winterHell;
+      }
     }
   }
 
@@ -618,7 +666,8 @@ export function baueKartenGrundBild() {
     if (hash(gx, gy, 41) > 0.45) continue;
     const x = gx + Math.floor(hash(gx, gy, 42) * 3), y = gy + Math.floor(hash(gx, gy, 43) * 3), i = y * B + x;
     if (y >= H - 1 || x >= B - 1 || art[i] !== STEPPE || art[i + 1] !== STEPPE || art[i - B] !== STEPPE) continue;
-    d[i] = F.herbstDunkel; d[i - B + 1] = F.herbstDunkel; d[i + 1] = F.sommerRasen;
+    const halm = schnee[i] ? F.S : F.herbstDunkel;
+    d[i] = halm; d[i - B + 1] = halm; d[i + 1] = !winter ? F.sommerRasen : schnee[i] ? F.s : F.winterDunkel;
   }
 
   /* Wellen: kleine Bögen im offenen Meer, ruhig verteilt */
@@ -641,7 +690,7 @@ export function baueKartenGrundBild() {
     if (x < 0 || y < 0 || x >= B || y >= H) return;
     const i = y * B + x;
     if (!land[i]) return;
-    d[i] = F.c; fluss[i] = 1;
+    d[i] = schnee[i] ? F.l : F.c; fluss[i] = 1;            // im Schnee zugefroren
   });
   /* Nil-Unterlauf und Delta-Arme etwas kräftiger: hellere Kante rechts */
   linie(FLUESSE[0].pkt, (x, y) => {
@@ -687,26 +736,30 @@ export function baueKartenGrundBild() {
     let w = wald[i];
     if (hash(gx, gy, 63) > w * 1.25 - 0.1) continue;
     if (!land[y * B + x + 3] || !land[(y + 3) * B + x]) continue;
-    dinge.push({ y: y + 3, baum: true, x, dunkel: w > 0.7 && hash(gx, gy, 64) < 0.5 });
+    const dunkel = w > 0.7 && hash(gx, gy, 64) < 0.5;
+    dinge.push({ y: y + 3, baum: true, x, karte: !winter ? (dunkel ? BAUM_DUNKEL : BAUM)
+      : hash(gx, gy, 65) < 0.3 ? BAUM_KAHL : schnee[i] ? BAUM_VERSCHNEIT : BAUM_WINTER });
   }
   dinge.sort((a, b) => a.y - b.y || a.x - b.x);
   for (const ding of dinge) {
-    if (ding.berg) maleBerg(bild, land, ding.x, ding.y, ding.g, ding.art, z);
-    else maleBaum(bild, land, ding.x, ding.y - 3, ding.dunkel ? BAUM_DUNKEL : BAUM);
+    if (ding.berg) maleBerg(bild, land, ding.x, ding.y, ding.g, winter && ding.art !== 'sand' ? ding.art + 'Winter' : ding.art, z);
+    else maleBaum(bild, land, ding.x, ding.y - 3, ding.karte);
   }
   return bild;
 }
 
-let grundGemerkt = null, bauzeit = 0;
+const grundGemerkt = [null, null];          // [sonst, Winter]
+let bauzeit = 0;
 
-/** Kartengrund als Leinwand (Land, Meer, Gelände). Wird beim ersten Aufruf gebaut und gemerkt. */
-export function holeKartenGrund() {
-  if (grundGemerkt) return grundGemerkt;
+/** Kartengrund als Leinwand (Land, Meer, Gelände), winter = der verschneite. Wird beim ersten Aufruf gebaut und gemerkt. */
+export function holeKartenGrund(winter = false) {
+  const nr = winter ? 1 : 0;
+  if (grundGemerkt[nr]) return grundGemerkt[nr];
   const t0 = performance.now();
-  const bild = baueKartenGrundBild();
-  grundGemerkt = inNeueLeinwand(bild);
+  const bild = baueKartenGrundBild(!!winter);
+  grundGemerkt[nr] = inNeueLeinwand(bild);
   bauzeit = performance.now() - t0;
-  return grundGemerkt;
+  return grundGemerkt[nr];
 }
 
 /** Wie lange der Bau des Grundes gedauert hat (ms), 0 wenn noch nicht gebaut. */
@@ -1124,6 +1177,7 @@ function baueEbene(lage) {
  * Zeichnet die Weltkarte in Kartenpixeln (der Aufrufer setzt Verschiebung und ganzzahligen Zoom).
  * lage = { siedlungen: [{ id, lon, lat, haltung: 'eigen'|'tribut'|'feindlich'|'neutral', nebel, angreifbar, gewaehlt, bedroht, art? }],
  *          wege: [[idA, idB], …], marsch: null | { von, nach, anteil 0…1, eigen, weg?: 'land' | 'see' },
+ *          schnee?: true = verschneite Karte (Winter), winter?: true = der Hafen liegt im Eis,
  *          hafen?: true = Hafen-Zeichen bei Rom, rivale?: { volk, reich: [ids] } = Krone über dem Rivalen (KONZEPT 14.2) }
  * Über See (marsch.weg 'see') fährt ein Schiff auf der Seeroute (seeRoute), an Land marschiert der Trupp.
  * t = Sekunden (Fahnen wehen, Auswahl pulsiert, Überfall-Zeichen blinkt).
@@ -1131,8 +1185,11 @@ function baueEbene(lage) {
 export function zeichneWeltkarte(c, lage, t = 0) {
   const alt = c.imageSmoothingEnabled;
   c.imageSmoothingEnabled = false;
-  c.drawImage(holeKartenGrund(), 0, 0);
+  c.drawImage(holeKartenGrund(!!(lage.schnee || lage.winter)), 0, 0);
   const siedlungen = lage.siedlungen || [];
+  /* im Winter liegt der Hafen im Eis (KONZEPT 14.8) – unter Wegen und Siedlungen */
+  const rom = lage.hafen && lage.winter && siedlungen.find(s => s.id === 'rom');
+  if (rom) { const w = naechstesWasserGemerkt(ortVon(rom)); c.drawImage(eisfeldBei(w), w.x - EIS_R, w.y - EIS_R); }
   const schluessel = JSON.stringify([siedlungen.map(s => [s.id, s.lon, s.lat, s.haltung, !!s.nebel, !!s.angreifbar, s.art || '']), lage.wege || []]);
   if (ebeneCache.schluessel !== schluessel) ebeneCache = { schluessel, leinwand: baueEbene({ siedlungen, wege: lage.wege }) };
   c.drawImage(ebeneCache.leinwand, 0, 0);
@@ -1169,7 +1226,7 @@ export function zeichneWeltkarte(c, lage, t = 0) {
     }
   }
   /* Hafen-Zeichen bei Rom */
-  if (lage.hafen && nachId.has('rom')) zeichneHafenZeichen(c, ortVon(nachId.get('rom')), !!lage.winter);
+  if (lage.hafen && nachId.has('rom')) zeichneHafenZeichen(c, ortVon(nachId.get('rom')));
   /* Winter (KONZEPT 14.8): der Seeweg zum gewählten Küstenvolk ist zu – blasse Route mit Eisschollen */
   if (lage.seeZu && nachId.has('rom') && nachId.has(lage.seeZu)) zeichneSeewegZu(c, ortVon(nachId.get('rom')), ortVon(nachId.get(lage.seeZu)));
   /* Marsch: zurückgelegter Weg dicht gepunktet, Trupp an der Stelle 'anteil'. Über See: Schiff auf der Seeroute. */
@@ -1394,46 +1451,64 @@ function holeSeeMarken() {
   return seeMarken;
 }
 
-function zeichneHafenZeichen(c, rom, winter = false) {
+function zeichneHafenZeichen(c, rom) {
   const w = naechstesWasserGemerkt(rom);
-  if (winter) c.drawImage(holeEisMarken().feld, w.x - 9, w.y - 7);      // im Winter liegt der Hafen im Eis (KONZEPT 14.8)
   c.drawImage(holeSeeMarken().hafen, w.x - 4, w.y - 4);
 }
 
-/* Eis im Winter (KONZEPT 14.8): Eisfeld um das Hafen-Zeichen und kleine Schollen auf gesperrten Seewegen.
-   Nur Palettenfarben, flach, ohne Glanz: Raureif (0), Stein hell (q), Metall (I) als Schatten, Umriss k. */
+/* Eis im Winter (KONZEPT 14.8): eine geschlossene Eisdecke in der Bucht vor dem Hafen und kleine Schollen auf gesperrten
+   Seewegen. Nur Palettenfarben, flach, ohne Glanz und ohne dunklen Umriss (der sah aus wie eine Sprechblase): Das Eis
+   reicht bis an die Küstenlinie, hat wenige gezackte Risse, vorn eine blaue Kante (u) und am Rand ein paar lose Schollen. */
+const EIS_R = 16;                       // halbe Größe des Eisfelds
+let eisfeld = null;
+function eisfeldBei(w) {
+  const k = w.x + ',' + w.y;
+  if (eisfeld && eisfeld.k === k) return eisfeld.bild;
+  const n = EIS_R * 2 + 1, bild = neuesBild(n, n), welche = new Int32Array(n * n).fill(-1);
+  const Z = 9;                          // ungefähre Größe einer Platte
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    /* nur offenes Wasser: Land und die dunkle Küstenlinie bleiben frei */
+    let frei = true;
+    for (let yy = -1; yy <= 1 && frei; yy++) for (let xx = -1; xx <= 1; xx++) if (istLand(w.x - EIS_R + x + xx, w.y - EIS_R + y + yy)) { frei = false; break; }
+    if (!frei) continue;
+    let best = 1e9, zweit = 1e9, bx = 0, by = 0, nr = 0;
+    for (let gy = -1; gy <= n / Z + 1; gy++) for (let gx = -1; gx <= n / Z + 1; gx++) {
+      const mx = gx * Z + (gy & 1 ? 4 : 0) + (hash(gx, gy, 91) - 0.5) * 6, my = gy * Z + (hash(gx, gy, 92) - 0.5) * 6;
+      const ab = Math.hypot(x - mx, (y - my) * 1.2);
+      if (ab < best) { zweit = best; best = ab; bx = mx; by = my; nr = (gy + 2) * 32 + gx + 2; } else if (ab < zweit) zweit = ab;
+    }
+    if (Math.hypot((bx - EIS_R) * 0.9, by - EIS_R) > 13 || Math.hypot(x - EIS_R, y - EIS_R) > 12 + hash(x >> 2, y >> 2, 96) * 4) continue;
+    const riss = zweit - best < 1;
+    welche[y * n + x] = riss ? -2 : nr;
+  }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const nr = welche[y * n + x], j = y * n + x;
+    if (nr === -1) continue;
+    const kante = y + 1 >= n || welche[j + n] === -1;                         // vorn zum offenen Wasser
+    bild.d[j] = kante ? F.u : nr === -2 ? F.l : hash(nr, 5, 94) < 0.45 || hash(x, y, 95) < 0.05 ? F['0'] : F.W;
+  }
+  eisfeld = { k, bild: inNeueLeinwand(bild) };
+  return eisfeld.bild;
+}
+
 let eisMarken = null;
 function holeEisMarken() {
   if (eisMarken) return eisMarken;
-  const feld = [
-    '.....kkkkkk.......',
-    '...kk000q00kkk....',
-    '..k00q0000000qk...',
-    '.k0000000q00000k..',
-    'k00q00000000q000k.',
-    'k00000000000000qk.',
-    'k0q00000000000000k',
-    '.k00000q0000000q0k',
-    '.k0I00000000q000k.',
-    '..kI000q0000000Ik.',
-    '...kII00000000Ik..',
-    '....kkkII0IIIkk...',
-    '.......kkkkk......'
-  ];
   const scholle = [
-    '.kkkk..',
-    'k00q0k.',
-    'k0000qk',
-    'kI0000k',
-    '.kIIIk.',
-    '..kkk..'
+    '...0WWWW...',
+    '..0WWWW....',
+    '.0WWWWu.0WW',
+    '.uuuuu.0WWu',
+    '0W....0WWu.',
+    'uu.0WWuuu..',
+    '...uuu.....'
   ];
-  eisMarken = { feld: inNeueLeinwand(bildAusKarte(feld)), scholle: inNeueLeinwand(bildAusKarte(scholle)) };
+  eisMarken = { scholle: inNeueLeinwand(bildAusKarte(scholle)) };
   return eisMarken;
 }
 
-/* Gesperrter Seeweg: die ganze Route blass gepunktet (Raureif auf Stein), dazu Eisschollen am Anfang, in der Mitte und
-   vor dem Ziel – kein Schiff fährt. */
+/* Gesperrter Seeweg: die ganze Route blass gepunktet (Raureif auf Stein), dazu Eisschollen auf offener See, nicht auf den
+   Siedlungen – kein Schiff fährt. */
 function zeichneSeewegZu(c, a, b) {
   const route = seeRoute(a, b);
   let zaehler = 0;
@@ -1448,9 +1523,10 @@ function zeichneSeewegZu(c, a, b) {
     }
   }
   const s = holeEisMarken().scholle;
-  for (const f of [0.12, 0.5, 0.88]) {
+  for (const f of [0.38, 0.62]) {
     const p = punktAuf(route, f);
-    c.drawImage(s, Math.round(p.x) - 3, Math.round(p.y) - 3);
+    if (Math.hypot(p.x - b.x, p.y - b.y) < 16) continue;
+    c.drawImage(s, Math.round(p.x) - 5, Math.round(p.y) - 3);
   }
 }
 
