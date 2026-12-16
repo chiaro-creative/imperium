@@ -571,6 +571,15 @@ const MANNSCHAFT = {
   katapult: { seite: [[-17, 3], [-9, 7], [11, 5]], vorn: [[-15, 3], [15, 3], [0, 9]] }
 };
 
+/* Steht die Figur hinter einem hohen Bau? (so hoch ragen die Bilder über ihren Platz hinaus) */
+function verdeckt(F, f) {
+  for (const b of F.bauten) {
+    const ragt = b.art === 'turm' ? 66 : b.art === 'sitz' ? 34 : b.art === 'haus' && b.typ !== 'weizenfeld' ? 16 : 0;
+    if (ragt && f.x > b.x * K && f.x < (b.x + b.b) * K && f.y - 8 > b.y * K - ragt && f.y < (b.y + b.t) * K - 4) return true;
+  }
+  return false;
+}
+
 export function zeichneSzene(c, S, B, H, t) {
   const v = sicht(S, B, H), s = v.s, F = S.F, zs = S.z, look = S.look;
   const ox = Math.round(B / 2 - S.kamera.x * s), oy = Math.round(H / 2 - S.kamera.y * s);
@@ -638,6 +647,12 @@ export function zeichneSzene(c, S, B, H, t) {
     } else if (n.fahne) sicher(() => zeichneBanner(c, n.fahne[0], n.fahne[1], look, t, n.fahne[2]), 'Banner');
     else if (n.f) sicher(() => zeichneEinheit(c, S, n.f, t, s), 'Figur');
     else if (n.zeichne) sicher(() => n.zeichne(c, t), 'Objekt');
+  }
+  /* Wer hinter einem Dach steht, scheint durch: Man soll immer sehen, wer wo kämpft */
+  for (const n of liste) if (n.f && verdeckt(F, n.f)) {
+    fest(c, s, ox, oy); c.globalAlpha = 0.85;
+    sicher(() => { zeichneStrich(c, n.f, s); zeichneEinheit(c, S, n.f, t, s); }, 'Verdeckt');
+    c.globalAlpha = 1;
   }
   fest(c, s, ox, oy);
   for (const f of S.feuer) {
