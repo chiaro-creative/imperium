@@ -4,7 +4,7 @@
 
 export const TEXTE_AUSBAU = {
   /* Ein Satz je neuem Gebäude (Gebäudekarte, Baumenü) */
-  'gebaeude.weide': 'Hält Rinder, Schafe oder Pferde – oder gibt Milch. Du wählst, was.',
+  'gebaeude.weide': 'Hält Tiere. Du wählst, welche.',
   'gebaeude.gerberei': 'Gerbt Rinderhäute zu Leder und macht daraus mit Brettern Schilde.',
   'gebaeude.weberei': 'Macht aus Schafwolle Stoff und aus Stoff Togen.',
   'gebaeude.kaeserei': 'Macht aus Milch Käse. Käse macht dein Volk froher.',
@@ -38,6 +38,11 @@ export const TEXTE_AUSBAU = {
   'ausbau.verbraucht': 'Braucht {menge} {ware} je Tag.',
   'ausbau.verbraucht-fehlt': 'Ohne {ware} kein Vergnügen. Braucht {menge} je Tag.',
   'ausbau.mauer-ganz': 'Ganze Mauer',
+  'ausbau.mauer-frage': 'Ganze Mauer verstärken?',
+  'ausbau.mauer-preis': 'Alle {zahl} Mauerstücke zusammen kosten {preis}.',
+  'ausbau.mauer-preis-1': 'Das Mauerstück kostet {preis}.',
+  'ausbau.mauer-preis-teil': 'Dein Lager reicht für {zahl} von {von} Mauerstücken. Sie kosten {preis}.',
+  'ausbau.mauer-ja': 'Verstärken',
   'ausbau.mauer-begonnen': '{zahl} Mauerstücke werden verstärkt.',
 
   /* Warenketten (Hilfe, Gebäudekarte) */

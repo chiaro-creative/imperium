@@ -10,6 +10,7 @@
   padding: max(8px, env(safe-area-inset-top, 0px)) var(--voll-rechts, 8px) max(8px, env(safe-area-inset-bottom, 0px)) var(--voll-links, 8px);
 }
 .hud .abw-ebene[hidden] { display: none; }
+.hud .abw-ebene.rechnet { background: var(--tief); }       /* ganz zu, siehe zeigeMoment */
 .hud .abw-kasten {
   width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto;
   background: var(--perg);

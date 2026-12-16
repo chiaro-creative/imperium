@@ -161,7 +161,7 @@ test('Hinweise: Zustands-Hinweise nur im Dorf ohne offenes Fenster, am Ort nur d
 });
 
 test('Hinweise: Wahl nur an fertigen Gebäuden mit Wahl', () => {
-  const z = neuerZustand(5); z.forum.stufe = 4;
+  const z = neuerZustand(5); z.forum.stufe = 5;
   const bau = erzeugeGebaeude(z, 'weide', 10, 10, 'bau');
   const lager = z.gebaeude.find(g => g.typ === 'lager');
   assert.equal(naechsterHinweis(z, { ort: 'dorf', auswahl: bau.id }, LANGE), null, 'Baustelle: noch nicht');

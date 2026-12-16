@@ -87,8 +87,8 @@ export const EREIGNIS_FENSTER = {
     });
     const fuss = el('div', 'ereignis-fuss');
     const neinKnopf = knopf('ereignis-nein', text('ereignis.nein'), null, () => {
-      const r = lehneAb(spiel.z);
-      if (r.ok) melde(text('ereignis.meldung-nein'), 'info', { symbol: 'einwohner', schluessel: 'ereignis-nein' });
+      const wer = schluessel, r = lehneAb(spiel.z);
+      if (r.ok && wer) melde(text('ereignis.' + wer + '.nein'), 'info', { symbol: 'einwohner', schluessel: 'ereignis-nein' });
       setzeUi({ menue: null });
     });
     const bleibt = el('span', 'ereignis-bleibt');

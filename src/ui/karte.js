@@ -20,10 +20,11 @@ import { auftraege } from '../dorf/auftraege.js';
 import { setzeUi } from './uizustand.js';
 import { kamera, weltZuSchirm } from './kamera.js';
 import { text } from '../texte.js';
-import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, gebaeudeBildEl, kostenZeile, warenZeile, balken } from './dom.js';
+import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, mehrUnten, gebaeudeBildEl, kostenZeile, warenZeile, balken } from './dom.js';
 import { warenName, warenText, warenNamenText, grundText, dauerText, gruppeName, tafelText, woherText, wohinText } from './format.js';
 import { melde } from './meldungen.js';
 import { rueckfrage } from './fenster.js';
+import { mieteVon } from '../dorf/miete.js';
 import { wahlZeile, werkzeugText, verbrauchText } from './wahl.js';
 import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';        // Erntefest (KONZEPT 14.8)
 import { kannFeiern, feiere, festInfo } from '../dorf/erntefest.js';
@@ -52,6 +53,7 @@ export function baueKarte(eltern) {
     const neu = signatur(z, g);
     if (neu !== sig) { sig = neu; baue(z, g); }
     for (const t of teile) t(z, g);
+    mehrUnten(blatt.querySelector('.karte-mitte'));
   }
 
   function baue(z, g) {
@@ -79,6 +81,7 @@ export function baueKarte(eltern) {
 
     /* Mitte (rollt, wenn der Platz nicht reicht) – die Knöpfe bleiben immer sichtbar darunter */
     const mitte = el('div', 'karte-mitte');
+    mitte.addEventListener('scroll', () => mehrUnten(mitte), { passive: true });
     blatt.appendChild(mitte);
     if (g.typ !== 'forum' || g.status !== 'aktiv') mitte.appendChild(el('p', 'karte-text', text('gebaeude.' + g.typ)));
 
@@ -176,7 +179,7 @@ export function baueKarte(eltern) {
     const status = el('p', 'karte-status');
     /* Warenkette: woher die Zutat kommt, wohin das Erzeugnis geht (daten/ketten.js) */
     const typ = Object.keys(GEBAEUDE).find(t => GEBAEUDE[t] === def);
-    const kettenText = [woherText(typ), wohinText(typ)].filter(Boolean);
+    const kettenText = [woherText(typ, spiel.z.forum.stufe), wohinText(typ, spiel.z.forum.stufe)].filter(Boolean);
     zustand.append(zeile, status);
     /* Dorf-Ausbau: Wahl (Weide, Mine, Schmied) und Werkzeug (ui/wahl.js) */
     const wahl = wahlZeile(id);
@@ -216,7 +219,8 @@ export function baueKarte(eltern) {
     zeile.append(symbolBild(def.feld.ware, 16), t);
     zustand.append(zeile, b.el);
     const feldTyp = Object.keys(GEBAEUDE).find(k => GEBAEUDE[k] === def);
-    if (wohinText(feldTyp)) zustand.appendChild(el('p', 'karte-klein', wohinText(feldTyp)));
+    const wohin = wohinText(feldTyp, spiel.z.forum.stufe);
+    if (wohin) zustand.appendChild(el('p', 'karte-klein', wohin));
 
     const ernten = aktionsKnopf('ernten', text('knopf.ernten'), (z, g) => kannErnten(z, g.id), (z, g) => {
       const r = ernte(z, g.id);
@@ -305,6 +309,10 @@ export function baueKarte(eltern) {
         for (const e of z.einwohner) if (e.heim === g.id && !e.fort) n++;
         setzeText(zahl, text('karte.bewohner-zahl', { ist: n, soll: def.wohnplaetze[Math.min(g.stufe || 1, def.wohnplaetze.length) - 1] }));
       });
+      const miete = el('div', 'karte-zeile'), mieteText = el('span', 'zeile-text');
+      miete.append(symbolBild('muenzen', 16), mieteText);
+      zustand.appendChild(miete);
+      teile.push((z, g) => setzeText(mieteText, mieteSatz(mieteVon(z, g))));
       const naechste = def.stufen && def.stufen[(g0.stufe || 1) - 1];
       if (naechste) {
         const aus = el('div', 'karte-zeile');
@@ -512,3 +520,11 @@ function saatZeitText(def) {
   return text('karte.saatzeit', { zeiten: liste });
 }
 
+
+/** Was ein Haus am Tag an Miete bringt, in einem Satz (aus dorf/miete.js mieteVon). */
+export function mieteSatz(m) {
+  if (!m.bewohner) return text('karte.miete-leer');
+  if (!(m.laune > 0)) return text('karte.miete-unzufrieden');
+  const n = Math.round(m.muenzen * 10) / 10;
+  return text(n === 1 ? 'karte.miete-1' : 'karte.miete', { zahl: String(n).replace('.', ',') });
+}

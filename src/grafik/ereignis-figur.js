@@ -1,5 +1,7 @@
 /* Die Figur eines Dorf-Ereignisses (KONZEPT 14.4): ein Besucher im Stil der Einwohner (grafik/figuren.js), der winkt,
    und über seinem Kopf eine kleine Blase mit einem Zeichen (Münze, Fragezeichen, Kiste, Hammer, Becher, Pfote).
+   Die Blase ist größer als die Hinweiszeichen und hat einen goldenen Rand (wie der Eintrag links), damit ein Besuch zwischen
+   vielen „Arbeiter fehlt“ auffällt. Beim zugelaufenen Esel steht ein Esel da (figur.tier in daten/ereignisse.js).
    Kein Leuchten: Die Blase wird nach dem Licht gezeichnet (wie die Hinweiszeichen), damit sie nachts lesbar bleibt.
 
    render-dorf.js holt sich die Figur mit ereignisObjekte() in die Tiefensortierung und zeichnet die Blase mit
@@ -13,26 +15,71 @@ import { kamera, weltZuSchirm } from '../ui/kamera.js';
 import { ui } from '../ui/uizustand.js';
 import { ereignisDef } from '../daten/ereignisse.js';
 
-/* Blase 14×16 wie die Hinweiszeichen, Spitze unten in der Mitte. '#' Fläche, '+' Schattenseite. */
+/* Blase 18×20, Spitze unten in der Mitte. 'a'/'A' goldener Rand (A = Schattenseite), '#' Fläche, '+' Schattenseite. */
 const BLASE = [
-  '..kkkkkkkkkk..',
-  '.k##########k.',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k+###########k',
-  'k++##########k',
-  '.k++++++++++k.',
-  '..kkkk+#kkkk..',
-  '.....k+#k.....',
-  '......kk......'
+  '..kkkkkkkkkkkkkk..',
+  '.kaaaaaaaaaaaaaak.',
+  'kAaaaaaaaaaaaaaaak',
+  'kAa############aak',
+  'kAa############aak',
+  'kA+############aak',
+  'kA+############aak',
+  'kA+############aak',
+  'kA+############aak',
+  'kA+############aak',
+  'kA+############aak',
+  'kA+############aak',
+  'kAA+###########aak',
+  'kAA++++++++++++aak',
+  'kAAAAAAAAAAAAAAaak',
+  '.kAAAAAAAAAAAAAAk.',
+  '..kkkkkkAakkkkkk..',
+  '.......kAak.......',
+  '........kak.......',
+  '.........k........'
 ];
-const BB = 14, BH = 16;
+const BB = 18, BH = 20, BILD_X = 4, BILD_Y = 3;
+
+/* Der Esel, 24×19, schaut nach rechts. Zweites Bild: Ohren und Schwanz zucken. */
+const ESEL_UNTEN = [
+  '..............kkSSSSkk..',
+  '.............kNkSSSSSSk.',
+  '............kNkSSSSxSSSk',
+  '............kNSSSSSSSqqk',
+  '..kkkkkkkkkkNSSSSSSkqxqk',
+  '.kSSssssSSSSSSSSSk.kkkk.',
+  'kzSssssssSSNSSSSSk......',
+  'kzSSssssSSSNSSSSk.......',
+  'kzzSSSSSSSSNSSSSk.......',
+  'k.kzSqqqqqSSSSSk........',
+  'k.kzSSkkkkkkSSzk........',
+  '..kzSk.....kzSkk........',
+  '..kzSk.....kzSk.........',
+  '..kzSk.....kzSk.........',
+  '..kkkk.....kkkk.........',
+  '..kkkk.....kkkk.........'
+];
+const ESEL = [
+  ['...............kk..kk...', '...............kSk.kSk..', '...............kSkkkSk..', ...ESEL_UNTEN],
+  ['........................', '.............kkk...kk...', '.............kSSk.kSk...',
+    ...ESEL_UNTEN.map((r, i) => (i === 9 || i === 10 ? '.' + r.slice(1) : i === 8 ? 'k' + r.slice(1) : r))]
+];
+const ESEL_B = 24, ESEL_H = 19;
+const eselBilder = [];
+function eselBild(nr) {
+  if (eselBilder[nr]) return eselBilder[nr];
+  const { leinwand: l, c } = leinwand(ESEL_B, ESEL_H);
+  ESEL[nr].forEach((reihe, y) => { for (let x = 0; x < reihe.length; x++) if (reihe[x] !== '.') { c.fillStyle = PAL[reihe[x]] || '#f0f'; c.fillRect(x, y, 1, 1); } });
+  return (eselBilder[nr] = l);
+}
+
+/* Figur oder Tier, Füße bei x, y */
+function zeichneBesuch(c, def, t, x, y) {
+  if (def.figur?.tier === 'esel') c.drawImage(eselBild((t % 3.1) < 0.35 ? 1 : 0), x - ESEL_B / 2, y - ESEL_H + 1);
+  else zeichneFigurBau(c, figurPlan(def, t), x, y);
+}
+/* Wo die Spitze der Blase steht, von den Füßen aus: über dem Kopf (der Esel trägt ihn vorn) */
+const kopfVon = def => def.figur?.tier === 'esel' ? { x: 6, y: ESEL_H } : { x: 0, y: FIGUR_HOEHE + 2 };
 
 /** Zeichen über dem Kopf: 10×10, ohne eigenen Rahmen. */
 export const EREIGNIS_ZEICHEN = {
@@ -124,7 +171,7 @@ function blasenBild(name) {
   const karte = EREIGNIS_ZEICHEN[name] || EREIGNIS_ZEICHEN.bitte;
   for (let y = 0; y < karte.length; y++) for (let x = 0; x < karte[y].length; x++) {
     const z = karte[y][x];
-    if (z !== '.') { c.fillStyle = PAL[z] || '#f0f'; c.fillRect(2 + x, 2 + y, 1, 1); }
+    if (z !== '.') { c.fillStyle = PAL[z] || '#f0f'; c.fillRect(BILD_X + x, BILD_Y + y, 1, 1); }
   }
   bilder.set(name, l);
   return l;
@@ -157,7 +204,7 @@ export function ereignisObjekte(z, si) {
   const { x, y } = o.ort;
   if (x < si.x0 - 24 || x > si.x1 + 24 || y < si.y0 - 8 || y > si.y1 + 40) return [];
   const def = ereignisDef(o.schluessel);
-  return [{ y, zeichne: (c, t) => zeichneFigurBau(c, figurPlan(def, t), Math.round(x), Math.round(y)) }];
+  return [{ y, zeichne: (c, t) => zeichneBesuch(c, def, t, Math.round(x), Math.round(y)) }];
 }
 
 /** Die Blase über dem Kopf (nach dem Licht, nur ohne Baumodus). */
@@ -168,8 +215,8 @@ export function zeichneEreignisZeichen(c, z, t) {
   const k = blasenMassstab();
   const zoom = kamera.zoom || 1;
   const wippen = Math.round(Math.sin(t * 1.7) * 1.5 * (kamera.dpr || 1)) / zoom;
-  const spitze = o.ort.y - FIGUR_HOEHE - 2;
-  c.drawImage(blasenBild(ereignisDef(o.schluessel).zeichen), Math.round(o.ort.x - BB / 2 * k), spitze - BH * k - wippen, BB * k, BH * k);
+  const def = ereignisDef(o.schluessel), kopf = kopfVon(def), spitze = o.ort.y - kopf.y;
+  c.drawImage(blasenBild(def.zeichen), Math.round(o.ort.x + kopf.x - BB / 2 * k), spitze - BH * k - wippen, BB * k, BH * k);
 }
 
 /** Traf ein Tipper (Schirm-Punkte, wie in ui/eingabe.js) die Figur oder ihre Blase? Die Tippfläche ist mindestens
@@ -179,7 +226,7 @@ export function ereignisBei(z, sx, sy) {
   if (!o) return false;
   const k = blasenMassstab();
   const fuss = weltZuSchirm(o.ort.x, o.ort.y);
-  const kopf = weltZuSchirm(o.ort.x, o.ort.y - FIGUR_HOEHE - 2 - BH * k);
+  const kopf = weltZuSchirm(o.ort.x, o.ort.y - kopfVon(ereignisDef(o.schluessel)).y - BH * k);
   const halb = Math.max(22, (BB * k / 2) * (kamera.zoom || 1) / (kamera.dpr || 1));
   const oben = Math.min(kopf.y, fuss.y - 44), unten = fuss.y + 6;
   return sx >= fuss.x - halb && sx <= fuss.x + halb && sy >= oben && sy <= unten;
@@ -194,5 +241,5 @@ export function zeichneBildnis(leinwandEl, schluessel, t = 0, fach = 3) {
   c.setTransform(fach, 0, 0, fach, 0, 0);
   c.imageSmoothingEnabled = false;
   c.clearRect(0, 0, 28, 30);
-  zeichneFigurBau(c, figurPlan(def, t), 14, 29);
+  zeichneBesuch(c, def, t, 14, 29);
 }

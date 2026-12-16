@@ -19,12 +19,12 @@ export const JAHRESZEITEN_REGELN = {
     jahreszeit: HERBST,        // nur im Herbst, einmal je Spieljahr
     zufriedenheit: 15,         // hebt den Gesamtwert der Zufriedenheit um so viel …
     tage: 3,                   // … für so viele Spieltage
-    /* Preis: je Einwohner im Dorf ein Festessen, dazu ein Grundstock; Wein halb so viel. Aufgerundet.
-       25 Einwohner: 35 Brot, 13 Wein · 60 Einwohner: 70 Brot, 30 Wein. */
+    /* Preis: je Einwohner im Dorf ein Festessen, dazu ein Grundstock; Wein ein Viertel davon. Aufgerundet.
+       25 Einwohner: 35 Brot, 7 Wein · 60 Einwohner: 70 Brot, 15 Wein. */
     brotGrund: 10,
     brotJeEinwohner: 1,
     weinGrund: 0,
-    weinJeEinwohner: 0.5,
+    weinJeEinwohner: 0.25,
     tische: 3,                 // so viele Tische stehen am Forum, solange das Fest läuft …
     feiernde: 6                // … und so viele Leute feiern dort (nur Bild, keine Einwohner)
   }

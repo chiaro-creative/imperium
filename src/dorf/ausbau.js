@@ -100,6 +100,18 @@ export function kannMauerVerstaerken(z) {
   return { ok: true, zahl: stuecke.length, kosten };
 }
 
+/** Für die Rückfrage vor „Ganze Mauer“: wie viele Stücke jetzt bezahlbar sind und was genau die kosten.
+    → { ok, zahl, von (alle, die sich verstärken lassen), kosten } oder die Absage von kannMauerVerstaerken */
+export function mauerAngebot(z) {
+  const p = kannMauerVerstaerken(z);
+  if (!p.ok) return p;
+  const je = GEBAEUDE.steinmauer.stufen[0].kosten, kosten = {};
+  let zahl = p.zahl;
+  for (const w in je) if (je[w] > 0) zahl = Math.min(zahl, Math.floor(menge(z, w) / je[w]));
+  for (const w in je) kosten[w] = je[w] * zahl;
+  return { ok: true, zahl, von: p.zahl, kosten };
+}
+
 /** Verstärkt so viele Steinmauer-Stücke, wie sich bezahlen lassen (die dem Forum nächsten zuerst). → { ok, zahl } */
 export function verstaerkeMauer(z) {
   const p = kannMauerVerstaerken(z);

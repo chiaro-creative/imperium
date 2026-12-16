@@ -78,17 +78,19 @@ export function tafelText(n) {
 
 /* ------------------------------------------------------------------ Warenketten (daten/ketten.js) */
 
+/* stufe = Forum-Stufe des Dorfs: Genannt wird nur, was es dort schon gibt (Golderz erst ab Forum 6). */
+
 /** „Woher: Holz ← Holzfäller, Mehl ← Mühle“ – leer, wenn das Gebäude nichts braucht. */
-export function woherText(typ) {
-  const teile = kette(typ).rein.map(w => warenName(w) + ' ← ' + (hersteller(w).map(t => GEBAEUDE[t].name).join(', ') || '?'));
+export function woherText(typ, stufe) {
+  const teile = kette(typ, stufe).rein.map(w => warenName(w) + ' ← ' + (hersteller(w, stufe).map(t => GEBAEUDE[t].name).join(', ') || '?'));
   return teile.length ? text('kette.woher', { liste: teile.join(', ') }) : '';
 }
 
 /** „Wohin: Bretter → Wache, Bauten“ – wofür das Erzeugnis gut ist (höchstens vier Ziele, dann „+2“). */
-export function wohinText(typ) {
+export function wohinText(typ, stufe) {
   const teile = [];
-  for (const w of kette(typ).raus) {
-    const v = verwendung(w), ziele = [];
+  for (const w of kette(typ, stufe).raus) {
+    const v = verwendung(w, stufe), ziele = [];
     if (v.volk) ziele.push(text('kette.' + v.volk));
     for (const id of v.einheiten) ziele.push(EINHEITEN[id].name);
     if (v.bau) ziele.push(text('kette.bau'));

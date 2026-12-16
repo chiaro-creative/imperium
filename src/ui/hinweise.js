@@ -33,6 +33,7 @@ import { istWinter } from '../welt/winter.js';                 // Jahreszeiten (
 import { festInfo } from '../dorf/erntefest.js';
 import { ZEIT } from '../daten/zeit.js';
 import { koepfeJeFeld } from '../daten/stufen.js';
+import { wahlListe } from '../dorf/ausbau.js';
 
 /* Pausen in echten Millisekunden */
 export const HINWEIS_PAUSE = {
@@ -92,17 +93,13 @@ export const HINWEISE = [
     wann: (z, l) => {
       if (l.ort !== 'dorf' || l.auswahl == null) return false;
       const g = (z.gebaeude || []).find(x => x.id === l.auswahl);
-      return !!g && g.status !== 'bau' && !!GEBAEUDE[g.typ]?.wahl;
+      return !!g && g.status !== 'bau' && wahlListe(z, g).filter(w => w.frei).length > 1;       // Mine: erst ab Forum 6
     },
     zeilen: (z, l) => {
       const g = z.gebaeude.find(x => x.id === l.auswahl);
       const aus = [{ schluessel: 'hinweis.wahl-1', zeigeAuf: '.knopf-aktion.wahl' }];
-      if (g.typ === 'mine') {
-        const gold = GEBAEUDE.mine.rezepte.find(r => r.raus.golderz);
-        aus.push(gold && gold.abForum > z.forum.stufe
-          ? { schluessel: 'hinweis.wahl-mine', werte: { stufe: gold.abForum } }
-          : { schluessel: 'hinweis.wahl-mine-gold' });
-      } else if (g.typ === 'weide' || g.typ === 'schmied') aus.push({ schluessel: 'hinweis.wahl-' + g.typ });
+      if (g.typ === 'mine') aus.push({ schluessel: 'hinweis.wahl-mine-gold' });
+      else if (g.typ === 'weide' || g.typ === 'schmied') aus.push({ schluessel: 'hinweis.wahl-' + g.typ });
       return aus;
     }
   },

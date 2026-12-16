@@ -206,7 +206,7 @@ const AB4 = 4;
 const HILFE = [
   { gruppe: 'anfang', themen: [
     { id: 'ziel', sym: 'weltkarte', werte: () => ({ bogen: GEBAEUDE.triumphbogen?.abForum ?? 8 }) },
-    { id: 'ketten', sym: 'hammer', mehr: () => kettenListe(k => k.glieder.every(g => (GEBAEUDE[g.typ].abForum || 1) < AB4)) },
+    { id: 'ketten', sym: 'hammer', mehr: () => kettenListe(AB4 - 1, k => k.glieder.every(g => (GEBAEUDE[g.typ].abForum || 1) < AB4)) },
     { id: 'arbeit', sym: 'hammer' },
     { id: 'felder', sym: 'saeen', werte: () => ({ koepfe: koepfeJeFeld() }) },
     { id: 'zufriedenheit', sym: 'zufrieden', werte: () => ({ zuzug: VOLK.zuzug.ab, langsam: REGELN.unzufriedenAb }) },
@@ -226,7 +226,7 @@ const HILFE = [
     { id: 'kamera', sym: 'versetzen' }
   ] },
   { gruppe: 'spaeter', themen: [
-    { id: 'ketten4', sym: 'hammer', ab: AB4, werte: () => ({ stufe: AB4 }), mehr: () => kettenListe(k => k.glieder.some(g => (GEBAEUDE[g.typ].abForum || 1) >= AB4)) },
+    { id: 'ketten4', sym: 'hammer', ab: AB4, werte: () => ({ stufe: AB4 }), mehr: () => kettenListe(AB4, k => k.glieder.some(g => (GEBAEUDE[g.typ].abForum || 1) >= AB4)) },
     { id: 'wahl', sym: 'schafe', ab: AB4, werte: () => ({ namen: warenNamenListe(Object.keys(GEBAEUDE).filter(t => GEBAEUDE[t].wahl).map(t => GEBAEUDE[t].name)) }) },
     { id: 'werkzeug', sym: 'werkzeug', ab: AB4, werte: () => ({ prozent: Math.round(REGELN.werkzeugBonus * 100), tage: Math.round(REGELN.werkzeugTakte / TAKTE_PRO_TAG * 10) / 10 }) },
     { id: 'luxus', sym: 'kaese', ab: WAREN[VOLK.luxus.waren[0]]?.ab ?? AB4, werte: () => ({ waren: warenNamenText(VOLK.luxus.waren), max: VOLK.luxus.hoechstens }), mehr: () => warenReihe(VOLK.luxus.waren) },
@@ -278,10 +278,11 @@ function einheitenListe() {
 }
 
 /* Alle Warenketten, aus den Rezepten abgeleitet: Betrieb → Betrieb → fertiges Gut. Was ein Betrieb nebenher
-   braucht (Holz in der Bäckerei), steht als kleines „+ Bild“ hinter seinem Namen. filter wählt Ketten aus. */
-function kettenListe(filter = () => true) {
+   braucht (Holz in der Bäckerei), steht als kleines „+ Bild“ hinter seinem Namen. filter wählt Ketten aus.
+   ab = so viel zeigt das Thema mindestens; was erst nach der eigenen Forum-Stufe kommt, wächst dann dazu. */
+function kettenListe(ab, filter = () => true) {
   const liste = el('div', 'ketten');
-  for (const k of hauptketten().filter(filter)) {
+  for (const k of hauptketten(Math.max(ab, spiel.z?.forum.stufe || 1)).filter(filter)) {
     const reihe = el('div', 'kette-reihe');
     for (const g of k.glieder) {
       const glied = el('span', 'kette-glied', GEBAEUDE[g.typ].name);

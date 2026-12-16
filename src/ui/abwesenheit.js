@@ -100,6 +100,7 @@ function beende(a) {
 
 function leere() {
   ebene.textContent = '';
+  ebene.classList.remove('rechnet');
   kasten = el('div', 'abw-kasten');
   kasten.setAttribute('role', 'dialog');
   kasten.setAttribute('aria-modal', 'true');
@@ -107,8 +108,11 @@ function leere() {
   ebene.hidden = false;
 }
 
+/* Solange gerechnet wird, deckt das Blatt alles zu: Sonst rasen im Bild Tag und Nacht vorbei, während die Uhr oben nur
+   ab und zu nachspringt. Danach passen Uhr und Bild wieder zusammen. */
 function zeigeMoment() {
   leere();
+  ebene.classList.add('rechnet');
   kasten.classList.add('abw-moment');
   kasten.append(el('h2', 'abw-titel', text('abw.moment')), el('p', 'abw-klein', text('abw.moment-klein')));
 }

@@ -14,8 +14,8 @@ Jahreszeit bedeutet; Antippen zeigt einen Satz.
 | Erntefest ab | Forum 2 |
 | Erntefest wann | im Herbst, einmal je Spieljahr |
 | Preis Brot | 10 + 1 je Einwohner im Dorf (aufgerundet) |
-| Preis Wein | 0,5 je Einwohner (aufgerundet) |
-| Beispiele | 6 Einwohner: 16 Brot, 3 Wein · 25: 35 Brot, 13 Wein · 60: 70 Brot, 30 Wein |
+| Preis Wein | 0,25 je Einwohner (aufgerundet) |
+| Beispiele | 6 Einwohner: 16 Brot, 2 Wein · 25: 35 Brot, 7 Wein · 60: 70 Brot, 15 Wein |
 | Wirkung | +15 Zufriedenheit (wie Luxus auf den Gesamtwert) für 3 Tage (7 200 Takte) |
 | Bild | höchstens 3 Tische, 6 Feiernde vor dem Forum (nur Bild, keine Einwohner) |
 

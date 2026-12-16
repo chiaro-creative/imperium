@@ -40,7 +40,7 @@
 /* Marken: kleines Schild mit Rand, keine Rundung */
 .hud .leute-marke {
   display: inline-block; flex: none;
-  font-size: 11px; line-height: 14px; padding: 0 4px;
+  font-size: 13px; line-height: 16px; padding: 0 4px;
   border: 2px solid var(--umriss); background: var(--stein-hell); color: var(--text);
   white-space: nowrap;
 }

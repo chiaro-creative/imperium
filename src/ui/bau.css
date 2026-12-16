@@ -139,7 +139,6 @@
 .bl-kosten { margin: 0 0 0 6px; flex-wrap: nowrap; gap: 4px 10px; }
 .bl-ware { font-size: 14px; white-space: nowrap; }
 .bl-lage { margin: 2px 0 0 4px; font-size: 13px; max-width: 480px; }
-.bl-umschalter button { min-height: 36px; }
 @media (min-width: 600px) { .bauleiste { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); } }
 
 .bl-schwebe {
@@ -158,7 +157,8 @@
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 .bl-schwebe .bl-knopf img { width: 32px; height: 32px; }
-.bl-schwebe .bl-nein { background: #b8302c; }
+/* Abbrechen ist nie die gefährliche Aktion: Steinfarbe wie überall, das Kreuz ist rot (KONZEPT 15.2, Sammelabriss) */
+.bl-schwebe .bl-nein { background: #e2d8c4; }
 .bl-schwebe .bl-ja.gefahr { background: #b8302c; }
 
 /* Sammelabriss (KONZEPT 15.2): die Leiste rückt nach links, Haken und Kreuz stehen fest daneben statt über dem Feld */

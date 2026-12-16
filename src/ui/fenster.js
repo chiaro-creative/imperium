@@ -7,7 +7,7 @@
                               baue(inhalt, z, rahmen) { …; return { aktualisiere(z) {} } } }
    Die Rückfrage legt sich über alles und wartet auf Ja oder Nein. */
 
-import { el, knopf, symbolBild, setzeText } from './dom.js';
+import { el, knopf, symbolBild, setzeText, mehrUnten } from './dom.js';
 import { text } from '../texte.js';
 
 /** Baut den Rahmen eines Fensters. schliessen() wird beim Tipp auf ✕ oder auf den Hintergrund gerufen. */
@@ -25,6 +25,7 @@ export function baueRahmen(ebene, { titel, symbol, gross, hoch, klasse, schliess
   zu.setAttribute('aria-label', text('knopf.schliessen'));
   kopf.appendChild(zu);
   const inhalt = el('div', 'fenster-inhalt');
+  inhalt.addEventListener('scroll', () => mehrUnten(inhalt), { passive: true });      // Scroll-Zeichen (hud.js prüft es dazu viermal je Sekunde)
   f.append(kopf, inhalt);
   hinten.appendChild(f);
   ebene.appendChild(hinten);

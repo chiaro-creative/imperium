@@ -49,3 +49,6 @@
 
 /* Lager: Weg zur Übersicht */
 .hud .lager-uebersicht { width: 100%; min-height: 44px; justify-content: center; margin-bottom: 6px; }
+
+/* „Wo hakt es?“: was nicht in die ersten Zeilen passt */
+.hud .knopf.ueb-alle { min-height: 44px; align-self: center; padding: 4px 16px; margin: 4px auto 0; }

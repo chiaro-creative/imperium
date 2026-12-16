@@ -190,7 +190,6 @@
 /* Ist ein Fenster offen, liegt nur die neueste Meldung oben über der (abgedunkelten) Leiste –
    Kopf und ✕ des Fensters bleiben frei. Bei offener Gebäudekarte ebenfalls nur die neueste,
    damit das gewählte Gebäude zu sehen bleibt. */
-.hud.fenster-offen .meldungen { top: calc(var(--oben) + 8px); }
 .hud.fenster-offen .meldung:not(:last-child),
 .hud.karte-offen .meldung:not(:last-child) { display: none; }
 /* Niedrige Bildschirme: höchstens zwei Meldungen auf einmal */
@@ -527,6 +526,7 @@
   --r-unten: calc(env(safe-area-inset-bottom, 0px) + 8px);
   --voll-links: max(8px, env(safe-area-inset-left, 0px));
   --voll-rechts: max(8px, env(safe-area-inset-right, 0px));
+  --karte-breite: min(300px, 46%);      /* Gebäudekarte am rechten Rand */
 }
 
 /* ---------------- oben ---------------- */
@@ -536,33 +536,40 @@
   padding: calc(var(--oben) + 6px) var(--r-rechts) 0 var(--r-links);
   pointer-events: none;
 }
-.hud .oben-links, .hud .oben-rechts { display: flex; gap: 6px; flex: 1 1 0; min-width: 0; }
+.hud .oben-links, .hud .oben-rechts { display: flex; gap: 6px; flex: 1 1 0; min-width: max-content; }      /* nie schmaler als der Inhalt: sonst schieben sich die Waren über Pause und Tempo */
 .hud .oben-rechts { justify-content: flex-end; }
 .hud .oben-mitte { display: flex; gap: 6px; flex: none; }
-.hud .chip { min-height: 38px; padding: 2px 8px 2px 3px; gap: 4px; }
+.hud .chip { min-height: 44px; padding: 2px 8px 2px 3px; gap: 4px; }
 .hud .chip-zeit { flex: none; padding-right: 10px; }
 .hud .zeile-gross { font-size: 14px; line-height: 1.15; }
-.hud .zeile-klein { font-size: 12px; line-height: 1.15; }
+.hud .zeile-klein { font-size: 13px; line-height: 1.15; }
 .hud .chip-volk .balken { display: none; }
 .hud .chip-volk { padding-right: 6px; }
 .hud .chip-waren { flex: none; gap: 6px; padding-right: 8px; }
 .hud .ware-oben { font-size: 14px; }
 .hud .steuer { margin: 0; gap: 6px; }
-.hud .knopf-rund { min-width: 38px; min-height: 38px; padding: 2px; }
+.hud .knopf-rund { min-width: 44px; min-height: 44px; padding: 2px; }
 
 /* ---------------- Meldungen: oben in der Mitte, höchstens zwei ---------------- */
 .hud .meldungen {
   left: 50%; right: auto; transform: translateX(-50%);
-  top: calc(var(--oben) + 50px);
+  top: calc(var(--oben) + 56px);
   width: min(340px, 44%); max-width: none; margin: 0; padding: 0;
 }
 .hud .meldung { min-height: 38px; font-size: 14px; }
 .hud .meldung:nth-last-child(n+3) { display: none; }
-.hud.fenster-offen .meldungen { top: calc(var(--oben) + 6px); }
+/* Offenes Fenster: unten über dem Rand – Titel, ✕ und der Anfang des Inhalts bleiben frei. Der Laden („Bauen“) ist selbst
+   ein Streifen unten: Dort stehen sie wie sonst unter der oberen Leiste, Uhr und Pause bleiben frei. */
+.hud.fenster-offen:not(.laden-offen) .meldungen { top: auto; bottom: calc(var(--unten) + 10px); }
+/* Gebäudekarte offen: links neben der Karte, nicht über ihrem Kopf */
+.hud.karte-offen:not(.fenster-offen) .meldungen {
+  left: var(--voll-links); transform: none;
+  width: min(340px, calc(100% - var(--karte-breite) - var(--voll-links) - var(--voll-rechts) - 8px));
+}
 
 /* ---------------- links: der nächste Auftrag ---------------- */
 .hud .seite-links {
-  position: absolute; left: var(--voll-links); top: calc(var(--oben) + 52px);
+  position: absolute; left: var(--voll-links); top: calc(var(--oben) + 58px);
   width: 196px; z-index: 9; pointer-events: none;
 }
 .hud .seite-links.aus { display: none; }
@@ -571,10 +578,10 @@
   grid-template-columns: 16px minmax(0, 1fr); column-gap: 6px;
 }
 .hud .ziel > .sym { width: 16px; height: 16px; grid-row: 1; }
-.hud .ziel-kopf { grid-column: 2; font-size: 12px; }
+.hud .ziel-kopf { grid-column: 2; font-size: 13px; }
 .hud .ziel-titel { grid-column: 1 / 3; grid-row: 2; font-size: 14px; white-space: normal; }
-.hud .ziel-stand { grid-column: 1 / 3; grid-row: 3; font-size: 12px; white-space: normal; }
-.hud .ziel .knopf { grid-column: 1 / 3; grid-row: 4; margin-top: 4px; min-height: 36px; justify-self: stretch; }
+.hud .ziel-stand { grid-column: 1 / 3; grid-row: 3; font-size: 13px; white-space: normal; }
+.hud .ziel .knopf { grid-column: 1 / 3; grid-row: 4; margin-top: 4px; min-height: 44px; justify-self: stretch; }
 .hud .ziel.bereit { border-left-width: 6px; }
 
 /* ---------------- unten: Ecken ---------------- */
@@ -613,11 +620,18 @@
 .hud.auswahl-offen .schlaf-reihe, .hud.auswahl-offen .bau-ecke { display: none; }
 
 /* ---------------- gewähltes Gebäude: Name und Knöpfe unten in der Mitte (aktionen.js) ---------------- */
+/* Drei Spalten: Die Knöpfe stehen in der Mitte, rücken aber nach rechts, bevor sie die Leiste links überdecken. Ist die
+   Gebäudekarte offen, gehört ihnen der Platz links davon, und die Leiste macht so lange Platz. */
 .hud .aktionen {
-  position: absolute; left: 50%; bottom: var(--r-unten); transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  z-index: 12; pointer-events: none; max-width: calc(100% - 140px);
+  position: absolute; left: 0; right: 0; bottom: var(--r-unten);
+  display: grid; justify-items: center; gap: 6px 0;
+  grid-template-columns: minmax(calc(var(--voll-links) + 4 * 56px), 1fr) minmax(0, auto) minmax(var(--voll-rechts), 1fr);
+  z-index: 12; pointer-events: none;
 }
+.hud .aktionen > * { grid-column: 2; }
+.hud.karte-offen .aktionen { left: var(--voll-links); right: calc(var(--karte-breite) + var(--voll-rechts) + 8px); grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); }
+.hud.karte-offen .leiste { display: none; }
+.hud.karte-offen .knopf-aktion.wahl { display: none; }      /* die Wahl steht jetzt auf der Karte */
 .hud .aktionen-titel {
   display: flex; align-items: baseline; gap: 8px;
   padding: 2px 10px; background: var(--tief); color: var(--perg-hell);
@@ -626,12 +640,12 @@
 .hud .aktionen-stufe { font-size: 13px; color: var(--leinen); }
 .hud .aktionen-lage { font-size: 13px; color: var(--perg-hell); background: var(--rot-dunkel); border: var(--rand); padding: 2px 10px; max-width: 420px; text-align: center; }
 .hud .aktionen-lage:empty { display: none; }
-.hud .aktionen-reihe { display: flex; gap: 8px; }
+.hud .aktionen-reihe { display: flex; gap: 8px; max-width: 100%; }
 .hud .aktionen-reihe:has(.kosten) { margin-top: 24px; }      /* Platz für das Preisschild über „Ausbauen“ */
 .hud .knopf-aktion {
-  position: relative; flex-direction: column; gap: 0;
-  width: 64px; min-width: 64px; height: 56px; min-height: 56px; padding: 2px 0 0;
-  background: var(--perg); font-size: 12px;
+  position: relative; flex: 0 1 auto; flex-direction: column; gap: 0;
+  width: auto; min-width: 64px; height: 56px; min-height: 56px; padding: 2px 4px 0;
+  background: var(--perg); font-size: 13px;
 }
 .hud .knopf-aktion.haupt { background: var(--rot); color: var(--perg-hell); }
 .hud .knopf-aktion.haupt .knopf-text { color: var(--perg-hell); }
@@ -646,14 +660,24 @@
 
 /* ---------------- Gebäudekarte („Info“): Blatt am rechten Rand ---------------- */
 .hud .karte {
-  left: auto; right: var(--voll-rechts); bottom: var(--r-unten); top: calc(var(--oben) + 50px);
-  width: min(300px, 46%); max-width: none; max-height: none; margin: 0;
+  left: auto; right: var(--voll-rechts); bottom: var(--r-unten); top: calc(var(--oben) + 57px);
+  width: var(--karte-breite); max-width: none; max-height: none; margin: 0;
   border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
   padding: 6px 10px 10px;
   z-index: 16;
 }
 .hud .karte-knoepfe { flex-wrap: wrap; }
 .hud .karte-kopf { min-height: 44px; }
+/* Scroll-Zeichen (dom.js mehrUnten): in der Karte geht es unten weiter */
+.hud .karte-mitte.mehr-unten::after {
+  content: ''; flex: none; position: sticky; bottom: 0; z-index: 1;
+  height: 5px; background: var(--perg-schatten); border-top: 2px solid var(--leinen-dunkel);
+}
+/* Niedrige Handys: flache Knöpfe, damit von der Karte mehr zu sehen ist */
+@media (max-height: 400px) {
+  .hud .karte-knoepfe .knopf-senk { flex-direction: row; gap: 4px; min-height: 44px; }
+  .hud .karte-knoepfe .knopf-senk .sym { width: 16px; height: 16px; }
+}
 
 /* ---------------- Fenster: Tafel in der Mitte ---------------- */
 .hud .fenster-hinten { justify-content: center; padding: 6px var(--voll-rechts) calc(var(--unten) + 6px) var(--voll-links); }
@@ -662,6 +686,12 @@
   border: var(--rand); box-shadow: 0 4px 0 0 var(--tief);
 }
 .hud .fenster-hoch { height: 100%; }
+/* Scroll-Zeichen (dom.js mehrUnten): unten geht es weiter → schlichter Streifen am unteren Rand, wie an der Tafel der Weltkarte */
+.hud .fenster { position: relative; }
+.hud .fenster:not(.fenster-laden):has(> .fenster-inhalt.mehr-unten)::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+  height: 5px; background: var(--perg-schatten); border-top: 2px solid var(--leinen-dunkel);
+}
 .hud .fenster-kopf { min-height: 44px; padding: 0 4px 0 10px; }
 .hud .fenster-titel { font-size: 17px; }
 .hud .fenster-inhalt { padding: 10px 10px 14px; }
@@ -677,10 +707,10 @@
 .hud .fenster-laden .fenster-titel { display: none; }
 .hud .fenster-laden .fenster-kopf > .sym { display: none; }
 .hud .fenster-laden .reiter { flex: 1 1 auto; margin: 0; padding: 4px 0; min-width: 0; }
-.hud .fenster-laden .reiter-knopf { min-height: 36px; background: var(--holz-tief); color: var(--perg); border-color: var(--umriss); }
+.hud .fenster-laden .reiter-knopf { min-height: 44px; background: var(--holz-tief); color: var(--perg); border-color: var(--umriss); }
 .hud .fenster-laden .reiter-knopf.aktiv { background: var(--perg); color: var(--text); }
 .hud .fenster-laden .reiter-knopf.senat:not(.aktiv) { background: var(--gold); color: var(--text); }
-.hud .laden-werkzeug { flex: none; min-height: 36px; padding: 2px 10px 2px 6px; font-size: 14px; background: var(--stein-hell); }
+.hud .laden-werkzeug { flex: none; min-height: 44px; padding: 2px 10px 2px 6px; font-size: 14px; background: var(--stein-hell); }
 .hud .laden-werkzeug .sym { width: 16px; height: 16px; }
 .hud .fenster-laden .knopf-zu { margin-left: 10px; }
 .hud .fenster-laden .fenster-inhalt {
@@ -711,7 +741,7 @@
 /* ---------------- Einführung mit Decimus (tutorial.js) ---------------- */
 .hud.tutorial-an .seite-links, .hud.tutorial-an .meldungen { display: none; }
 .hud .tut-dialog {
-  position: absolute; left: var(--voll-links); top: calc(var(--oben) + 50px);
+  position: absolute; left: var(--voll-links); top: calc(var(--oben) + 57px);
   width: min(400px, 52%); z-index: 60;
   display: flex; gap: 8px; align-items: flex-start;
   padding: 6px 10px 6px 6px;
@@ -725,9 +755,9 @@
 }
 .hud .tut-figur { position: absolute; left: -8px; top: -10px; width: 64px; height: 80px; image-rendering: pixelated; }
 .hud .tut-rechts { min-width: 0; flex: 1 1 auto; }
-.hud .tut-name { font-size: 12px; color: var(--rot-dunkel); line-height: 1.2; }
+.hud .tut-name { font-size: 13px; color: var(--rot-dunkel); line-height: 1.2; }
 .hud .tut-text { margin: 1px 0 0; font-size: 15px; line-height: 1.3; color: var(--text); }
-.hud .tut-weiter { margin-top: 2px; font-size: 12px; color: var(--text-leise); text-align: right; }
+.hud .tut-weiter { margin-top: 2px; font-size: 13px; color: var(--text-leise); text-align: right; }
 .hud .tut-zeichen { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .hud .tut-z { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .hud .tut-zeichenbild { width: 32px; height: 36px; image-rendering: pixelated; }
@@ -807,7 +837,7 @@
 .hud .welt-werte { display: flex; gap: 6px; }
 .hud .welt-wert { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; padding: 2px 4px; background: var(--perg); border: var(--rand); }
 .hud .welt-wert-zahl { font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.hud .welt-wert-name { font-size: 12px; color: var(--text-leise); }
+.hud .welt-wert-name { font-size: 13px; color: var(--text-leise); }
 .hud .welt-trupp { display: flex; align-items: center; gap: 6px; }
 .hud .welt-trupp-name { flex: 1 1 auto; min-width: 0; font-size: 14px; display: flex; flex-direction: column; line-height: 1.2; }
 .hud .welt-trupp-rang { font-size: 13px; color: var(--holz); }      /* Veteranen: „davon 3 erfahren“ */
@@ -854,13 +884,13 @@
 .hud .welt-berichtfenster { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
 .hud .fenster .welt-werte { margin: 4px 0 8px; }
 .hud .welt-warnung {
-  position: absolute; left: 50%; top: calc(var(--oben) + 50px); transform: translateX(-50%); z-index: 11;
-  min-height: 36px; padding: 2px 12px 2px 6px; font-size: 14px; white-space: nowrap;
+  position: absolute; left: 50%; top: calc(var(--oben) + 56px); transform: translateX(-50%); z-index: 11;
+  min-height: 44px; padding: 2px 12px 2px 6px; font-size: 14px; white-space: nowrap;
   background: var(--rot); color: var(--perg-hell); font-variant-numeric: tabular-nums;
 }
 .hud .welt-warnung .knopf-text { color: var(--perg-hell); }
 .hud .welt-warnung[hidden] { display: none; }
-.hud.warnung-an .meldungen { top: calc(var(--oben) + 94px); }
+.hud.warnung-an .meldungen { top: calc(var(--oben) + 108px); }
 .hud.tutorial-an .welt-warnung { display: none; }
 
 /* ---------------- Bitte drehen (Handy hochkant) ---------------- */
@@ -879,14 +909,23 @@
 @media (max-width: 780px) {
   .hud .chip-waren .ware-oben:nth-child(4) { display: none; }
   .hud .chip-leute .zeile-klein { display: none; }
-  .hud .seite-links { width: 168px; }
+  .hud .seite-links { width: 178px; }
+  .hud .welt-warnung { margin-left: 12px; }        /* nicht über den Auftrag links */
 }
 @media (max-width: 700px) {
   .hud .chip-waren .ware-oben .sym { width: 16px; height: 16px; }
-  .hud .knopf-aktion { width: 58px; min-width: 58px; }
+  .hud .knopf-aktion { min-width: 50px; padding-left: 3px; padding-right: 3px; }
+  .hud .aktionen .knopf-text { white-space: nowrap; }
+  .hud:not(.karte-offen) .aktionen { grid-template-columns: minmax(calc(var(--voll-links) + 3 * 56px), 1fr) minmax(0, auto) minmax(var(--voll-rechts), 1fr); }
+  .hud .aktionen-reihe { gap: 5px; }
+  /* Bauen: alle Reiter bis „Militär“ auf einen Blick, der nächste ist angeschnitten */
+  .hud .fenster-laden .reiter { gap: 4px; }
+  .hud .fenster-laden .reiter-knopf { padding: 4px 6px; font-size: 13px; }
+  .hud .laden-werkzeug { flex-direction: column; gap: 0; padding: 2px 5px; font-size: 13px; line-height: 1.2; }
+  .hud .fenster-laden .knopf-zu { margin-left: 2px; }
 }
 
- gewünscht */
+/* Weniger Bewegung gewünscht */
 @media (prefers-reduced-motion: reduce) {
   .hud .meldung, .hud .fenster { animation: none; }
   .hud .knopf, .hud .abblende { transition: none; }

@@ -16,6 +16,7 @@ import { warenBilanz, gebaeudeBilanz } from '../dorf/bilanz.js';
 import { muenzenJeTag } from '../dorf/miete.js';
 import { text } from '../texte.js';
 import { el, knopf, symbolBild, gebaeudeBildEl, setzeKlasse } from './dom.js';
+import { kette } from '../daten/ketten.js';
 import { warenName, warenNamenText } from './format.js';
 import { ui, setzeUi } from './uizustand.js';
 import { zeige } from './kamera.js';
@@ -69,6 +70,32 @@ export function stehGrund(grund, fehlt = []) {
   return s === 'uebersicht.grund.' + grund ? text('uebersicht.grund.sonst') : s;
 }
 
+/* Gründe, gegen die man sofort etwas tun kann, zuerst; was der Spieler selbst so wollte oder nur die Zeit löst, zuletzt. */
+const GRUND_RANG = ['beschaedigt', 'ohne-strasse', 'keine-arbeiter', 'fehlt-ware', 'lager-voll', 'arbeit-ruht', 'zugefroren', 'pausiert'];
+const WARTET_AB = GRUND_RANG.indexOf('lager-voll');
+const ESSEN = ['brot', 'weizen', 'mehl', 'fisch'];
+export const ENGPASS_ZEILEN = 6;               // so viele zeigt der Reiter zuerst, der Rest kommt auf Knopfdruck
+
+/** „Wo hakt es?“: gleiche Fälle (gleiches Gebäude, gleicher Grund) zusammen, das Dringendste zuerst: erst, was wenig da ist
+    (Essen vor allem anderen), dann nach Grund, dann nach Zahl. bilanz = warenBilanz(z).
+    → [{ typ, grund, fehlt, ids, ware (davon ist zu wenig da) | null }] */
+export function engpaesse(stehen, bilanz) {
+  const knapp = new Set(bilanz.filter(w => w.urteil === 'zu-wenig').map(w => w.ware));
+  const je = new Map();
+  for (const s of stehen) {
+    if (s.grund === 'im-bau') continue;
+    const k = [s.g.typ, s.grund, ...s.fehlt].join('|');
+    if (!je.has(k)) {
+      const raus = kette(s.g.typ).raus.filter(w => knapp.has(w));
+      je.set(k, { typ: s.g.typ, grund: s.grund, fehlt: s.fehlt, ids: [], ware: raus.find(w => ESSEN.includes(w)) || raus[0] || null });
+    }
+    je.get(k).ids.push(s.g.id);
+  }
+  const rang = e => { const r = GRUND_RANG.indexOf(e.grund); return r < 0 ? GRUND_RANG.length : r; };
+  const not = e => (rang(e) >= WARTET_AB ? 3 : !e.ware ? 2 : ESSEN.includes(e.ware) ? 0 : 1);
+  return [...je.values()].sort((a, b) => not(a) - not(b) || rang(a) - rang(b) || b.ids.length - a.ids.length);
+}
+
 /** Zustand eines Gebäudes aus gebaeudeBilanz in Worten („steht: kein Arbeiter“); '' = nichts zu sagen (Haus, Mauer). */
 export function teilText(t) {
   if (t.art === 'bau') return text('uebersicht.im-bau');
@@ -97,7 +124,8 @@ export function stufenText(e) {
 /** Warum eine Ware zu wenig, zu viel oder passend da ist, in einem Satz ('' = nichts zu sagen). */
 export function warumText(z, w) {
   if (!w.grund) return '';
-  const werte = { tage: Math.max(1, Math.round(w.reicht || 0)), ware: w.zutat ? warenName(w.zutat) : '', betrieb: w.typ ? GEBAEUDE[w.typ].name : '' };
+  if (w.grund === 'bis-ernte' && w.reicht < 1) return text('uebersicht.warum.bis-ernte-leer', { ernte: Math.ceil(w.ernte) });
+  const werte = { ernte: Math.ceil(w.ernte || 0), tage: Math.max(1, Math.round(w.reicht || 0)), ware: w.zutat ? warenName(w.zutat) : '', betrieb: w.typ ? GEBAEUDE[w.typ].name : '' };
   if (w.grund === 'steht') {
     const g = z.gebaeude.find(g => g.id === w.gebaeude), b = g && betriebZustand(z, g);
     werte.grund = b ? stehGrund(b.grund, b.fehlt) : '';
@@ -122,10 +150,10 @@ export const WIRTSCHAFT_FENSTER = {
     const reiterEl = el('div', 'ueb-reiter'), werteEl = el('div', 'welt-werte'), muenzen = el('p', 'fenster-hinweis'), liste = el('div', 'ueb-liste');
     reiterEl.setAttribute('role', 'tablist');
     const knoepfe = {};
-    let aktiv = REITER.includes(ui.uebersicht) ? ui.uebersicht : letzterReiter, offen = null, sig = '';
+    let aktiv = REITER.includes(ui.uebersicht) ? ui.uebersicht : letzterReiter, offen = null, alle = false, sig = '';
     ui.uebersicht = null;
     for (const id of REITER) {
-      const k = knoepfe[id] = knopf('reiter-knopf', text('uebersicht.reiter-' + id), null, () => { aktiv = id; offen = null; inhalt.scrollTop = 0; aktualisiere(spiel.z); });
+      const k = knoepfe[id] = knopf('reiter-knopf', text('uebersicht.reiter-' + id), null, () => { aktiv = id; offen = null; alle = false; inhalt.scrollTop = 0; aktualisiere(spiel.z); });
       k.setAttribute('role', 'tab');
       reiterEl.appendChild(k);
     }
@@ -173,7 +201,7 @@ export const WIRTSCHAFT_FENSTER = {
         if (w.urteil !== urteil) { urteil = w.urteil; liste.appendChild(el('h3', 'ueb-urteil ' + urteil, text('uebersicht.urteil.' + urteil))); }
         const def = w.typ ? GEBAEUDE[w.typ] : null;
         const bauen = (w.grund === 'mehr' || w.grund === 'kein-betrieb') && def && !def.nichtBaubar && (def.abForum || 1) <= z.forum.stufe && !(def.einmalig && z.gebaeude.some(g => g.typ === w.typ));
-        const tun = w.grund === 'steht' ? () => springeZu(w.gebaeude) : bauen ? () => setzeUi({ menue: null, auswahl: null, modus: 'bauen', bauTyp: w.typ }) : null;
+        const tun = w.grund === 'steht' || w.grund === 'umstellen' ? () => springeZu(w.gebaeude) : bauen ? () => setzeUi({ menue: null, auswahl: null, modus: 'bauen', bauTyp: w.typ }) : null;
         const b = zeile('ueb-ware ' + w.urteil, tun);
         const mitte = el('span', 'ueb-mitte');
         mitte.append(el('span', 'ueb-name', warenName(w.ware)), el('span', 'ueb-klein', w.herein >= 0.05 || w.braucht >= 0.05 ? text('uebersicht.je-tag', { herein: rund1(w.herein), braucht: rund1(w.braucht) }) : ''));
@@ -192,15 +220,17 @@ export const WIRTSCHAFT_FENSTER = {
         })));
         liste.appendChild(p);
       }
-      const haken = lage.stehen.filter(s => s.grund !== 'im-bau');
+      const haken = engpaesse(lage.stehen, warenBilanz(z)), zeigen = alle || haken.length <= ENGPASS_ZEILEN + 1 ? haken : haken.slice(0, ENGPASS_ZEILEN);
       if (!haken.length) liste.appendChild(el('p', 'fenster-leer', text(lage.betriebe ? 'uebersicht.alle-laufen' : 'uebersicht.kein-betrieb')));
-      for (const s of haken) {
-        const b = zeile('ueb-gebaeude steht', () => springeZu(s.g.id)), bild = el('span', 'ueb-bild'), mitte = el('span', 'ueb-mitte');
-        bild.appendChild(gebaeudeBildEl(s.g.typ, s.g.stufe || 1, 44, 38));
-        mitte.append(el('span', 'ueb-name', s.def.name));
-        b.append(bild, el('span', 'ueb-zahl', ''), mitte, el('span', 'ueb-stand', stehGrund(s.grund, s.fehlt)), el('span', 'ueb-hin', text('uebersicht.zeigen')));
+      for (const s of zeigen) {
+        const g = z.gebaeude.find(g => g.id === s.ids[0]);
+        const b = zeile('ueb-gebaeude steht', () => springeZu(s.ids[0])), bild = el('span', 'ueb-bild'), mitte = el('span', 'ueb-mitte');
+        bild.appendChild(gebaeudeBildEl(s.typ, g?.stufe || 1, 44, 38));
+        mitte.append(el('span', 'ueb-name', GEBAEUDE[s.typ].name), el('span', 'ueb-klein', s.ware ? text('uebersicht.knapp', { ware: warenName(s.ware) }) : ''));
+        b.append(bild, el('span', 'ueb-zahl', s.ids.length > 1 ? String(s.ids.length) : ''), mitte, el('span', 'ueb-stand', stehGrund(s.grund, s.fehlt)), el('span', 'ueb-hin', text('uebersicht.zeigen')));
         liste.appendChild(b);
       }
+      if (zeigen.length < haken.length) liste.appendChild(knopf('ueb-alle', text('uebersicht.alle-zeigen', { zahl: haken.length - zeigen.length }), null, () => { alle = true; sig = ''; aktualisiere(spiel.z); }));
     }
 
     function aktualisiere(z) {
@@ -211,7 +241,7 @@ export const WIRTSCHAFT_FENSTER = {
       /* nur neu bauen, wenn sich etwas Sichtbares ändert (Mengen springen sonst viermal in der Sekunde) */
       const neu = JSON.stringify([aktiv, offen, lage.betriebe, lage.laufen, Math.round(lage.leistung * 20), m,
         aktiv === 'waren' ? inhaltNeu.map(w => [w.ware, w.menge, w.platz, rund1(w.herein), rund1(w.braucht), w.urteil, w.grund, w.gebaeude, Math.round(w.reicht || 0)])
-          : inhaltNeu || [lage.stehen.map(s => [s.g.id, s.grund, s.fehlt]), wz]]);
+          : inhaltNeu || [alle, lage.stehen.map(s => [s.g.id, s.grund, s.fehlt]), wz]]);
       if (neu === sig) return;
       sig = neu;
       werteEl.textContent = '';

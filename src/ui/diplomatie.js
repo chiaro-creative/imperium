@@ -29,7 +29,7 @@ import {
 } from '../welt/diplomatie.js';
 import { rivaleInfo, stand as rivaleStand } from '../welt/rivale.js';
 import { anfuehrerBild } from '../grafik/anfuehrer.js';
-import { el, knopf, symbolBild, setzeText, setzeKlasse } from './dom.js';
+import { el, knopf, symbolBild, setzeText, setzeKlasse, mehrUnten } from './dom.js';
 import { warenName, ganz } from './format.js';
 import { baueRahmen } from './fenster.js';
 import { melde } from './meldungen.js';
@@ -244,13 +244,8 @@ export function rivaleTeil(z, v) {
 
 export function geschenkOffen() { return !!offen; }
 
-/** Scroll-Zeichen (Tafel der Karte, Geschenk-Fenster): Klasse „mehr-unten“, solange unten noch etwas versteckt ist –
-    das CSS zeichnet dann am unteren Rand einen schlichten Streifen in Pergament-Farben. */
-export function mehrUnten(e) {
-  if (!e || !e.isConnected) return;
-  const mehr = e.scrollHeight - e.scrollTop - e.clientHeight > 4;
-  if (e.classList.contains('mehr-unten') !== mehr) e.classList.toggle('mehr-unten', mehr);
-}
+/* Scroll-Zeichen (Tafel der Karte, Geschenk-Fenster): steht in dom.js, weil es die Fenster im Dorf auch benutzen */
+export { mehrUnten };
 
 /* runde Schrittweite: 1, 2, 5, 10, 20, 50 … */
 function rundeSchritt(n) {

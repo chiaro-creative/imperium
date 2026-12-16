@@ -7,6 +7,7 @@
 
 .hud .chronik-buch { display: flex; flex-direction: column; gap: 6px; }
 .hud .chronik-kopf { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.hud .fenster-kopf .chronik-kopf { flex: none; gap: 4px; margin-right: 10px; }
 .hud .knopf.chronik-blaettern { min-width: 52px; min-height: 44px; font-size: 22px; line-height: 1; padding: 0 10px; }
 .hud .knopf.chronik-blaettern.aus { opacity: 0.4; }
 .hud .chronik-jahr { min-width: 96px; text-align: center; font-size: 18px; font-weight: 400; }

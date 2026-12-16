@@ -19,10 +19,11 @@ import { kapazitaet, menge } from '../dorf/lager.js';
 import { einwohnerZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
 import { zufriedenheitInfo } from '../dorf/zufriedenheit.js';
 import { auftraege, erfuelle } from '../dorf/auftraege.js';
+import { arbeitRuht } from '../welt/welt.js';
 import { ui, setzeUi } from './uizustand.js';
 import { text, hatText } from '../texte.js';
 import { el, knopf, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, balken } from './dom.js';
-import { warenName, ganz, grundText } from './format.js';
+import { warenName, ganz, grundText, uhrText } from './format.js';
 import { muenzenTagText } from './fenster-wirtschaft.js';        // Münzen am Tag (KONZEPT 15.2)
 import { melde, sammleMeldungen, zeigeGesammelte } from './meldungen.js';
 import { JAHRESZEITEN_REGELN } from '../daten/jahreszeiten.js';   // Jahreszeiten (KONZEPT 14.8)
@@ -151,6 +152,13 @@ export function baueLeisten(eltern) {
 
   const seite = el('div', 'seite-links');
   seite.appendChild(ziel);
+  /* Nach „Alle an die Mauer“ steht das ganze Dorf eine Weile still (welt/welt.js): Das muss man sehen, ohne zu suchen */
+  const ruhe = el('div', 'ereignis-eintrag ruhe-eintrag'), ruheSpalte = el('span', 'ereignis-eintrag-spalte'), ruheZeit = el('span', 'ereignis-eintrag-zeit');
+  ruhe.hidden = true;
+  ruhe.setAttribute('role', 'status');
+  ruheSpalte.append(el('span', 'ereignis-eintrag-titel', text('leiste.arbeit-ruht')), el('span', 'ereignis-eintrag-zeit', text('leiste.arbeit-ruht-grund')), ruheZeit);
+  ruhe.append(symbolBild('pause', 16), ruheSpalte);
+  seite.appendChild(ruhe);
 
   const abblende = el('div', 'abblende');
   eltern.append(oben, seite, unten, abblende);
@@ -193,6 +201,7 @@ export function baueLeisten(eltern) {
 
     setzeSymbol(tagBild, zi.nacht ? 'mond' : 'sonne');
     setzeText(uhr, uhrzeitText(z) + (ui.pause ? ' · ' + text('leiste.pausiert') : ''));
+    setzeVerborgen(jzWort, ui.pause);                 // „Pausiert“ braucht den Platz
     setzeKlasse(zeit, 'nacht', zi.nacht);
 
     const zf = zufriedenheitInfo(z);
@@ -264,6 +273,10 @@ export function baueLeisten(eltern) {
       abholen.setAttribute('aria-disabled', !kannAbholen);
       setzeKlasse(ziel, 'bereit', kannAbholen);
     }
+
+    const ruht = arbeitRuht(z);
+    setzeVerborgen(ruhe, !ruht);
+    if (ruht) setzeText(ruheZeit, text('leiste.arbeit-ruht-zeit', { zeit: uhrText(z.welt.arbeitRuhtBis - z.zeit.takt) }));
 
     /* Hinweis am Bauen-Knopf: der Senat wünscht ein Gebäude, das noch fehlt */
     const senatBau = a && a.schritt && a.ziele.some(zl => zl.typ && !zl.erreicht && GEBAEUDE[zl.typ] && !GEBAEUDE[zl.typ].nichtBaubar && !z.gebaeude.some(g => g.typ === zl.typ));

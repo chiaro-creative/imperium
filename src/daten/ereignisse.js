@@ -4,7 +4,7 @@
    Ein Ereignis: { schluessel, ab (Forum-Stufe), ort, figur, zeichen, auffaellig?, wenn(z, h), wahlen: [ Wahl, … ] }
      ort       wo die Figur steht: 'forum' | 'markt' | 'taverne' | 'wald' | 'feld' | 'haus' | 'baustelle' | 'hafen' | 'ufer'
                | 'baeckerei' | 'steinbruch' (fehlt der Ort, steht sie am Forum)
-     figur     Bauplan für grafik/figuren.js zeichneFigurBau: { aussehen 0…7, last?, buendel?, werkzeug? }
+     figur     Bauplan für grafik/figuren.js zeichneFigurBau: { aussehen 0…7, last?, buendel?, werkzeug?, tier? } (tier: 'esel' statt eines Menschen)
      zeichen   Bild in der Blase über dem Kopf: 'handel' | 'bitte' | 'fund' | 'arbeit' | 'fest' | 'tier'
      auffaellig  kommt in die Chronik (doku/veteranen-chronik.md); der Satz steht dort unter chronik.dorf.<schluessel>
      wenn      Bedingung für das ganze Ereignis (zusätzlich ab und mindestens zwei Wahlen, deren wenn gilt)
@@ -86,7 +86,7 @@ export const EREIGNISSE = [
   },
   {
     schluessel: 'tier', ab: 1, ort: 'feld', zeichen: 'tier', auffaellig: true,
-    figur: { aussehen: 3 },
+    figur: { aussehen: 3, tier: 'esel' },
     wenn: (z, h) => h.hat('weizenfeld'),
     wahlen: [
       { kosten: { weizen: 8 }, bau: 450, wenn: (z, h) => h.bauLaeuft },

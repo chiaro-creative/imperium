@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GEBAEUDE } from '../src/daten/gebaeude.js';
 import { kapazitaet } from '../src/dorf/lager.js';
-import { warenBilanz, gebaeudeBilanz, gebaeudeZustand, ernteJeTag, VORRAT_TAGE } from '../src/dorf/bilanz.js';
+import { warenBilanz, gebaeudeBilanz, gebaeudeZustand, ernteJeTag, tageBisErnte, VORRAT_TAGE } from '../src/dorf/bilanz.js';
 import { muenzenJeTag } from '../src/dorf/miete.js';
 import { dorf, stelle, besetze, kopie, strasseZumLager, arbeite, stelleUhr } from './dorf-a-hilfe.js';
 
@@ -79,7 +79,38 @@ test('Das Urteil springt nicht mit der Uhr: nachts und im Winter dasselbe wie am
   stelleUhr(z, 1, 0.9);
   assert.deepEqual(bild(), tags);
   stelleUhr(z, 19, 0.3);
-  assert.deepEqual(bild(), tags);
+  const ohneBrot = l => l.filter(e => e[0] !== 'brot');
+  assert.deepEqual(ohneBrot(bild()), ohneBrot(tags), 'nur Brot schaut auf die nächste Ernte');
+});
+
+test('tageBisErnte: wachsendes Feld, leeres Feld zur Saatzeit, Herbst und Winter bis nach der Frühlingssaat', () => {
+  const z = dorf();
+  stelleUhr(z, 0, 0);
+  assert.equal(tageBisErnte(z), null, 'ohne Weizenfeld');
+  const f = betrieb(z, 'weizenfeld', 16, 20), wuchs = GEBAEUDE.weizenfeld.feld.reifNach / 2400;
+  f.feld = null;
+  assert.equal(tageBisErnte(z), wuchs, 'im Frühling leer: säen und warten');
+  f.feld = { gesaet: true, wuchs: 2400 };
+  assert.equal(tageBisErnte(z), wuchs - 1);
+  f.feld = null;
+  stelleUhr(z, 20, 0);
+  assert.equal(tageBisErnte(z), 4 + wuchs, 'Winter: noch vier Tage, dann säen');
+});
+
+test('Brot im Winter: zu wenig, wenn der Vorrat nicht bis zur Ernte reicht – Mehl und Weizen zählen mit', () => {
+  const z = dorf();
+  betrieb(z, 'weizenfeld', 16, 20); betrieb(z, 'muehle', 30, 16); betrieb(z, 'baeckerei', 34, 16);
+  for (const g of z.gebaeude) if (g.typ === 'weizenfeld') g.feld = null;
+  stelleUhr(z, 19, 0.3);
+  Object.assign(z.lager, { brot: 5, mehl: 0, weizen: 0 });
+  const e = urteil(z, 'brot');
+  assert.equal(e.urteil, 'zu-wenig');
+  if (e.grund === 'bis-ernte') assert.ok(e.reicht < e.ernte);
+  Object.assign(z.lager, { brot: 20, mehl: 30, weizen: 0 });
+  const knapp = urteil(z, 'brot');
+  assert.deepEqual([knapp.urteil, knapp.grund], ['zu-wenig', 'bis-ernte']);
+  z.lager.mehl = 300;
+  assert.equal(urteil(z, 'brot').urteil, 'passt', 'Mehl wird zu Brot');
 });
 
 test('gebaeudeBilanz: je Art mit Zahl, Stufe und Zustand; was steht, kommt zuerst', () => {

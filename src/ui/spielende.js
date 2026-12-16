@@ -2,7 +2,9 @@
    Dann zeigt dieses Modul einen kleinen Pixel-Triumphzug (eigene Leinwand, Figuren aus grafik/figuren.js),
    die Überschrift, ein paar Zahlen des Spielstands und „Weiterspielen“. Einmal der Ton „sieg“.
    Läuft gerade der Kampf (ui/kampfschirm.js), wartet das Siegbild, bis er zu ist.
-   Prüfen: ?pruef&szene=voll&sieg */
+   Dasselbe Bild mit anderen Worten kommt einmal je Spielstand, wenn der Triumphbogen steht ('triumphbogen-fertig'): Er ist
+   das Ziel im Dorf, und bisher folgte darauf nichts. Es wartet, bis der Spieler nichts anderes offen hat.
+   Prüfen: ?pruef&szene=voll&sieg · ?pruef&szene=voll&bogen */
 
 import { bus } from '../kern/bus.js';
 import { spiel } from '../kern/aktuell.js';
@@ -12,10 +14,15 @@ import { text } from '../texte.js';
 import { spielStand } from '../welt/handel.js';
 import { el, knopf } from './dom.js';
 import { kampfschirmOffen } from './kampfschirm.js';
+import { tutorialLaeuft } from './tutorial.js';
+import { abwesenheitHaeltAn } from './abwesenheit.js';
+import { introLaeuft } from '../intro/intro.js';
+import { weltInfo } from '../welt/welt.js';
+import { SPIELER } from '../daten/voelker.js';
 import { spiele } from '../ton/ton.js';
-import { setzeUi } from './uizustand.js';
+import { ui, setzeUi } from './uizustand.js';
 import { chronikVonVorn } from './fenster-chronik.js';
-import { schliesseWeltschirm } from './weltschirm.js';
+import { schliesseWeltschirm, weltschirmOffen } from './weltschirm.js';
 
 const BB = 200, BH = 112;           // Bild in Pixeln (wird ganzzahlig vergrößert)
 const STRASSE_Y = 78;               // Fußlinie des Zugs
@@ -30,23 +37,51 @@ export function starteSpielende(uiEl) {
   schirm.setAttribute('aria-modal', 'true');
   hud.appendChild(schirm);
   bus.an('welt-geeint', () => zeigeSiegbild());
+  bus.an('triumphbogen-fertig', warteAufBogen);
+  bus.an('spiel-geladen', warteAufBogen);
   const param = new URLSearchParams(location.search);
   if (param.has('pruef') && param.has('sieg')) setTimeout(() => zeigeSiegbild(), 500);
+  if (param.has('pruef') && param.has('bogen')) setTimeout(() => zeigeSiegbild('bogen'), 500);
+  else if (!param.has('pruef')) warteAufBogen();
   window.addEventListener('resize', () => { if (laeuft) passeAn(); });
 }
 
 export function siegbildOffen() { return laeuft; }
 
-/** Zeigt das Siegbild (wartet, solange der Kampfschirm offen ist). */
-export function zeigeSiegbild() {
+/** Steht das Fenster zum fertigen Triumphbogen noch aus? Einmal je Spielstand (z.statistik.bau.bogenGezeigt); dorf/bauen.js
+    merkt sich in z.statistik.bau.triumphbogen, wann er fertig wurde. */
+export function bogenFaellig(z) { return !!z?.statistik?.bau?.triumphbogen && !z.statistik.bau.bogenGezeigt; }
+
+const nichtsOffen = () => !laeuft && !ui.menue && ui.auswahl == null && (ui.modus || 'normal') === 'normal'
+  && !weltschirmOffen() && !kampfschirmOffen() && !tutorialLaeuft() && !introLaeuft() && !abwesenheitHaeltAn();
+
+let bogenUhr = null;
+function warteAufBogen() {
+  if (bogenUhr || !bogenFaellig(spiel.z)) return;
+  bogenUhr = setInterval(() => {
+    if (!bogenFaellig(spiel.z)) { clearInterval(bogenUhr); bogenUhr = null; return; }
+    if (!nichtsOffen()) return;
+    clearInterval(bogenUhr); bogenUhr = null;
+    spiel.z.statistik.bau.bogenGezeigt = 1;
+    zeigeSiegbild('bogen');
+  }, 1000);
+}
+
+/** Was nach dem Triumphbogen noch zu tun ist, in einem Satz. zahl von von Völkern zahlen Tribut. */
+export function bogenHinweis(geeint, zahl, von) {
+  return geeint || zahl >= von ? text('sieg.hinweis') : text('bogen.hinweis', { zahl, von });
+}
+
+/** Zeigt das Siegbild (wartet, solange der Kampfschirm offen ist). art: 'geeint' oder 'bogen' (der Triumphbogen steht). */
+export function zeigeSiegbild(art = 'geeint') {
   if (!schirm || laeuft) return;
   if (kampfschirmOffen()) {
-    if (!wartet) { wartet = true; const pruefe = () => { if (kampfschirmOffen()) setTimeout(pruefe, 500); else { wartet = false; zeigeSiegbild(); } }; setTimeout(pruefe, 500); }
+    if (!wartet) { wartet = true; const pruefe = () => { if (kampfschirmOffen()) setTimeout(pruefe, 500); else { wartet = false; zeigeSiegbild(art); } }; setTimeout(pruefe, 500); }
     return;
   }
   const z = spiel.z;
   if (!z) return;
-  const s = spielStand(z);
+  const s = spielStand(z), bogen = art === 'bogen';
   schirm.textContent = '';
   const karte = el('div', 'sieg-karte');
   leinwand = el('canvas', 'sieg-bild');
@@ -54,17 +89,19 @@ export function zeigeSiegbild() {
   ctx = leinwand.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const seite = el('div', 'sieg-seite');
-  seite.append(el('h2', 'sieg-titel', text('sieg.titel')), el('p', 'sieg-satz', text('sieg.satz')));
+  seite.append(el('h2', 'sieg-titel', text(bogen ? 'bogen.titel' : 'sieg.titel')), el('p', 'sieg-satz', text(bogen ? 'bogen.satz' : 'sieg.satz')));
   const zahlen = el('dl', 'sieg-zahlen');
   for (const [name, wert] of [[s.tage === 1 ? 'sieg.tag' : 'sieg.tage', s.tage], [s.kaempfe === 1 ? 'sieg.kampf' : 'sieg.kaempfe', s.kaempfe],['sieg.einwohner', s.einwohner], ['sieg.forum', s.forum],
-    ['sieg.bogen', text(s.bogen ? 'sieg.bogen-ja' : 'sieg.bogen-nein')]]) {
+    ...(bogen ? [] : [['sieg.bogen', text(s.bogen ? 'sieg.bogen-ja' : 'sieg.bogen-nein')]])]) {
     const z2 = el('div', 'sieg-zahl');
     z2.append(el('dd', '', String(wert)), el('dt', '', text(name)));
     zahlen.appendChild(z2);
   }
+  let hinweis = text('sieg.hinweis');
+  if (bogen) { const voelker = weltInfo(z).voelker; hinweis = bogenHinweis(!!s.geeint, voelker.filter(v => v.haltung === 'tribut' || v.herr === SPIELER.id).length, voelker.length); }
   const weiter = knopf('knopf-haupt sieg-weiter', text('sieg.weiter'), null, schliesse);
   const chronik = knopf('sieg-chronik', text('chronik.lesen'), 'auftraege', () => { schliesse(); schliesseWeltschirm(); chronikVonVorn(); setzeUi({ menue: 'chronik' }); });
-  seite.append(zahlen, el('p', 'sieg-hinweis', text('sieg.hinweis')), weiter, chronik);
+  seite.append(zahlen, el('p', 'sieg-hinweis', hinweis), weiter, chronik);
   karte.append(leinwand, seite);
   schirm.appendChild(karte);
   schirm.hidden = false;

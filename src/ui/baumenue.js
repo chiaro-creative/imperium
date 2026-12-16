@@ -90,7 +90,7 @@ export const BAUMENUE = {
         karte.dataset.typ = typ;
         karte.append(bildFeld, name, kostenEl, zeit, schild, schloss);
         /* Warenkette im Bild: was der Betrieb braucht → was er macht */
-        const kt = kette(typ);
+        const kt = kette(typ, spiel.z.forum.stufe);
         if (kt.raus.length) {
           const kEl = el('span', 'bau-kette');
           for (const w of kt.rein) kEl.appendChild(symbolBild(w, 16));

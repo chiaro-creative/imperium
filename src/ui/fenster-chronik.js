@@ -154,7 +154,7 @@ export const CHRONIK_FENSTER = {
   hoch: true,
   klasse: 'chronik',
   beimSchliessen() { gewaehlt = null; },
-  baue(inhalt, z) {
+  baue(inhalt, z, rahmen) {
     const buch = el('div', 'chronik-buch');
     const kopf = el('div', 'chronik-kopf');
     const zurueck = knopf('knopf-klein chronik-blaettern', '‹', null, () => blaettere(-1));
@@ -164,7 +164,10 @@ export const CHRONIK_FENSTER = {
     const jahrEl = el('span', 'chronik-jahr');
     kopf.append(zurueck, jahrEl, weiter);
     const seiten = el('div', 'chronik-seiten');
-    buch.append(kopf, seiten);
+    /* Der Jahreswähler steht in der Titelleiste: Beim Lesen rollt nur die Seite darunter */
+    if (rahmen) rahmen.kopf.insertBefore(kopf, rahmen.kopf.querySelector('.knopf-zu'));
+    else buch.appendChild(kopf);
+    buch.appendChild(seiten);
     inhalt.appendChild(buch);
     let sig = null;
 

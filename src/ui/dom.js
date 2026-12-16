@@ -49,6 +49,14 @@ export function setzeAttr(e, name, wert) {
   if (e.getAttribute(name) !== s) e.setAttribute(name, s);
 }
 
+/** Scroll-Zeichen: Klasse „mehr-unten“, solange unten noch etwas versteckt ist – das CSS zeichnet dann am unteren
+    Rand einen schlichten Streifen in Pergament-Farben (Fenster und Gebäudekarte in stil.css, Tafel der Weltkarte). */
+export function mehrUnten(e) {
+  if (!e || !e.isConnected) return;
+  const mehr = e.scrollHeight - e.scrollTop - e.clientHeight > 4;
+  if (e.classList.contains('mehr-unten') !== mehr) e.classList.toggle('mehr-unten', mehr);
+}
+
 /** Symbol als <img> (16 Bildpunkte, angezeigt in 16 oder 32 CSS-Pixeln: Klasse „s16“ / „s32“). */
 export function symbolBild(name, groesse = 32) {
   const i = el('img', 'sym s' + groesse);

@@ -11,9 +11,11 @@
      'zu-viel'   das Lager ist (fast) voll, und es kommt noch mehr nach – oder eine Ware, mit der man nichts bauen kann, entsteht
                  doppelt so schnell, wie sie gebraucht wird, und liegt schon reichlich da
      'passt'     alles andere
+   Eine Ausnahme ist das Brot: Solange keine Ernte ansteht (Herbst, Winter, früher Frühling), muss der Vorrat bis dahin reichen.
+   Brot, Mehl und Weizen zählen zusammen; reicht es nicht, ist es 'zu-wenig', auch wenn es übers Jahr gerechnet passt; ein volles Lager ist dann nie 'zu-viel'.
    Laune, Nacht-Anzeige und Winter-Stopp des Hafens bleiben draußen: Das Urteil soll nicht mit der Uhr springen. */
 
-import { TAKTE_PRO_TAG } from '../kern/zeit.js';
+import { TAKTE_PRO_TAG, zeitInfo } from '../kern/zeit.js';
 import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { EINHEITEN } from '../daten/einheiten.js';
 import { WAREN, WAREN_IDS } from '../daten/waren.js';
@@ -46,6 +48,32 @@ function bauWaren() {
 export function ernteJeTag(feld) {
   const saatTakte = feld.saeenIn.length * ZEIT.tageProJahreszeit * TAKTE_PRO_TAG;
   return (Math.floor((saatTakte - 1) / feld.reifNach) + 1) * feld.ertrag / TAGE_IM_JAHR;
+}
+
+/** Spieltage bis zur nächsten Weizenernte (0 = ein Feld ist reif), null ohne Weizenfeld. */
+export function tageBisErnte(z) {
+  const jz = zeitInfo(z).jahreszeit, tagImJahr = z.zeit.takt / TAKTE_PRO_TAG % TAGE_IM_JAHR;
+  let tage = null;
+  for (const g of z.gebaeude) {
+    const feld = GEBAEUDE[g.typ]?.feld;
+    if (!feld || feld.ware !== 'weizen' || g.status !== 'aktiv') continue;
+    const wuchs = feld.reifNach / TAKTE_PRO_TAG;
+    const t = g.feld?.gesaet && jz !== 3 ? Math.max(0, wuchs - (g.feld.wuchs || 0) / TAKTE_PRO_TAG)
+      : feld.saeenIn.includes(jz) ? wuchs : TAGE_IM_JAHR - tagImJahr + wuchs;
+    if (tage === null || t < tage) tage = t;
+  }
+  return tage;
+}
+
+/* Wie viele Brote im Lager stecken: Mehl und Weizen zählen mit, wenn Bäckerei und Mühle arbeiten */
+function brotVorrat(z, liefert) {
+  const je = (typ, rein, raus) => { const r = GEBAEUDE[typ].rezepte.find(r => r.rein[rein] && r.raus[raus]); return r ? r.raus[raus] / r.rein[rein] : 0; };
+  let n = menge(z, 'brot');
+  if (!liefert.has('brot')) return n;
+  const jeMehl = je('baeckerei', 'mehl', 'brot');
+  n += menge(z, 'mehl') * jeMehl;
+  if (liefert.has('mehl')) n += menge(z, 'weizen') * je('muehle', 'weizen', 'mehl') * jeMehl;
+  return n;
 }
 
 /* Was ein Betrieb ohne Wahl am Tag macht: Rezepte, die im selben Haus aufeinander aufbauen (Trauben → Most → Wein), bilden eine
@@ -135,7 +163,8 @@ function volkJeTag(z, liefert) {
 /** Bilanz je Ware (siehe oben), nur Waren, um die es im Dorf gerade geht; die dringendsten zuerst. Münzen nicht (dorf/miete.js).
     → [{ ware, menge, platz, herein, braucht, reicht (Tage, null = reicht), urteil, grund, gebaeude, zutat, typ }]
     grund  zu-wenig: 'steht' (gebaeude: ein Betrieb, der sie liefern könnte, steht), 'zutat' (zutat: die fehlt den Betrieben),
-                     'kein-betrieb' (typ: der sie herstellt), 'mehr' (typ: davon braucht es noch einen)
+                     'kein-betrieb' (typ: der sie herstellt), 'umstellen' (gebaeude: macht gerade etwas anderes, könnte sie aber
+                     liefern), 'mehr' (typ: davon braucht es noch einen), 'bis-ernte' (nur Brot; ernte: Tage bis zur nächsten)
            zu-viel:  'voll' oder 'mehr-als-noetig' · passt: 'reicht' (Vorrat hält reicht Tage), sonst null */
 export function warenBilanz(z) {
   const { laufen, stehen } = betriebeJeTag(z);
@@ -176,10 +205,22 @@ export function warenBilanz(z) {
         else if (gebremst) {
           e.grund = 'zutat';
           e.zutat = Object.keys(gebremst.rein).sort((p, q) => knapp(p) - knapp(q))[0];
-        } else e.grund = liefert.has(ware) ? 'mehr' : 'kein-betrieb';
+        } else if (liefert.has(ware)) e.grund = 'mehr';
+        else {
+          const andere = z.gebaeude.find(g => g.typ === macher && g.status === 'aktiv' && GEBAEUDE[macher].wahl);
+          e.grund = andere ? 'umstellen' : 'kein-betrieb';
+          if (andere) e.gebaeude = andere.id;
+        }
       } else e.grund = 'reicht';
     } else if (kap > 0 && m >= kap * VOLL_AB && h > b) { e.urteil = 'zu-viel'; e.grund = 'voll'; }
     else if (kap > 0 && !bauWaren().has(ware) && h > 2 * b && m >= kap * REICHLICH_AB) { e.urteil = 'zu-viel'; e.grund = 'mehr-als-noetig'; }
+    if (ware === 'brot' && e.urteil !== 'zu-wenig') {
+      const E = VOLK.essen, ernte = tageBisErnte(z), winter = zeitInfo(z).jahreszeit === 3;
+      const proTag = z.einwohner.filter(e => !e.fort).length * E.proTag * (winter ? E.winterFaktor : 1), reicht = proTag > 0 ? brotVorrat(z, liefert) / proTag : Infinity;
+      if (ernte !== null && reicht < ernte) Object.assign(e, { urteil: 'zu-wenig', grund: 'bis-ernte', reicht, ernte, typ: 'weizenfeld' });
+      /* Ein volles Lager vor und im Winter ist Vorsorge, kein Überfluss */
+      else if (e.urteil === 'zu-viel' && ernte !== null && zeitInfo(z).jahreszeit >= 2) Object.assign(e, { urteil: 'passt', grund: 'reicht', reicht });
+    }
     aus.push(e);
   }
   function knapp(w) { return ((herein[w] || 0) + menge(z, w) / VORRAT_TAGE) / ((bedarf[w] || 0) + (volk[w] || 0) || 1); }

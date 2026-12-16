@@ -327,7 +327,7 @@ test('Erntefest: Preis steigt mit dem Dorf, Brot und Wein, aufgerundet', () => {
   /* Beispiele aus daten/jahreszeiten.js */
   const b = festDorf(); b.einwohner.length = 0;
   for (let i = 0; i < 25; i++) erzeugeEinwohner(b, 800, 800);
-  assert.deepEqual(festPreis(b), { brot: 35, wein: 13 });
+  assert.deepEqual(festPreis(b), { brot: 35, wein: 7 });
 });
 
 test('Erntefest: ab Forum 3 (mit dem Wein), nur im Herbst, einmal je Jahr, nur wenn Brot und Wein reichen – jede Absage mit Satz', () => {

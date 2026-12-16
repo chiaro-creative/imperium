@@ -29,7 +29,7 @@ import { bildeAus } from '../dorf/militaer.js';
 import { kannAbreissen, schliesseAlleAn, brauchtWeg, hatWegAnschluss } from '../dorf/bauen.js';
 import { ui, setzeUi } from './uizustand.js';
 import { text } from '../texte.js';
-import { el, PRUEF } from './dom.js';
+import { el, mehrUnten, PRUEF } from './dom.js';
 import { warenName, warenText } from './format.js';
 import { starteMeldungen, melde, entferneMeldung } from './meldungen.js';
 import { baueRahmen, starteRueckfrage, rueckfrage } from './fenster.js';
@@ -128,6 +128,7 @@ export function starteHud(uiEl) {
     wurzel.classList.toggle('karte-offen', karteId != null);
     wurzel.classList.toggle('auswahl-offen', ui.auswahl != null && ui.modus === 'normal');
     wurzel.classList.toggle('fenster-offen', !!offen);
+    wurzel.classList.toggle('laden-offen', name === 'bau');
     aktualisiere();
   }
 
@@ -142,6 +143,7 @@ export function starteHud(uiEl) {
         if (t !== letzterFehler) { letzterFehler = t; console.error('Bedienung', teil, f); }
       }
     }
+    if (offen) mehrUnten(offen.rahmen.inhalt);
   }
   setInterval(() => { if (!document.hidden) aktualisiere(); }, 250);
 

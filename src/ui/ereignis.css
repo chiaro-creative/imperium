@@ -62,3 +62,7 @@
 @media (prefers-reduced-motion: reduce) {
   .hud .knopf.ereignis-wahl.wackel { animation: none; }
 }
+
+/* „Die Arbeit ruht“ (ui/leisten.js) sieht aus wie ein Eintrag, ist aber nur eine Anzeige */
+.hud .ruhe-eintrag { border-left-color: var(--rot); cursor: default; }
+.hud .ruhe-eintrag:active { transform: none; box-shadow: var(--schatten); }

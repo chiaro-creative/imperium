@@ -1,12 +1,10 @@
 /* Dorf-Ausbau (Rezeptwahl, neue Karten). Eigene Datei, damit sich die Bereiche nicht in stil.css begegnen. */
 
-/* Rezeptwahl auf der Gebäudekarte (ui/wahl.js): je Ware ein Knopf, die gewählte gedrückt */
-.hud .wahl-zeile { gap: 6px; }
-.hud .wahl-zeile .knopf.wahl { flex: 1 1 0; flex-direction: row; gap: 4px; min-height: 44px; min-width: 44px; padding: 2px 6px; }
+/* Rezeptwahl auf der Gebäudekarte (ui/wahl.js): je Ware ein Knopf mit Bild und Name, die gewählte gedrückt */
+.hud .wahl-zeile { gap: 6px; flex-wrap: nowrap; padding-bottom: 3px; }
+.hud .wahl-zeile .knopf.wahl { flex: 1 1 0; gap: 0; min-height: 52px; min-width: 44px; padding: 1px 2px; font-size: 13px; line-height: 1.15; }
 .hud .wahl-zeile .knopf.wahl img { width: 32px; height: 32px; }
-.hud .wahl-zeile > .zeile-name { flex-basis: 100%; }
-.hud .wahl-zeile .knopf.wahl.aus { background: var(--marmor); }
-.hud .wahl-zeile .knopf.wahl.aus .knopf-text { color: var(--stein-tief); }
+.hud .wahl-zeile .knopf.wahl.gedrueckt { box-shadow: inset 0 0 0 2px var(--rot-dunkel); }
 
 /* Rezeptwahl als Knopf am Gebäude: die gewählte Ware mit dunklem Rand */
 .hud .knopf-aktion.wahl.gedrueckt { box-shadow: inset 0 0 0 2px var(--rot-dunkel); }

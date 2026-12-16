@@ -63,5 +63,10 @@ export const TEXTE_HANDEL = {
   'sieg.bogen-ja': 'steht',
   'sieg.bogen-nein': 'fehlt noch',
   'sieg.weiter': 'Weiterspielen',
-  'sieg.hinweis': 'Das Spiel geht weiter: Halte deine Völker treu.'
+  'sieg.hinweis': 'Das Spiel geht weiter: Halte deine Völker treu.',
+
+  /* Der Triumphbogen steht (dasselbe Bild, ui/spielende.js) */
+  'bogen.titel': 'Dein Triumphbogen steht',
+  'bogen.satz': 'Aus dem kleinen Dorf ist eine römische Stadt geworden. Das große Ziel im Dorf ist geschafft.',
+  'bogen.hinweis': 'Ein Ziel bleibt: {zahl} von {von} Völkern zahlen dir Tribut. Gewinne auch die übrigen.'
 };
