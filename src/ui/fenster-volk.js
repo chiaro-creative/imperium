@@ -4,7 +4,7 @@
 import { VOLK } from '../daten/volk.js';
 import { WAREN } from '../daten/waren.js';
 import { zufriedenheitInfo } from '../dorf/zufriedenheit.js';
-import { einwohnerZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
+import { dorfZahl, einwohnerZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
 import { text } from '../texte.js';
 import { el, symbolBild, setzeSymbol, setzeText, setzeKlasse, setzeVerborgen, balken } from './dom.js';
 import { warenName } from './format.js';
@@ -73,8 +73,10 @@ export const VOLK_FENSTER = {
       setzeText(trend, info.trend > 0 ? '▲ ' + text('fenster.volk-steigt') : info.trend < 0 ? '▼ ' + text('fenster.volk-faellt') : '');
       setzeKlasse(trend, 'runter', info.trend < 0);
       const zahlen = info.zahlen || {};
-      let t = text('fenster.volk-einwohner', { zahl: einwohnerZahl(z), plaetze: wohnplaetze(z), frei: freieArbeiter(z) });
+      let t = text('fenster.volk-einwohner', { zahl: dorfZahl(z), plaetze: wohnplaetze(z), frei: freieArbeiter(z) });
       if (zahlen.soldaten) t += ' · ' + text('fenster.volk-soldaten', { zahl: zahlen.soldaten });
+      const fern = dorfZahl(z) - einwohnerZahl(z);
+      if (fern) t += ' · ' + text('fenster.volk-unterwegs', { zahl: fern });
       setzeText(leute, t);
 
       for (const bl of bloecke) {

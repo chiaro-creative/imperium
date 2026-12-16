@@ -417,8 +417,10 @@ export const TEXTE = {
   'karte.tafel-offen-1': 'Ein Auftrag hängt aus.',
   'karte.tafel-offen-0': 'Gerade hängt kein Auftrag aus.',
   'karte.abriss-frage': 'Wirklich abreißen?',
-  'karte.abriss-zurueck': 'Zurück ins Lager: {zurueck}',
+  'karte.abriss-zurueck': 'Zurück ins Lager: {zurueck}.',
   'karte.abriss-nichts': 'Es kommt nichts zurück.',
+  'karte.abriss-voll': 'Dein Lager ist voll, verloren gehen {waren}.',
+  'karte.abriss-ausbildung': 'Die laufende Ausbildung wird abgebrochen.',
   'karte.pausieren-hinweis': 'Pausiert: Der Arbeiter wird frei für andere Betriebe.',
 
   /* ---------- Baumenü ---------- */
@@ -511,6 +513,7 @@ export const TEXTE = {
   'fenster.volk-sicherheit-zahl': 'Schutz {ist}, nötig sind {soll}.',
   'fenster.volk-einwohner': '{zahl} Einwohner · {plaetze} Wohnplätze · {frei} ohne Arbeit',
   'fenster.volk-soldaten': '{zahl} Soldaten',
+  'fenster.volk-unterwegs': '{zahl} davon unterwegs',
   'fenster.kaserne': 'Kaserne',
   'fenster.kaserne-grenze': 'Unter Waffen: {ist} von höchstens {grenze}',
   'fenster.kaserne-angriff': 'Angriff · beim Feldzug',

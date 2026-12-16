@@ -12,7 +12,7 @@ import { GEBAEUDE, stufenWert } from '../daten/gebaeude.js';
 import { FORUM, FORUM_MAX } from '../daten/forum.js';
 import { REGELN } from '../daten/regeln.js';
 import { kapazitaet } from '../dorf/lager.js';
-import { kannAusbauen, baueAus, kannAbreissen, reisseAb } from '../dorf/bauen.js';
+import { kannAusbauen, baueAus, kannAbreissen, kannAlleAbreissen, reisseAb } from '../dorf/bauen.js';
 import { feldZustand, betriebZustand, kannErnten, ernte, setzeBetrieb } from '../dorf/produktion.js';
 import { besetzung } from '../dorf/einwohner.js';
 import { soldaten, ausbildungsListe } from '../dorf/militaer.js';
@@ -397,10 +397,14 @@ export function baueKarte(eltern) {
 
   async function frageAbriss(z, g, p) {
     const def = GEBAEUDE[g.typ];
-    const zurueck = warenText(p.zurueck);
+    /* p.zurueck ist das Höchste; bei vollem Lager passt weniger hinein */
+    const probe = kannAlleAbreissen(z, { ids: [g.id], wege: [] });
+    const zurueck = warenText(probe.zurueck), verloren = warenText(probe.verloren);
     const ja = await rueckfrage({
       frage: def.name + ': ' + (g.status === 'bau' ? text('knopf.bau-abbrechen') : text('karte.abriss-frage')),
-      erklaerung: zurueck ? text('karte.abriss-zurueck', { zurueck }) : text('karte.abriss-nichts'),
+      erklaerung: [zurueck ? text('karte.abriss-zurueck', { zurueck }) : text('karte.abriss-nichts'),
+        verloren ? text('karte.abriss-voll', { waren: verloren }) : '',
+        g.typ === 'kaserne' && ausbildungsListe(z).length ? text('karte.abriss-ausbildung') : ''].filter(Boolean).join(' '),
       ja: g.status === 'bau' ? text('knopf.bau-abbrechen') : text('knopf.abreissen'),
       nein: text('knopf.abbrechen')
     });

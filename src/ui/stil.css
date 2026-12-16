@@ -192,6 +192,8 @@
    damit das gewählte Gebäude zu sehen bleibt. */
 .hud.fenster-offen .meldung:not(:last-child),
 .hud.karte-offen .meldung:not(:last-child) { display: none; }
+/* Beim Bauen, Umbauen und über Fenstern fängt eine Meldung keine Tipps ab, die dem Feld oder einem Knopf darunter gelten */
+.hud.fenster-offen .meldung, .baumodus .meldung { pointer-events: none; }
 /* Niedrige Bildschirme: höchstens zwei Meldungen auf einmal */
 @media (max-height: 700px) { .hud .meldung:nth-last-child(n+3) { display: none; } }
 

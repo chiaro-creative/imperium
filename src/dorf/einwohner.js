@@ -511,7 +511,8 @@ function zuUndWegzug(z, d, takt) {
   const v = volk(z), wert = z.zufriedenheit.wert;
   if (wert > VOLK.zuzug.ab || wert < VOLK.wegzug.unter) {
     const zahl = einwohnerZahl(z);
-    if (wert > VOLK.zuzug.ab && zahl < d.plaetze && --v.zuzugIn <= 0) {
+    /* Wer im Feld steht, behält seinen Platz: sonst ist das Dorf nach der Heimkehr überfüllt */
+    if (wert > VOLK.zuzug.ab && dorfZahl(z) < d.plaetze && --v.zuzugIn <= 0) {
       v.zuzugIn = streue(z, VOLK.zuzug);
       zieheZu(z, d, takt);
     }
@@ -1162,6 +1163,15 @@ export function taktEinwohner(z) {
 }
 
 /* ================================================================== Auskünfte */
+
+/** Alle, die zum Dorf gehören: Einwohner samt Soldaten auf dem Feldzug und Spähern unterwegs. Danach richten sich Wohnplätze und Zuzug. */
+export function dorfZahl(z) {
+  let n = einwohnerZahl(z);
+  const w = z.welt;
+  if (Array.isArray(w?.feldzug?.leute)) n += w.feldzug.leute.length;
+  for (const p of Array.isArray(w?.spaeher) ? w.spaeher : []) if (p?.einwohner) n++;
+  return n;
+}
 
 /** Zahl der Einwohner (Soldaten und Rekruten zählen mit, Wegziehende nicht mehr). */
 export function einwohnerZahl(z) {

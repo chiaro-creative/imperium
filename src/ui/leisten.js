@@ -16,7 +16,7 @@ import { REGELN } from '../daten/regeln.js';
 import { VOLK } from '../daten/volk.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { kapazitaet, menge } from '../dorf/lager.js';
-import { einwohnerZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
+import { dorfZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
 import { zufriedenheitInfo } from '../dorf/zufriedenheit.js';
 import { auftraege, erfuelle } from '../dorf/auftraege.js';
 import { arbeitRuht } from '../welt/welt.js';
@@ -213,7 +213,7 @@ export function baueLeisten(eltern) {
     setzeText(trend, zf.trend > 0 ? '▲' : zf.trend < 0 ? '▼' : '');
     setzeKlasse(trend, 'runter', zf.trend < 0);
 
-    const n = einwohnerZahl(z);
+    const n = dorfZahl(z);                          // auch wer im Feld steht: er behält seinen Wohnplatz
     setzeText(leuteZahl, n + '/' + wohnplaetze(z));
     setzeText(leuteFrei, text('leiste.frei', { zahl: freieArbeiter(z) }));
 

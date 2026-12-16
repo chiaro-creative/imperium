@@ -34,7 +34,7 @@ import { erzeugeEinwohner } from '../kern/zustand.js';
 import { GEBAEUDE } from '../daten/gebaeude.js';
 import { EREIGNISSE, EREIGNIS_REGELN, MASS, ereignisDef } from '../daten/ereignisse.js';
 import { menge, hat, nimm, gib, platz, fehlt } from './lager.js';
-import { einwohnerZahl, wohnplaetze } from './einwohner.js';
+import { dorfZahl, wohnplaetze } from './einwohner.js';
 import { gibZufriedenheitAufZeit } from './zufriedenheit.js';
 import { istAbwesend } from '../kern/abwesenheit.js';
 
@@ -106,7 +106,7 @@ export function lageFuer(z) {
     hat: typ => da.has(typ),
     menge: ware => menge(z, ware),
     bauLaeuft: !!bau && bau.rest >= 300,
-    wohnFrei: wohnplaetze(z) > einwohnerZahl(z)
+    wohnFrei: wohnplaetze(z) > dorfZahl(z)
   };
 }
 
@@ -319,7 +319,7 @@ export function kannWaehlen(z, w) {
     if (platz(z, ware) + zurueck < w.waren[ware]) return nein('lager-voll', { ware, bauZiel });
   }
   if (w.bau && !bauZiel) return nein('kein-bau');
-  if (w.zuzug && !(wohnplaetze(z) > einwohnerZahl(z))) return nein('kein-wohnplatz');
+  if (w.zuzug && !(wohnplaetze(z) > dorfZahl(z))) return nein('kein-wohnplatz');
   return { ok: true, bauZiel };
 }
 

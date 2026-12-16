@@ -215,14 +215,21 @@ export function warenBilanz(z) {
     } else if (kap > 0 && m >= kap * VOLL_AB && h > b) { e.urteil = 'zu-viel'; e.grund = 'voll'; }
     else if (kap > 0 && !bauWaren().has(ware) && h > 2 * b && m >= kap * REICHLICH_AB) { e.urteil = 'zu-viel'; e.grund = 'mehr-als-noetig'; }
     if (ware === 'brot' && e.urteil !== 'zu-wenig') {
+      const zuViel = e.urteil === 'zu-viel';
       const E = VOLK.essen, ernte = tageBisErnte(z), winter = zeitInfo(z).jahreszeit === 3;
       const proTag = z.einwohner.filter(e => !e.fort).length * E.proTag * (winter ? E.winterFaktor : 1), reicht = proTag > 0 ? brotVorrat(z, liefert) / proTag : Infinity;
       if (ernte !== null && reicht < ernte) Object.assign(e, { urteil: 'zu-wenig', grund: 'bis-ernte', reicht, ernte, typ: 'weizenfeld' });
       /* Ein volles Lager vor und im Winter ist Vorsorge, kein Überfluss */
       else if (e.urteil === 'zu-viel' && ernte !== null && zeitInfo(z).jahreszeit >= 2) Object.assign(e, { urteil: 'passt', grund: 'reicht', reicht });
+      e.satt = zuViel && e.urteil !== 'zu-wenig';
     }
     aus.push(e);
   }
+  /* Gibt es mehr Brot, als das Dorf braucht, fehlt auch kein Weizen und kein Mehl: Dann stehen nur mehr Mühlen und Bäckereien da als nötig */
+  if (aus.some(e => e.ware === 'brot' && e.satt)) {
+    for (const e of aus) if ((e.ware === 'weizen' || e.ware === 'mehl') && e.urteil === 'zu-wenig') Object.assign(e, { urteil: 'passt', grund: null, gebaeude: null, zutat: null, typ: null, reicht: null });
+  }
+  for (const e of aus) delete e.satt;
   function knapp(w) { return ((herein[w] || 0) + menge(z, w) / VORRAT_TAGE) / ((bedarf[w] || 0) + (volk[w] || 0) || 1); }
   const rang = { 'zu-wenig': 0, 'zu-viel': 1, passt: 2 };
   return aus.sort((a, b) => rang[a.urteil] - rang[b.urteil]);
