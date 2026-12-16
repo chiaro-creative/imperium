@@ -160,6 +160,8 @@ const DATEIEN = [
   'src/ui/fenster-aufstellung.js',
   'src/ui/umbau.js',
   'src/ui/umbau.css',
+  'src/ui/uebernahme.js',
+  'src/ui/uebernahme.css',
   'src/ui/uebersicht.css',
   'src/ui/rekruten.css',
   'src/texte/dorf-bedienen.js',

@@ -267,7 +267,9 @@ function gibWohnraum(z, erlaubt, s) {
   /* zuletzt Zugezogene zuerst, Leute ohne Arbeit vor Arbeitern, fest Eingeteilte zuletzt */
   const rang = e => (e.rolle === 'frei' ? 0 : 1) + (e.fest != null ? 2 : 0);
   const liste = z.einwohner.filter(e => e.rolle === 'frei' || e.rolle === 'arbeiter').sort((a, b) => rang(a) - rang(b) || b.id - a.id);
-  const zuViel = Math.min(leute - plaetze(z), liste.length - VOLK.wegzug.mindestens);
+  /* Ein Dorf fast nur aus Soldaten braucht trotzdem Hände für das Brot: So viele bleiben, auch wenn es eng wird */
+  const haende = BESETZT.reduce((n, typ) => n + (erlaubt[typ] ? Math.min(erlaubt[typ].hoechstens, noetigeZahl(z, typ, leute)) : 0), 0);
+  const zuViel = Math.min(leute - plaetze(z), liste.length - Math.max(VOLK.wegzug.mindestens, haende));
   if (zuViel <= 0) return;
   const fort = new Set(liste.slice(0, zuViel).map(e => e.id));
   z.einwohner = z.einwohner.filter(e => !fort.has(e.id));

@@ -20,7 +20,8 @@ import { erlaubteGebaeude, hoechsteStufe } from '../src/daten/stufen.js';
 import { kapazitaet } from '../src/dorf/lager.js';
 import { wohnplaetze } from '../src/dorf/einwohner.js';
 import { kannErnten, ernte, kannSaeen, saee } from '../src/dorf/produktion.js';
-import { planAusZustand, planRaeumeAb, planSetze, wendePlanAn } from '../src/dorf/aufstellung.js';
+import { entwurf, merkeEntwurf, planRest, planSetze, planPasst, uebernehmeEntwurf } from '../src/dorf/aufstellung.js';
+import { brauchtWeg, hatLagerAnschluss } from '../src/dorf/bauen.js';
 import { festerPlatzAuf, festerPlatz } from '../src/dorf/hafen.js';
 
 const { uebernommen, pruefeStand, exportiereText, importiereText } = speicher;
@@ -68,13 +69,17 @@ function altesDorf(stufe, { leute = 20 + stufe * 18, soldaten = 4 * stufe, tag =
   return z;
 }
 
-/* Alles einsammeln und wieder aufstellen, wie es die Bedienung tut */
-function stelleAllesAuf(z) {
-  const plan = planAusZustand(z), orte = kopie(plan.gebaeude);
-  planRaeumeAb(plan, z);
-  for (const id in orte) planSetze(plan, Number(id), orte[id][0], orte[id][1]);
-  assert.equal(wendePlanAn(z, plan).ok, true, 'alles lässt sich aufstellen');
+/* Wie in der Bedienung: leeres Feld, auf Wunsch etwas selbst setzen, „Rest aufstellen“, „Übernehmen“ */
+function stelleAllesAuf(z, setzeSelbst = null) {
+  const plan = entwurf(z, null), stehen = Object.keys(plan.gebaeude).filter(id => plan.gebaeude[id][0] !== null);
+  assert.ok(stehen.every(id => ['forum', 'hafen'].includes(z.gebaeude.find(g => g.id === Number(id)).typ)), 'das Feld ist leer bis auf Forum und Hafen');
+  setzeSelbst?.(plan);
+  assert.equal(planRest(z, plan).rest, 0, 'alles hat Platz');
+  merkeEntwurf(z, null, plan);
+  const r = uebernehmeEntwurf(z, null, { trotzUeberfall: true });
+  assert.equal(r.ok, true);
   assert.equal(schliesseUebernahmeAb(z).ok, true);
+  return r;
 }
 
 /* Lässt das Dorf laufen; der Spieler erntet nur. → { fort, hungrig } */
@@ -135,7 +140,7 @@ test('echte Stände aus Fassung 13: alles Erreichte bleibt, das Dorf passt zur S
     const wer = e => [e.id, e.name, e.einheit, e.erfahrung];
     assert.deepEqual(allesSoldaten(z).map(wer), allesSoldaten(alt).map(wer), name + ': Soldaten');
     assert.ok((z.lager.muenzen || 0) >= (alt.lager.muenzen || 0), name + ': Münzen');
-    stelleAllesAuf(z);
+    assert.deepEqual(stelleAllesAuf(z).strassen.ohne, [], name + ': alle Betriebe haben eine Straße');
     const r = spiele(z, 12);
     assert.deepEqual(r, { fort: 0, hungrig: 0 }, name);
   }
@@ -195,6 +200,26 @@ test('mehr Leute, als die Häuser fassen: Soldaten bleiben, es ziehen nur so vie
   const voll = altesDorf(1, { leute: 64, soldaten: 60 }), z2 = uebernommen(JSON.stringify(voll));
   assert.equal(allesSoldaten(z2).length, 60);
   assert.equal(z2.einwohner.length, 64);
+});
+
+test('ein Dorf fast nur aus Soldaten behält genug Hände für das Brot und kommt über das Jahr', () => {
+  const alt = altesDorf(8, { leute: 320, soldaten: 231 }), z = uebernommen(JSON.stringify(alt));
+  assert.equal(allesSoldaten(z).length, 231);
+  assert.ok(z.einwohner.length > wohnplaetze(z), 'lieber eng als ohne Brot');
+  for (const typ of ['weizenfeld', 'muehle', 'baeckerei', 'holzfaeller']) assert.ok(z.gebaeude.some(g => g.typ === typ && g.arbeiter.length), typ);
+  stelleAllesAuf(z);
+  assert.deepEqual(spiele(z, 24), { fort: 0, hungrig: 0 });
+});
+
+test('Rest aufstellen mauert keinen Betrieb ein, auch wenn das Forum woanders steht', () => {
+  const z = uebernommen(lies('d2-ende.json.gz'));
+  const r = stelleAllesAuf(z, plan => {
+    const f = z.gebaeude.find(g => g.typ === 'forum');
+    assert.ok(planPasst(z, plan, f.id, f.x + 3, f.y).ok);
+    planSetze(plan, f.id, f.x + 3, f.y);
+  });
+  assert.deepEqual(r.strassen.ohne, []);
+  assert.ok(z.gebaeude.every(g => !brauchtWeg(g.typ) || hatLagerAnschluss(z, g)));
 });
 
 test('Laufendes: Bauten fertig, Überfall abgesagt, Ausbildung zu früher Einheiten abgebrochen, Heer bleibt unterwegs', () => {

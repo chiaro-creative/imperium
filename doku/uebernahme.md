@@ -34,7 +34,7 @@ Die Gebäude behalten in `z.gebaeude` ihre alten, gültigen Plätze. Ungesetzt s
 | Gebäude | je Art die höchsten Stufen bis zur Höchstzahl aus `erlaubteGebaeude(stufe)`, Stufen gedeckelt, Überzähliges ohne Rückgabe weg |
 | Baustellen, Ausbauten | sofort fertig. Forum und Triumphbogen bauen danach weiter |
 | Beschädigt, angehalten | repariert und wieder an |
-| Einwohner | erst Häuser aufstocken, dann Häuser dazu, erst dann ziehen Leute fort. Soldaten nie |
+| Einwohner | erst Häuser aufstocken, dann Häuser dazu, erst dann ziehen Leute fort. Soldaten nie, und genug Arbeiter für die Brotkette bleiben auch, wenn es eng wird |
 | Nötige Gebäude | Brotkette nach Kopfzahl, Holzfäller, Sägewerk, Steinbruch, Taverne, Lager, Tafel. Nur was es schon auf einer früheren Stufe gab; auf Forum 1 erst ab zwölf Leuten, vorher baut man sie mit der Einführung |
 | Arbeit | was satt macht, ist besetzt, notfalls aus dem unwichtigsten Betrieb |
 | Waren | was es auf der Stufe nicht gibt, entfällt, der Rest bis Lagerplatz. Münzen bleiben alle |
@@ -45,5 +45,14 @@ Die Gebäude behalten in `z.gebaeude` ihre alten, gültigen Plätze. Ungesetzt s
 | Aufträge | Erste Schritte bleiben, andere nur, wenn sie auf der Stufe zu schaffen sind. Geschafftes zählt weiter |
 | Aufstellungen | nennen nur noch vorhandene Gebäude |
 | Stimmung | mindestens 60 |
+
+## Bedienung (`src/ui/uebernahme.js`)
+Beim ersten Öffnen liegt ein Fenster über dem leeren Feld: was neu ist, was bleibt, entfällt und dazukommt. „Dorf neu aufbauen“ schließt es. Nach einem Neuladen geht es ohne Fenster beim gemerkten Entwurf weiter.
+Jedes gesetzte Stück ist nach höchstens anderthalb Sekunden gespeichert. Das Forum steht schon und lässt sich verschieben.
+
+`ui.modus` ist die ganze Zeit `'umbau'`. Einführung, Hinweise, Ereignisse, Überfälle, Aufträge und das Fenster zur Abwesenheit kommen deshalb erst danach. Eine angefangene Einführung geht nach dem Übernehmen weiter.
+Schließt sich der Umbau von außen, geht er gleich wieder auf.
+
+Im Menü steht unter „Spielstand laden“ der Abschnitt „Alter Stand“: die neueste Sicherung als Text oder Datei. Er fehlt, solange es keine gibt.
 
 Die Zahlen stehen in `UEBERNAHME` (`src/dorf/uebernahme.js`).
