@@ -30,6 +30,7 @@ import { TEXTE_DIPLOMATIE } from './texte/diplomatie.js';
 import { TEXTE_EREIGNISSE } from './texte/ereignisse.js';    // kleine Ereignisse im Dorf (KONZEPT 14.4)
 import { TEXTE_ABWESENHEIT } from './texte/abwesenheit.js';     // Während du weg warst (KONZEPT 14.7)
 import { TEXTE_JAHRESZEITEN } from './texte/jahreszeiten.js';   // Jahreszeiten (KONZEPT 14.8)
+import { TEXTE_MIETE } from './texte/miete.js';                   // Miete (KONZEPT 15.1)
 
 export const TEXTE = {
   /* ---------- Leute und Stärken (ui/fenster-leute.js, daten/staerken.js, dorf/zuweisung.js) ---------- */
@@ -156,7 +157,7 @@ export const TEXTE = {
   'tut.karte-1': 'Das ist die Welt, in der Mitte liegt dein Dorf. Rund ums Meer leben zwanzig Völker, die meisten kennst du noch nicht.',
   'tut.karte-2': 'Oben steht dein Ziel: Alle sollen dir Tribut zahlen, später kommt ein Triumphbogen dazu. Dafür brauchst du Soldaten und ein Dorf, das sie ernährt.',
   'tut.karte-3': 'So hängt es zusammen: Betriebe machen Waren. Waren machen das Volk satt und zufrieden, dann ziehen Leute zu. Aus Leuten werden Arbeiter und Soldaten.',
-  'tut.karte-4': 'Münzen gibt der Senat für erledigte Aufträge, später kommen sie als Beute und Tribut. Du bezahlst damit die Kaserne, Ausbauten und das Forum.',
+  'tut.karte-4': 'Münzen zahlen dir deine Bürger jeden Morgen als Miete. Dazu kommen Aufträge, später Beute und Tribut. Du bezahlst damit die Kaserne, Ausbauten und das Forum.',
   'tut.schliesse-karte': 'Schließ die Karte mit dem Kreuz oben rechts.',
   'tut.truppe-1': 'Deine ersten Soldaten stehen. Sie können zwei Dinge: das Dorf schützen und auf einen Feldzug gehen.',
   'tut.truppe-2': 'In der Kaserne stehen dafür zwei Zahlen. Verteidigung zählt bei einem Überfall, Angriff auf einem Feldzug. Jetzt gerade: Angriff {angriff}, Verteidigung {verteidigung}.',
@@ -175,7 +176,7 @@ export const TEXTE = {
   'tut.fz-los-1': 'Die Armee ist unterwegs. Auf der Karte siehst du sie marschieren.',
   'tut.fz-los-2': 'Kommt sie an, siehst du den Kampf. Dort hast du zwei Befehle, jeden nur einmal: Helfer nachschicken und Rückzug.',
   'tut.fz-los-3': 'Bis dahin ist das Dorf schwächer geschützt. Schick nie alle los, wenn ein Überfall droht.',
-  'tut.ziel-2': 'Zuerst aber der Winter. Du brauchst eine Palisade, eine Kaserne und Wachen. Sonst holen sich die Etrusker, was wir aufgebaut haben.',
+  'tut.ziel-2': 'Zuerst aber der Winter. Du brauchst viel Brot im Lager, eine Kaserne und Wachen. Sonst holen sich die Etrusker, was wir aufgebaut haben.',
   'tut.ziel-3': 'Der Senat nennt dir links am Rand immer den nächsten Schritt. Mars sei mit dir, Statthalter.',
 
   /* ---------- Knöpfe am gewählten Gebäude (ui/aktionen.js) und der Rat dazu ---------- */
@@ -533,7 +534,7 @@ export const TEXTE = {
   'fenster.kaserne-verteidigung-erkl': 'Verteidigung = Soldaten {soldaten} + Mauern und Türme {bauten} + Bürgerwehr {miliz}. Angriff = was deine Soldaten zusammen mitbringen.',
   'fenster.kaserne-ring': 'Ein geschlossener Mauerring macht deine Soldaten bei der Verteidigung stärker.',
   'fenster.kaserne-werte': 'Angriff {angriff} · Verteidigung {verteidigung}',
-  'fenster.lager-muenzen': 'Münzen gibt es für Aufträge, als Beute und als Tribut. Du bezahlst damit Kaserne, Ausbauten und das Forum.',
+  'fenster.lager-muenzen': 'Münzen gibt es jeden Morgen als Miete, für Aufträge, als Beute und als Tribut. Du bezahlst damit Kaserne, Ausbauten und das Forum.',
   'fenster.kaserne-schlange': 'In Ausbildung',
   'fenster.kaserne-soldaten': 'Im Dienst',
   'fenster.kaserne-keine': 'Noch keine Soldaten.',
@@ -573,7 +574,7 @@ export const TEXTE = {
   'hilfe.ketten-titel': 'Warenketten',
   'hilfe.ketten': 'Viele Betriebe brauchen, was ein anderer herstellt. Jeder braucht dazu eine Straße bis zum Lager oder Forum. Tippe einen Betrieb an: Dort steht, woher seine Zutat kommt und wohin sein Erzeugnis geht.',
   'hilfe.muenzen-titel': 'Münzen',
-  'hilfe.muenzen': 'Münzen bekommst du für Aufträge, als Beute, als Tribut und beim Handeln. Ab Forum {stufe} prägt die Münzprägerei sie aus Gold. Du bezahlst damit Kaserne, Marktplatz, Ausbauten und die höheren Stufen des Forums.',
+  'hilfe.muenzen': 'Jeden Morgen zahlt jedes bewohnte Haus Miete: mehr, je höher seine Stufe ist, je mehr Leute darin wohnen und je zufriedener sie sind. Dazu kommen Aufträge, Beute, Tribut und Handel. Ab Forum {stufe} prägt die Münzprägerei Münzen aus Gold. Du bezahlst damit Kaserne, Marktplatz, Ausbauten und die höheren Stufen des Forums.',
   'hilfe.krieg-titel': 'Angriff und Verteidigung',
   'hilfe.krieg': 'Verteidigung zählt, wenn dein Dorf überfallen wird: Soldaten, Mauern, Türme und ein wenig Bürgerwehr. Angriff zählt auf einem Feldzug: nur die Soldaten, die du losschickst. Auf der Karte tippst du ein Volk an und siehst, wie stark es ist.',
   'hilfe.zeit-titel': 'Zeit',
@@ -581,7 +582,7 @@ export const TEXTE = {
   'hilfe.schlafen-titel': 'Schlafen',
   'hilfe.schlafen': 'Ab dem Abend erscheint „Schlafen“. Dann springt das Spiel zum Morgen, die Arbeit der Nacht wird mitgerechnet.',
   'hilfe.felder-titel': 'Säen und Ernten',
-  'hilfe.felder': 'Felder säst du selbst: antippen, „Säen“ – nur im Frühling und Sommer. Ist die Frucht reif, tippst du das Feld an und erntest. Was im Winter noch steht, geht verloren.',
+  'hilfe.felder': 'Felder säst du selbst: antippen, „Säen“ – nur im Frühling und Sommer. Ist die Frucht reif, tippst du das Feld an und erntest. Was im Winter noch steht, geht verloren. Ein Weizenfeld ernährt gut {koepfe} Leute übers Jahr. Leg im Sommer Brot zurück: Im Winter wächst nichts, und jeder isst mehr.',
   'hilfe.arbeit-titel': 'Arbeit',
   'hilfe.arbeit': 'Freie Bürger gehen von selbst in neue Betriebe. Ein Betrieb arbeitet, solange seine Zutaten im Lager liegen und eine Straße von ihm bis zum Lager oder Forum führt. Felder brauchen keine Straße. Straßen kosten nichts.',
   'hilfe.zufriedenheit-titel': 'Zufriedenheit',
@@ -613,6 +614,7 @@ Object.assign(TEXTE, TEXTE_AUSBAU, TEXTE_MILITAER, TEXTE_PLANER, TEXTE_KAMPFBILD
 Object.assign(TEXTE, TEXTE_EREIGNISSE);
 Object.assign(TEXTE, TEXTE_ABWESENHEIT);
 Object.assign(TEXTE, TEXTE_JAHRESZEITEN);
+Object.assign(TEXTE, TEXTE_MIETE);
 
 
 /** Text zu einem Schlüssel; unbekannte Schlüssel kommen unverändert zurück. */

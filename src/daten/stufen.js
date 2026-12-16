@@ -9,6 +9,8 @@
 
 import { GEBAEUDE } from './gebaeude.js';
 import { FORUM_MAX, feldGroesse } from './forum.js';
+import { VOLK } from './volk.js';
+import { ZEIT } from './zeit.js';
 
 export const DORF_JE_STUFE = {
   1: { forum: 1, lager: 1, auftragstafel: 1, haus: 4, weizenfeld: 2, muehle: 1, baeckerei: 1, holzfaeller: 1, steinbruch: 1, saegewerk: 2, busch: 4 },
@@ -23,6 +25,13 @@ export const DORF_JE_STUFE = {
 
 /* Übliche Ausbaustufe der Häuser je Forum-Stufe: eine unter der höchsten, solange noch umgebaut wird */
 export const HAUS_STUFE_JE_FORUM = [1, 2, 2, 3, 4, 4, 5, 6];
+
+/** So viele Einwohner ernährt ein Weizenfeld übers Jahr (drei Ernten, im Winter isst jeder mehr), abgerundet. */
+export function koepfeJeFeld() {
+  const muehle = GEBAEUDE.muehle.rezepte[0], back = GEBAEUDE.baeckerei.rezepte[0], t = ZEIT.tageProJahreszeit;
+  const brot = 3 * GEBAEUDE.weizenfeld.feld.ertrag * muehle.raus.mehl / muehle.rein.weizen * back.raus.brot / back.rein.mehl;
+  return Math.floor(brot / (VOLK.essen.proTag * t * (3 + VOLK.essen.winterFaktor)));
+}
 
 const RING = new Set(['palisade', 'tor', 'steinmauer', 'graben']);
 

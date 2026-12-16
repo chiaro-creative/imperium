@@ -2,6 +2,7 @@
    Vergnügen, jeweils mit Balken und den Gründen (grün = hilft, rot = fehlt). Dazu Einwohner und Wohnplätze. */
 
 import { VOLK } from '../daten/volk.js';
+import { WAREN } from '../daten/waren.js';
 import { zufriedenheitInfo } from '../dorf/zufriedenheit.js';
 import { einwohnerZahl, wohnplaetze, freieArbeiter } from '../dorf/einwohner.js';
 import { text } from '../texte.js';
@@ -79,7 +80,7 @@ export const VOLK_FENSTER = {
       for (const bl of bloecke) {
         if (bl.bd.id === 'luxus') {
           const lx = info.luxus || { punkte: 0 }, hoechstens = VOLK.luxus ? VOLK.luxus.hoechstens : 0;
-          setzeVerborgen(bl.block, !hoechstens || (z.forum.stufe < 4 && !lx.punkte));
+          setzeVerborgen(bl.block, !hoechstens || (z.forum.stufe < (WAREN[VOLK.luxus.waren[0]]?.ab || 4) && !lx.punkte));
           setzeText(bl.n, '+' + lx.punkte);
           bl.bk.setze(hoechstens ? lx.punkte / hoechstens : 0);
           setzeKlasse(bl.bk.el, 'gut', lx.punkte >= hoechstens);

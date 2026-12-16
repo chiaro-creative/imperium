@@ -288,11 +288,11 @@ test('Süden bis ans Ufer: Hafen, feste Straße und Fluss bleiben richtig; der P
   Object.assign(y.lager, { bretter: 900, quader: 900 });
   baue(y, 'hafen', P.x, P.y);
   const vorher = festeStrasse(y).length;
-  assert.equal(vorher, P.y - 42);
+  assert.equal(vorher, P.y - 44);                              // Feld 36 ab Forum 5: zwei Kacheln weiter als auf Forum 4
   rodeFertig(y, 'sueden');
   assert.equal(festeStrasse(y).length, vorher - 2);
   for (const [x, yy] of festeStrasse(y)) assert.equal(x, HAFEN_STRASSE_X);
-  assert.equal(y.wege[HAFEN_STRASSE_X + ',43'], 1, 'die Straße liegt weiter, jetzt im Feld');
+  assert.equal(y.wege[HAFEN_STRASSE_X + ',45'], 1, 'die Straße liegt weiter, jetzt im Feld');
   legeFesteStrasse(y);
   for (let x = 0; x < KARTE; x++) for (let r = FLUSS.y0; r <= FLUSS.y1; r++) assert.equal(kannBauen(y, 'haus', x, r).ok, false);
 });

@@ -1,5 +1,8 @@
 # Tempo „zügig“ (KONZEPT 13.10) – erste Stunde und erster Feldzug
 
+> Seit 16.12.2026 gilt die neue Verteilung aus KONZEPT 15.1: Taverne erst ab Forum 2, andere Forum-Kosten, Miete.
+> Die Zahlen hier beschreiben den Stand davor. Aktuelle Messungen: `doku/balance-15.md`.
+
 Stand 15.12.2026. Andis Wahl: erster Feldzug nach etwa 25–30 Minuten, in der ersten Stunde alle ein bis zwei Minuten
 eine Entscheidung, Einwohner ziehen schneller zu, keine Stelle, an der man nur wartet.
 

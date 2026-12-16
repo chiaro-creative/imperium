@@ -26,9 +26,9 @@ const LANGE = { seitStart: Infinity, seitLetztem: Infinity };
 
 /* Ein Dorf, in dem alle Zustands-Hinweise dran wären */
 /* Jahreszeiten (KONZEPT 14.8): dasselbe Dorf im ersten Winter (Hafen, Soldat) oder im Herbst mit Brot und Wein */
-function jahreszeitDorf(z, id) {
+function jahreszeitDorf(z, id) {                              // dazu Miete (nach dem ersten Morgen) und Wintervorrat (Sommer), KONZEPT 15.1
   const k = JSON.parse(JSON.stringify(z));
-  k.zeit.takt = (id === 'winter' ? 18 : 12) * 2400 + 600;
+  k.zeit.takt = (id === 'winter' ? 18 : id === 'vorrat' ? 6 : 12) * 2400 + 600;
   Object.assign(k.lager, { brot: 500, wein: 200 });
   return k;
 }
@@ -44,6 +44,7 @@ function vollesDorf() {
   erzeugeGebaeude(z, 'marktplatz', 30, 30, 'aktiv');
   Object.assign(z.einwohner[0], { rolle: 'soldat', einheit: 'wache', kaempfe: 5, beiname: 'Standhafte' });   // ein Veteran (KONZEPT 14.5)
   starteEreignis(z, 'gaukler', { erzwinge: true });   // ein Besucher im Dorf (KONZEPT 14.4)
+  z.miete = { rest: 0, gestern: 12 };                 // die erste Miete ist da (KONZEPT 15.1)
   return z;
 }
 
@@ -91,7 +92,7 @@ test('Hinweise: jeder hat ein bis drei Blasen, alle Texte da, keine Platzhalter 
     }
     const l = lagen[h.id] || DORF;
     const zz = h.id === 'hafen-baubar' ? Object.assign(neuerZustand(8), { forum: { stufe: GEBAEUDE.hafen.abForum } })
-      : h.id === 'winter' || h.id === 'erntefest' ? jahreszeitDorf(z, h.id) : z;      // Jahreszeiten (KONZEPT 14.8)
+      : ['winter', 'erntefest', 'vorrat'].includes(h.id) ? jahreszeitDorf(z, h.id) : z;      // Jahreszeiten (KONZEPT 14.8)
     assert.ok(h.wann(zz, l), h.id + ' ist in diesem Dorf dran');
     pruefeZeilen(h.id, h.zeilen(zz, l));
   }

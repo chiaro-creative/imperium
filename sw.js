@@ -149,6 +149,7 @@ const DATEIEN = [
   'src/grafik/erntefest.js',
   'src/ui/jahreszeiten.css',
   'src/texte/jahreszeiten.js',
+  'src/texte/miete.js',
 
   'src/ton/ton.js',
   'src/ton/komponist.js',

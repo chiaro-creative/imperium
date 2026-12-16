@@ -14,6 +14,7 @@ import { GEBAEUDE } from '../daten/gebaeude.js';
 import { WAREN } from '../daten/waren.js';
 import { hauptketten } from '../daten/ketten.js';
 import { FORUM } from '../daten/forum.js';
+import { koepfeJeFeld } from '../daten/stufen.js';
 import { VOLK } from '../daten/volk.js';
 import { REGELN } from '../daten/regeln.js';
 import { WELT } from '../daten/welt.js';
@@ -207,7 +208,7 @@ const HILFE = [
     { id: 'ziel', sym: 'weltkarte', werte: () => ({ bogen: GEBAEUDE.triumphbogen?.abForum ?? 8 }) },
     { id: 'ketten', sym: 'hammer', mehr: () => kettenListe(k => k.glieder.every(g => (GEBAEUDE[g.typ].abForum || 1) < AB4)) },
     { id: 'arbeit', sym: 'hammer' },
-    { id: 'felder', sym: 'saeen' },
+    { id: 'felder', sym: 'saeen', werte: () => ({ koepfe: koepfeJeFeld() }) },
     { id: 'zufriedenheit', sym: 'zufrieden', werte: () => ({ zuzug: VOLK.zuzug.ab, langsam: REGELN.unzufriedenAb }) },
     { id: 'forum', sym: 'ausbau' },
     { id: 'muenzen', sym: 'muenzen', werte: () => ({ stufe: GEBAEUDE.muenzpraegerei?.abForum ?? 5 }) },
@@ -226,7 +227,7 @@ const HILFE = [
     { id: 'ketten4', sym: 'hammer', ab: AB4, werte: () => ({ stufe: AB4 }), mehr: () => kettenListe(k => k.glieder.some(g => (GEBAEUDE[g.typ].abForum || 1) >= AB4)) },
     { id: 'wahl', sym: 'schafe', ab: AB4, werte: () => ({ namen: warenNamenListe(Object.keys(GEBAEUDE).filter(t => GEBAEUDE[t].wahl).map(t => GEBAEUDE[t].name)) }) },
     { id: 'werkzeug', sym: 'werkzeug', ab: AB4, werte: () => ({ prozent: Math.round(REGELN.werkzeugBonus * 100), tage: Math.round(REGELN.werkzeugTakte / TAKTE_PRO_TAG * 10) / 10 }) },
-    { id: 'luxus', sym: 'kaese', ab: AB4, werte: () => ({ waren: warenNamenText(VOLK.luxus.waren), max: VOLK.luxus.hoechstens }), mehr: () => warenReihe(VOLK.luxus.waren) },
+    { id: 'luxus', sym: 'kaese', ab: WAREN[VOLK.luxus.waren[0]]?.ab ?? AB4, werte: () => ({ waren: warenNamenText(VOLK.luxus.waren), max: VOLK.luxus.hoechstens }), mehr: () => warenReihe(VOLK.luxus.waren) },
     { id: 'hafen', sym: 'fisch', ab: GEBAEUDE.hafen?.abForum ?? AB4 },
     { id: 'rodung', sym: 'holz', ab: RODUNG.abForum, werte: () => ({ stufe: RODUNG.abForum, muenzen: rodungsKosten(1).muenzen, werkzeug: rodungsKosten(1).werkzeug }) },
     { id: 'handel', sym: 'muenzen', ab: GEBAEUDE.marktplatz?.abForum ?? 2 },
